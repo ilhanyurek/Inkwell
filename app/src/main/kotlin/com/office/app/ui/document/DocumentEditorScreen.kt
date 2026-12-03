@@ -427,7 +427,8 @@ fun DocumentEditorScreen(
                                                             commitCell()
                                                             startCell(a.offset, r, c)
                                                         },
-                                                        onText = { v -> cellEdit = cellEdit?.copy(text = v) },
+                                                        // Changes from the field of a cell no longer being edited are dropped.
+                                                        onText = { g, v -> cellEdit?.takeIf { it.generation == g }?.let { cellEdit = it.copy(text = v) } },
                                                         onFocusLost = { g -> if (cellEdit?.generation == g) finishCell() },
                                                         modifier = place.padding(top = 3.dp).testTag("doc_table_$tableIndex"),
                                                     )

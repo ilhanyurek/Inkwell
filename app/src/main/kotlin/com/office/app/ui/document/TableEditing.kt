@@ -39,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,7 +85,7 @@ internal fun TableView(
     edit: CellEdit?,
     page: Color,
     onCell: (row: Int, tc: Int) -> Unit,
-    onText: (TextFieldValue) -> Unit,
+    onText: (generation: Int, TextFieldValue) -> Unit,
     onFocusLost: (generation: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -114,24 +115,28 @@ internal fun TableView(
                     .size(c.w.dp(), c.h.dp())
                     .border(2.dp, accent),
             )
-            val focus = remember(edit.generation) { FocusRequester() }
-            // The same field stays focused while moving between cells, so this is not reset per cell.
-            var hadFocus by remember { mutableStateOf(false) }
-            LaunchedEffect(edit.generation) { runCatching { focus.requestFocus() } }
-            BasicTextField(
-                value = edit.text,
-                onValueChange = onText,
-                textStyle = c.style,
-                cursorBrush = SolidColor(accent),
-                modifier = Modifier
-                    .offset { IntOffset((c.x + c.padX).toInt(), (c.y + c.padY).toInt()) }
-                    .width((c.w - 2 * c.padX).coerceAtLeast(8f).dp())
-                    .heightIn(min = (c.h - 2 * c.padY).coerceAtLeast(8f).dp())
-                    .background(c.fill ?: page)
-                    .focusRequester(focus)
-                    .onFocusChanged { if (it.isFocused) hadFocus = true else if (hadFocus) onFocusLost(edit.generation) }
-                    .testTag("table_cell_editor"),
-            )
+            // A new field for every cell: the keyboard then starts afresh, so text still being composed in
+            // the previous cell (or a late change from it) cannot end up in this one.
+            key(edit.generation) {
+                val generation = edit.generation
+                val focus = remember { FocusRequester() }
+                var hadFocus by remember { mutableStateOf(false) }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                BasicTextField(
+                    value = edit.text,
+                    onValueChange = { onText(generation, it) },
+                    textStyle = c.style,
+                    cursorBrush = SolidColor(accent),
+                    modifier = Modifier
+                        .offset { IntOffset((c.x + c.padX).toInt(), (c.y + c.padY).toInt()) }
+                        .width((c.w - 2 * c.padX).coerceAtLeast(8f).dp())
+                        .heightIn(min = (c.h - 2 * c.padY).coerceAtLeast(8f).dp())
+                        .background(c.fill ?: page)
+                        .focusRequester(focus)
+                        .onFocusChanged { if (it.isFocused) hadFocus = true else if (hadFocus) onFocusLost(generation) }
+                        .testTag("table_cell_editor"),
+                )
+            }
         }
     }
 }
