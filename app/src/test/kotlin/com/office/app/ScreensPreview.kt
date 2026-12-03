@@ -77,6 +77,7 @@ class ScreensPreview {
     private fun seed(theme: ThemeMode) = runBlocking {
         val c = app.container
         c.settings.setTheme(theme)
+        c.settings.setTourSeen(true)
         // Data stores outlive a single test in this JVM.
         c.recents.files.first().forEach { c.recents.remove(it.uri) }
         for ((i, n) in listOf("Service Agreement.pdf", "Product Launch.pptx", "Budget 2026.xlsx", "Quarterly Report.docx").withIndex()) {

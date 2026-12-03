@@ -131,6 +131,7 @@ fun HomeScreen(
     onOpenFolder: (Uri, String) -> Unit = { _, _ -> },
     onTool: (com.office.app.ui.tools.ToolId) -> Unit = {},
     onOpenTabs: () -> Unit = {},
+    onTour: () -> Unit = {},
     requestedTab: Int? = null,
     onTabRequestHandled: () -> Unit = {},
 ) {
@@ -202,6 +203,11 @@ fun HomeScreen(
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.home_clear_recents)) },
                                 onClick = { menuOpen = false; scope.launch { container.recents.clear() } },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings_show_tour)) },
+                                onClick = { menuOpen = false; onTour() },
+                                modifier = Modifier.testTag("menu_tour"),
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.settings_title)) },

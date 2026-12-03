@@ -7,7 +7,9 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.compose.ui.test.performClick
 import kotlinx.coroutines.runBlocking
+import com.office.app.data.OpenTabs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,5 +48,26 @@ class SingleFileModeTest {
         } finally {
             runBlocking { container.settings.setKeepFilesOpen(true) }
         }
+    }
+
+    @Test
+    fun filesLeftOpenAreNotBroughtBackAfterARestart() {
+        // A second list on the same storage reads what the first one left, as the app does when it starts again.
+        val uri = android.net.Uri.fromFile(Fixtures.markdown())
+        val before = OpenTabs(targetContext)
+        before.open(uri)
+        val after = OpenTabs(targetContext)
+        assertTrue(after.tabs.any { it.uri == uri })
+        after.dropRestored()
+        assertTrue(after.tabs.none { it.uri == uri })
+
+        // A file whose editor is already showing is kept.
+        val again = OpenTabs(targetContext).also { it.open(uri) }
+        val restored = OpenTabs(targetContext)
+        restored.viewModelStore(restored.tabs.first { it.uri == uri }.id)
+        restored.dropRestored()
+        assertTrue(restored.tabs.any { it.uri == uri })
+        restored.closeSaved()
+        again.closeSaved()
     }
 }

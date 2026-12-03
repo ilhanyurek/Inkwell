@@ -37,6 +37,7 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 <b>Ayrıca</b>
 • Yeni dosya, tarama ve son dosya için başlatıcı kısayolları
 • Aynı anda birden çok dosya açık kalabilir, isterseniz tek dosya
+• İlk açılışta kısa bir tanıtım önemli ayarları ve her düzenleyicinin neler yapabildiğini gösterir
 • Her yerde geri al ve yinele
 • Taslaklar otomatik kaydedilir, çökme sonrası geri yüklenir
 • Klasörler sekmesi, küçük resim ızgarası, sabitlenmiş ve son dosyalar

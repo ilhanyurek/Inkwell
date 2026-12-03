@@ -22,6 +22,8 @@ data class Settings(
     val whitePaper: Boolean = true,
     /** Several files stay open (Back goes Home); off: one file at a time and Back closes it. */
     val keepFilesOpen: Boolean = true,
+    /** The welcome tour was finished or skipped; it is shown once until then. */
+    val tourSeen: Boolean = false,
 )
 
 private val Context.settingsStore by preferencesDataStore("settings")
@@ -33,6 +35,7 @@ class SettingsStore(private val context: Context) {
     private val autoSaveKey = booleanPreferencesKey("autosave_to_file")
     private val paperKey = booleanPreferencesKey("white_paper")
     private val keepOpenKey = booleanPreferencesKey("keep_files_open")
+    private val tourKey = booleanPreferencesKey("tour_seen")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
@@ -42,6 +45,7 @@ class SettingsStore(private val context: Context) {
             autoSaveToFile = p[autoSaveKey] ?: false,
             whitePaper = p[paperKey] ?: true,
             keepFilesOpen = p[keepOpenKey] ?: true,
+            tourSeen = p[tourKey] ?: false,
         )
     }
 
@@ -49,6 +53,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setDynamicColor(enabled: Boolean) = context.settingsStore.edit { it[dynamicKey] = enabled }
     suspend fun setWhitePaper(enabled: Boolean) = context.settingsStore.edit { it[paperKey] = enabled }
     suspend fun setKeepFilesOpen(enabled: Boolean) = context.settingsStore.edit { it[keepOpenKey] = enabled }
+    suspend fun setTourSeen(seen: Boolean) = context.settingsStore.edit { it[tourKey] = seen }
     suspend fun setAutoSaveToFile(enabled: Boolean) = context.settingsStore.edit { it[autoSaveKey] = enabled }
     suspend fun setEditorTextScale(scale: Float) = context.settingsStore.edit { it[scaleKey] = scale.coerceIn(0.8f, 1.6f) }
 }

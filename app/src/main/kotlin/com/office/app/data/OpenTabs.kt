@@ -47,6 +47,9 @@ class OpenTabs(context: Context? = null) {
     var pendingClose by mutableStateOf<String?>(null)
     private var counter = 0
 
+    /** Files read back from disk at start that have not been shown since. */
+    private val restored = HashSet<String>()
+
     init {
         restore()
     }
@@ -155,6 +158,15 @@ class OpenTabs(context: Context? = null) {
         return false
     }
 
+    /**
+     * With one file at a time, the files left open last time are not offered again: closes the ones read back
+     * at start whose editor has not been shown. Their unsaved text is kept as a draft, which Home lists.
+     */
+    fun dropRestored() {
+        tabs.filter { it.id in restored && it.id !in stores }.forEach { close(it.id) }
+        restored.clear()
+    }
+
     /** Closes every other tab without unsaved changes. */
     fun closeOthers(id: String) {
         tabs.filter { it.id != id && !isDirty(it.id) }.forEach { close(it.id) }
@@ -199,6 +211,7 @@ class OpenTabs(context: Context? = null) {
                 val kind = o.optString("kind").takeIf { it.isNotEmpty() }?.let { runCatching { FileKind.valueOf(it) }.getOrNull() }
                 if (uri == null && kind == null) continue
                 tabs += Tab(id, uri, newKind = kind, draftKey = o.optString("draft").takeIf { it.isNotEmpty() })
+                restored += id
                 o.optString("title").takeIf { it.isNotEmpty() }?.let { titles[id] = it }
                 id.removePrefix("t").toIntOrNull()?.let { if (it > counter) counter = it }
             }

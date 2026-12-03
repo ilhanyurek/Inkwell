@@ -3,6 +3,8 @@ package com.office.app.ui
 import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -13,13 +15,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.office.app.AppContainer
+import com.office.app.data.Settings
 import com.office.app.ui.home.HomeScreen
 import com.office.app.ui.settings.SettingsScreen
 import com.office.core.FileKind
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "home"
-    const val SETTINGS = "settings"
+    const val SETTINGS = "settings?focus={focus}"
+    const val WELCOME = "welcome"
     const val OPEN = "open?uri={uri}&tool={tool}"
     const val TOOL = "tool/{id}"
     const val NEW = "new/{kind}"
@@ -27,6 +33,7 @@ object Routes {
     const val FOLDER = "folder?uri={uri}&name={name}"
     const val WORKSPACE = "workspace"
 
+    fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
     fun open(uri: Uri, tool: String? = null) = "open?uri=" + Uri.encode(uri.toString()) + (tool?.let { "&tool=$it" } ?: "")
     fun tool(id: com.office.app.ui.tools.ToolId) = "tool/${id.name}"
     fun new(kind: FileKind) = "new/${kind.name}"
@@ -62,6 +69,18 @@ fun AppNavHost(
         onShortcutConsumed()
     }
 
+    // The welcome tour, once: not when the app was started to show a file or by a shortcut. Settings are read
+    // as state so the navigation happens on the main thread.
+    val settings by remember { container.settings.settings.map<Settings, Settings?> { it } }.collectAsState(initial = null)
+    var tourChecked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(settings != null) {
+        val s = settings ?: return@LaunchedEffect
+        if (tourChecked) return@LaunchedEffect
+        tourChecked = true
+        val shown = runCatching { nav.getBackStackEntry(Routes.WELCOME) }.isSuccess
+        if (!s.tourSeen && !shown && incomingUri == null && incomingShortcut == null) nav.navigate(Routes.WELCOME)
+    }
+
     LaunchedEffect(incomingUri) {
         if (incomingUri != null) {
             nav.navigate(Routes.open(incomingUri)) { launchSingleTop = false }
@@ -75,7 +94,8 @@ fun AppNavHost(
                 container = container,
                 onOpen = { nav.navigate(Routes.open(it)) },
                 onNew = { nav.navigate(Routes.new(it)) },
-                onSettings = { nav.navigate(Routes.SETTINGS) },
+                onSettings = { nav.navigate(Routes.settings()) },
+                onTour = { nav.navigate(Routes.WELCOME) },
                 onOpenDraft = { nav.navigate(Routes.draft(it)) },
                 onOpenFolder = { uri, name -> nav.navigate(Routes.folder(uri, name)) },
                 onTool = { nav.navigate(Routes.tool(it)) },
@@ -120,8 +140,27 @@ fun AppNavHost(
                 onOpenFolder = { uri, name -> nav.navigate(Routes.folder(uri, name)) },
             )
         }
-        composable(Routes.SETTINGS) {
-            SettingsScreen(container = container, onBack = { nav.popBackStack() })
+        composable(
+            Routes.SETTINGS,
+            arguments = listOf(navArgument("focus") { type = NavType.StringType; nullable = true; defaultValue = null }),
+        ) { entry ->
+            SettingsScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                focus = entry.arguments?.getString("focus"),
+                onTour = { nav.navigate(Routes.WELCOME) },
+            )
+        }
+        composable(Routes.WELCOME) {
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            com.office.app.ui.tour.WelcomeTour(
+                container = container,
+                onChangeSetting = { key -> nav.navigate(Routes.settings(key.id)) },
+                onDone = {
+                    scope.launch { container.settings.setTourSeen(true) }
+                    nav.popBackStack(Routes.WELCOME, inclusive = true)
+                },
+            )
         }
         composable(
             Routes.OPEN,

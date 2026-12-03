@@ -2,6 +2,15 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.5.1] - 2026-12-03
+
+### Added
+- A short welcome tour on first start. Its first page lists the main settings with their current values, and Change opens each one in Settings; the next pages show what you can do with Word, Excel, PDF and slide files, the tools and drafts
+- Settings and the Home menu have "Show the tour" to open it again
+
+### Fixed
+- With one file at a time, the file you had open no longer comes back on Home after the app restarts
+
 ## [1.5.0] - 2026-11-23
 
 ### Changed

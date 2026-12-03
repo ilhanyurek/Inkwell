@@ -26,6 +26,7 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 - Home: recent and pinned files, list or thumbnail grid, search, type filters, recovered drafts, and a **Folders** tab to browse, rename and delete files.
 - 22 interface languages: Turkish, English, Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Marathi, Telugu, Tamil, Vietnamese, Filipino, Korean, Persian and Swahili.
 - Several files open at once: Back goes Home and leaves them open, the number in the top bar lists them. Can be turned off in Settings for one file at a time.
+- A short welcome tour on first start shows the main settings, each with a button that opens it, and what you can do with each kind of file. Settings > Show the tour opens it again.
 - Light, dark and true black themes, Material You colours; the app icon follows the wallpaper palette and themed icons.
 
 ## Download

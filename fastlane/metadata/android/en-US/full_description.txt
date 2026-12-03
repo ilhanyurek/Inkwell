@@ -37,6 +37,7 @@ Inkwell opens and edits office files on your phone. When you save, it keeps the 
 <b>And</b>
 • Launcher shortcuts for new files, scanning and your last file
 • Several files open at once, or one at a time if you prefer
+• A short tour on first start shows the main settings and what each editor can do
 • Undo and redo everywhere
 • Drafts are saved automatically and restored after a crash
 • Folders tab, thumbnail grid, pinned and recent files

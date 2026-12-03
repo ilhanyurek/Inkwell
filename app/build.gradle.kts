@@ -15,7 +15,7 @@ android {
         versionCode = (findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "1.0.0"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "com.office.app.InkwellTestRunner"
         // Lets UI tests write screenshots that end up in build/outputs/connected_android_test_additional_output.
         testInstrumentationRunnerArguments["useTestStorageService"] = "true"
     }

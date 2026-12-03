@@ -37,7 +37,15 @@ class AppContainer(app: Application) {
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
     init {
-        // One file at a time unless the user keeps several open.
-        appScope.launch { settings.settings.collect { tabs.singleFile = !it.keepFilesOpen } }
+        // One file at a time unless the user keeps several open. Then the files open when the app was last
+        // closed are not brought back.
+        appScope.launch {
+            var first = true
+            settings.settings.collect {
+                tabs.singleFile = !it.keepFilesOpen
+                if (first && tabs.singleFile) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { tabs.dropRestored() }
+                first = false
+            }
+        }
     }
 }
