@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Votre travail est en sécurité</string>
     <string name="tour_safe_body">Les modifications sont gardées en brouillon quelques secondes après la saisie\nSi l\'app se ferme, l\'accueil propose de les récupérer\nAnnuler et rétablir dans chaque éditeur\nRouvrez cette visite depuis Paramètres</string>
     <string name="settings_show_tour">Afficher la visite</string>
+    <string name="error_access_title">Inkwell ne peut plus ouvrir ce fichier</string>
+    <string name="error_access_permission">Les fichiers ouverts depuis une autre app (Fichiers, WhatsApp, Téléchargements…) ne sont partagés avec Inkwell que peu de temps. Choisissez le fichier une fois de plus et Inkwell en gardera l\'accès.</string>
+    <string name="error_access_missing">Le fichier a peut-être été déplacé, renommé ou supprimé. Choisissez-le à nouveau ou retirez-le de la liste.</string>
+    <string name="action_choose_file_again">Choisir le fichier</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

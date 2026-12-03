@@ -465,6 +465,10 @@
     <string name="tour_safe_title">کار شما امن است</string>
     <string name="tour_safe_body">تغییرات چند ثانیه پس از نوشتن به‌صورت پیش‌نویس ذخیره می‌شوند\nاگر برنامه بسته شود، صفحهٔ اصلی بازگرداندنشان را پیشنهاد می‌دهد\nواگرد و ازنو در همهٔ ویرایشگرها\nاین معرفی را دوباره از «تنظیمات» باز کنید</string>
     <string name="settings_show_tour">نمایش معرفی</string>
+    <string name="error_access_title">Inkwell دیگر نمی‌تواند این فایل را باز کند</string>
+    <string name="error_access_permission">فایل‌هایی که از برنامهٔ دیگری (Files، WhatsApp، بارگیری‌ها و…) باز می‌شوند فقط برای مدت کوتاهی با Inkwell هم‌رسانی می‌شوند. فایل را یک بار دیگر انتخاب کنید تا Inkwell دسترسی را نگه دارد.</string>
+    <string name="error_access_missing">ممکن است فایل جابه‌جا، تغییر نام یا حذف شده باشد. دوباره انتخابش کنید یا از فهرست حذفش کنید.</string>
+    <string name="action_choose_file_again">انتخاب فایل</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

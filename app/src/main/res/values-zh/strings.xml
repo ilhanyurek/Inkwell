@@ -465,6 +465,10 @@
     <string name="tour_safe_title">你的工作很安全</string>
     <string name="tour_safe_body">输入几秒后，更改会保存为草稿\n如果应用关闭，主页会提示恢复\n每个编辑器都可撤销和重做\n可在“设置”中再次打开本导览</string>
     <string name="settings_show_tour">查看导览</string>
+    <string name="error_access_title">Inkwell 无法再打开此文件</string>
+    <string name="error_access_permission">从其他应用（文件、WhatsApp、下载等）打开的文件只会短时间共享给 Inkwell。请再选择一次该文件，Inkwell 将保留访问权限。</string>
+    <string name="error_access_missing">该文件可能已被移动、重命名或删除。请重新选择，或将其从列表中移除。</string>
+    <string name="action_choose_file_again">选择文件</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

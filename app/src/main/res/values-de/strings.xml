@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Ihre Arbeit ist sicher</string>
     <string name="tour_safe_body">Änderungen werden wenige Sekunden nach dem Tippen als Entwurf gesichert\nSchließt sich die App, bietet die Startseite an, sie wiederherzustellen\nRückgängig und Wiederholen in jedem Editor\nDiese Tour öffnen Sie jederzeit unter Einstellungen</string>
     <string name="settings_show_tour">Tour anzeigen</string>
+    <string name="error_access_title">Inkwell kann diese Datei nicht mehr öffnen</string>
+    <string name="error_access_permission">Dateien, die aus einer anderen App (Dateien, WhatsApp, Downloads usw.) geöffnet wurden, teilt Android nur kurz mit Inkwell. Wählen Sie die Datei noch einmal aus, dann behält Inkwell den Zugriff.</string>
+    <string name="error_access_missing">Die Datei wurde vielleicht verschoben, umbenannt oder gelöscht. Wählen Sie sie erneut aus oder entfernen Sie sie aus der Liste.</string>
+    <string name="action_choose_file_again">Datei auswählen</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

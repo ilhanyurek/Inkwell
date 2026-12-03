@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Pekerjaan Anda aman</string>
     <string name="tour_safe_body">Perubahan disimpan sebagai draf beberapa detik setelah Anda mengetik\nJika aplikasi tertutup, Beranda menawarkan untuk memulihkannya\nUrungkan dan ulangi di setiap editor\nBuka tur ini lagi dari Setelan</string>
     <string name="settings_show_tour">Tampilkan tur</string>
+    <string name="error_access_title">Inkwell tidak bisa lagi membuka file ini</string>
+    <string name="error_access_permission">File yang dibuka dari aplikasi lain (Files, WhatsApp, Download, dan lainnya) hanya dibagikan ke Inkwell sebentar. Pilih file sekali lagi dan Inkwell akan tetap punya akses.</string>
+    <string name="error_access_missing">File mungkin telah dipindahkan, diganti namanya, atau dihapus. Pilih lagi atau hapus dari daftar.</string>
+    <string name="action_choose_file_again">Pilih file</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Kazi yako iko salama</string>
     <string name="tour_safe_body">Mabadiliko huhifadhiwa kama rasimu sekunde chache baada ya kuandika\nProgramu ikifungwa, Mwanzo hutoa kuyarejesha\nTendua na rudia katika kila kihariri\nFungua utangulizi huu tena kutoka Mipangilio</string>
     <string name="settings_show_tour">Onyesha utangulizi</string>
+    <string name="error_access_title">Inkwell haiwezi tena kufungua faili hii</string>
+    <string name="error_access_permission">Faili zilizofunguliwa kutoka programu nyingine (Files, WhatsApp, Vipakuliwa na nyinginezo) hushirikiwa na Inkwell kwa muda mfupi tu. Chagua faili mara moja zaidi na Inkwell itaendelea kuwa na ufikiaji.</string>
+    <string name="error_access_missing">Huenda faili imehamishwa, imebadilishwa jina au imefutwa. Ichague tena au iondoe kwenye orodha.</string>
+    <string name="action_choose_file_again">Chagua faili</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

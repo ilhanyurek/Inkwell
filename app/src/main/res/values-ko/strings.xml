@@ -465,6 +465,10 @@
     <string name="tour_safe_title">작업은 안전합니다</string>
     <string name="tour_safe_body">입력하고 몇 초 뒤 변경 내용이 임시 저장됩니다\n앱이 닫히면 홈에서 복원할 수 있습니다\n모든 편집기에서 실행 취소와 다시 실행\n이 안내는 설정에서 다시 볼 수 있습니다</string>
     <string name="settings_show_tour">안내 보기</string>
+    <string name="error_access_title">Inkwell에서 이 파일을 더 이상 열 수 없습니다</string>
+    <string name="error_access_permission">다른 앱(파일, WhatsApp, 다운로드 등)에서 연 파일은 잠시 동안만 Inkwell과 공유됩니다. 파일을 한 번 더 선택하면 Inkwell이 계속 접근할 수 있습니다.</string>
+    <string name="error_access_missing">파일이 이동, 이름 변경 또는 삭제되었을 수 있습니다. 다시 선택하거나 목록에서 삭제하세요.</string>
+    <string name="action_choose_file_again">파일 선택</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

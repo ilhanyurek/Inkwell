@@ -465,6 +465,10 @@
     <string name="tour_safe_title">మీ పని సురక్షితం</string>
     <string name="tour_safe_body">టైప్ చేసిన కొన్ని సెకన్లలో మార్పులు డ్రాఫ్ట్‌గా సేవ్ అవుతాయి\nయాప్ మూసుకుపోతే హోమ్ వాటిని తిరిగి తెస్తానని సూచిస్తుంది\nప్రతి ఎడిటర్‌లో అన్‌డూ, రీడూ\nఈ పరిచయాన్ని సెట్టింగ్‌లు నుండి మళ్లీ తెరవండి</string>
     <string name="settings_show_tour">పరిచయం చూపు</string>
+    <string name="error_access_title">Inkwell ఇకపై ఈ ఫైల్‌ను తెరవలేదు</string>
+    <string name="error_access_permission">వేరే యాప్ (Files, WhatsApp, డౌన్‌లోడ్‌లు మొదలైనవి) నుండి తెరిచిన ఫైల్‌లు Inkwell తో కొద్దిసేపు మాత్రమే షేర్ అవుతాయి. ఫైల్‌ను మరోసారి ఎంచుకోండి, అప్పుడు Inkwell యాక్సెస్‌ను ఉంచుకుంటుంది.</string>
+    <string name="error_access_missing">ఫైల్ తరలించబడి, పేరు మార్చబడి లేదా తొలగించబడి ఉండవచ్చు. దాన్ని మళ్లీ ఎంచుకోండి లేదా జాబితా నుండి తీసివేయండి.</string>
+    <string name="action_choose_file_again">ఫైల్‌ను ఎంచుకోండి</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Ligtas ang iyong gawa</string>
     <string name="tour_safe_body">Itinatabi bilang draft ang mga pagbabago ilang segundo matapos kang mag-type\nKapag nagsara ang app, inaalok ng Home na ibalik ang mga ito\nI-undo at i-redo sa bawat editor\nBuksan muli ang tour na ito mula sa Mga Setting</string>
     <string name="settings_show_tour">Ipakita ang tour</string>
+    <string name="error_access_title">Hindi na mabuksan ng Inkwell ang file na ito</string>
+    <string name="error_access_permission">Ang mga file na binuksan mula sa ibang app (Files, WhatsApp, Downloads at iba pa) ay ibinabahagi sa Inkwell nang sandali lang. Piliin muli ang file at mananatili ang access ng Inkwell.</string>
+    <string name="error_access_missing">Maaaring nailipat, napalitan ang pangalan o nabura ang file. Piliin itong muli o alisin sa listahan.</string>
+    <string name="action_choose_file_again">Piliin ang file</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

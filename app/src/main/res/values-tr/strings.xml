@@ -488,4 +488,8 @@
     <string name="tour_safe_title">Çalışmanız güvende</string>
     <string name="tour_safe_body">Değişiklikler yazdıktan birkaç saniye sonra taslak olarak saklanır\nUygulama kapanırsa Ana sayfa onları geri getirmeyi önerir\nHer düzenleyicide geri alma ve yineleme\nBu tanıtımı Ayarlar\'dan yeniden açabilirsiniz</string>
     <string name="settings_show_tour">Tanıtımı göster</string>
+    <string name="error_access_title">Inkwell bu dosyayı artık açamıyor</string>
+    <string name="error_access_permission">Başka bir uygulamadan (Dosyalar, WhatsApp, İndirilenler gibi) açılan dosyalar Inkwell ile yalnızca kısa süreliğine paylaşılır. Dosyayı bir kez daha seçin; Inkwell bu kez erişimi kalıcı olarak alır.</string>
+    <string name="error_access_missing">Dosya taşınmış, adı değişmiş ya da silinmiş olabilir. Yeniden seçin ya da listeden kaldırın.</string>
+    <string name="action_choose_file_again">Dosyayı seç</string>
 </resources>

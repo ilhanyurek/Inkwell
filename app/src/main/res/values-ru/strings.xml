@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Ваша работа в безопасности</string>
     <string name="tour_safe_body">Изменения сохраняются как черновик через несколько секунд после ввода\nЕсли приложение закроется, главный экран предложит их восстановить\nОтмена и повтор в каждом редакторе\nЭтот обзор можно снова открыть в разделе «Настройки»</string>
     <string name="settings_show_tour">Показать обзор</string>
+    <string name="error_access_title">Inkwell больше не может открыть этот файл</string>
+    <string name="error_access_permission">Файлы, открытые из другого приложения («Файлы», WhatsApp, «Загрузки» и других), доступны Inkwell лишь недолго. Выберите файл ещё раз, и Inkwell сохранит доступ к нему.</string>
+    <string name="error_access_missing">Возможно, файл перемещён, переименован или удалён. Выберите его снова или уберите из списка.</string>
+    <string name="action_choose_file_again">Выбрать файл</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

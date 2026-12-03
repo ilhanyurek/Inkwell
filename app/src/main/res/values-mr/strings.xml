@@ -465,6 +465,10 @@
     <string name="tour_safe_title">तुमचे काम सुरक्षित आहे</string>
     <string name="tour_safe_body">लिहिल्यानंतर काही सेकंदांत बदल मसुदा म्हणून जतन होतात\nॲप बंद झाल्यास होम ते परत आणण्याचा पर्याय देते\nप्रत्येक संपादकात पूर्ववत आणि पुन्हा करा\nही ओळख सेटिंग्ज मधून पुन्हा उघडा</string>
     <string name="settings_show_tour">ओळख दाखवा</string>
+    <string name="error_access_title">Inkwell आता ही फाइल उघडू शकत नाही</string>
+    <string name="error_access_permission">दुसऱ्या ॲपमधून (Files, WhatsApp, डाउनलोड इ.) उघडलेल्या फाइल्स Inkwell सोबत थोड्या काळासाठीच शेअर होतात. फाइल पुन्हा एकदा निवडा, मग Inkwell तिचा प्रवेश कायम ठेवेल.</string>
+    <string name="error_access_missing">फाइल हलवली, तिचे नाव बदलले किंवा हटवली गेली असू शकते. ती पुन्हा निवडा किंवा यादीतून काढा.</string>
+    <string name="action_choose_file_again">फाइल निवडा</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

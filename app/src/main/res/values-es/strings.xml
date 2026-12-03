@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Tu trabajo está a salvo</string>
     <string name="tour_safe_body">Los cambios se guardan como borrador unos segundos después de escribir\nSi la app se cierra, el inicio ofrece recuperarlos\nDeshacer y rehacer en todos los editores\nAbre este recorrido de nuevo desde Ajustes</string>
     <string name="settings_show_tour">Ver el recorrido</string>
+    <string name="error_access_title">Inkwell ya no puede abrir este archivo</string>
+    <string name="error_access_permission">Los archivos abiertos desde otra app (Archivos, WhatsApp, Descargas y otras) se comparten con Inkwell solo por poco tiempo. Elige el archivo una vez más e Inkwell conservará el acceso.</string>
+    <string name="error_access_missing">Puede que el archivo se haya movido, renombrado o eliminado. Elígelo de nuevo o quítalo de la lista.</string>
+    <string name="action_choose_file_again">Elegir el archivo</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

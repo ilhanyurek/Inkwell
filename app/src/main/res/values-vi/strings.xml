@@ -465,6 +465,10 @@
     <string name="tour_safe_title">Công việc của bạn an toàn</string>
     <string name="tour_safe_body">Thay đổi được lưu làm bản nháp vài giây sau khi bạn gõ\nNếu ứng dụng đóng, Trang chủ sẽ đề nghị khôi phục\nHoàn tác và làm lại trong mọi trình soạn thảo\nMở lại phần giới thiệu này trong Cài đặt</string>
     <string name="settings_show_tour">Xem giới thiệu</string>
+    <string name="error_access_title">Inkwell không còn mở được tệp này</string>
+    <string name="error_access_permission">Tệp mở từ ứng dụng khác (Files, WhatsApp, Tải xuống…) chỉ được chia sẻ với Inkwell trong thời gian ngắn. Hãy chọn lại tệp một lần nữa để Inkwell giữ quyền truy cập.</string>
+    <string name="error_access_missing">Tệp có thể đã bị di chuyển, đổi tên hoặc xóa. Hãy chọn lại hoặc xóa khỏi danh sách.</string>
+    <string name="action_choose_file_again">Chọn tệp</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

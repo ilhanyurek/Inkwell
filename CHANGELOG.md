@@ -9,6 +9,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Settings and the Home menu have "Show the tour" to open it again
 
 ### Fixed
+- A recent file that Inkwell may no longer read (Android gives only short-lived access to files opened from another app) no longer shows "file type not supported". Inkwell explains what happened and offers to choose the file again, this time keeping access, or to remove it from the list
 - With one file at a time, the file you had open no longer comes back on Home after the app restarts
 
 ## [1.5.0] - 2026-11-23

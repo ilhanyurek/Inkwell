@@ -465,6 +465,10 @@
     <string name="tour_safe_title">作業は守られます</string>
     <string name="tour_safe_body">入力から数秒後に変更が下書きとして保存されます\nアプリが閉じても、ホームから復元できます\nすべてのエディタで元に戻す・やり直し\nこのツアーは「設定」からいつでも開けます</string>
     <string name="settings_show_tour">ツアーを表示</string>
+    <string name="error_access_title">Inkwell はこのファイルを開けなくなりました</string>
+    <string name="error_access_permission">他のアプリ（ファイル、WhatsApp、ダウンロードなど）から開いたファイルは、短い間だけ Inkwell と共有されます。もう一度ファイルを選ぶと、Inkwell がアクセスを保持します。</string>
+    <string name="error_access_missing">ファイルが移動、名前の変更、または削除された可能性があります。もう一度選ぶか、リストから削除してください。</string>
+    <string name="action_choose_file_again">ファイルを選ぶ</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

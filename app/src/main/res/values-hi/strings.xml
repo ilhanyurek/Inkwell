@@ -465,6 +465,10 @@
     <string name="tour_safe_title">आपका काम सुरक्षित है</string>
     <string name="tour_safe_body">लिखने के कुछ सेकंड बाद बदलाव ड्राफ़्ट के रूप में सहेजे जाते हैं\nऐप बंद हो जाए तो होम उन्हें वापस लाने का विकल्प देता है\nहर संपादक में पूर्ववत करें और फिर से करें\nयह परिचय सेटिंग से फिर खोलें</string>
     <string name="settings_show_tour">परिचय दिखाएँ</string>
+    <string name="error_access_title">Inkwell अब यह फ़ाइल नहीं खोल सकता</string>
+    <string name="error_access_permission">किसी दूसरे ऐप (Files, WhatsApp, डाउनलोड आदि) से खोली गई फ़ाइलें Inkwell के साथ थोड़े समय के लिए ही साझा होती हैं। फ़ाइल एक बार फिर चुनें, तब Inkwell उसकी पहुँच बनाए रखेगा।</string>
+    <string name="error_access_missing">फ़ाइल को शायद हटाया, उसका नाम बदला या मिटाया गया है। उसे फिर से चुनें या सूची से हटाएँ।</string>
+    <string name="action_choose_file_again">फ़ाइल चुनें</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

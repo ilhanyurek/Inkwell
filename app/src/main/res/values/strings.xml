@@ -489,4 +489,8 @@
     <string name="tour_safe_title">Your work is safe</string>
     <string name="tour_safe_body">Changes are kept as a draft a few seconds after you type\nIf the app closes, Home offers to bring them back\nUndo and redo in every editor\nOpen this tour again from Settings</string>
     <string name="settings_show_tour">Show the tour</string>
+    <string name="error_access_title">Inkwell can no longer open this file</string>
+    <string name="error_access_permission">Files opened from another app (Files, WhatsApp, Downloads and others) are shared with Inkwell only for a short time. Choose the file once more and Inkwell will keep access to it.</string>
+    <string name="error_access_missing">The file may have been moved, renamed or deleted. Choose it again or remove it from the list.</string>
+    <string name="action_choose_file_again">Choose the file</string>
 </resources>

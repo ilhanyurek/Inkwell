@@ -13,6 +13,12 @@ import java.io.FileNotFoundException
 
 data class FileInfo(val uri: Uri, val name: String, val size: Long?, val mimeType: String?, val kind: FileKind?)
 
+/**
+ * Inkwell can no longer read a file it opened before: Android ended its permission ([noPermission], usual for
+ * files shared for a short time by another app) or the file was moved or deleted.
+ */
+class FileAccessException(val noPermission: Boolean, cause: Throwable? = null) : java.io.IOException(cause)
+
 /** All reads and writes of user files go through the Storage Access Framework. */
 class FileRepository(private val context: Context) {
 
@@ -22,7 +28,7 @@ class FileRepository(private val context: Context) {
         var name: String? = null
         var size: Long? = null
         if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
-            runCatching {
+            try {
                 resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
                     if (c.moveToFirst()) {
                         val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -30,6 +36,21 @@ class FileRepository(private val context: Context) {
                         if (ni >= 0 && !c.isNull(ni)) name = c.getString(ni)
                         if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
                     }
+                }
+            } catch (e: SecurityException) {
+                throw FileAccessException(noPermission = true, e)
+            } catch (_: Exception) {
+                // Some providers cannot answer the query but still let the file be read.
+            }
+            // Without a name, make sure the file can still be read before guessing its type from the address.
+            if (name == null) {
+                try {
+                    resolver.openAssetFileDescriptor(uri, "r")?.close() ?: throw FileNotFoundException(uri.toString())
+                } catch (e: SecurityException) {
+                    throw FileAccessException(noPermission = true, e)
+                } catch (e: FileNotFoundException) {
+                    throw FileAccessException(noPermission = false, e)
+                } catch (_: Exception) {
                 }
             }
         } else if (uri.scheme == ContentResolver.SCHEME_FILE) {
