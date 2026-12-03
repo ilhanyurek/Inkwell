@@ -3,6 +3,7 @@ package com.office.app
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -63,7 +64,9 @@ class WelcomeTourTest {
                 assertTrue(rule.onAllNodes(hasTestTag("tour")).fetchSemanticsNodes().isEmpty())
 
                 // It can be opened again from the Home menu, and skipped.
-                rule.onNodeWithContentDescription(str(R.string.action_more)).performClick()
+                // The first "More options" is the top bar's; recent files have their own.
+                rule.onAllNodesWithContentDescription(str(R.string.action_more))[0].performClick()
+                waitForTag("menu_tour")
                 rule.onNodeWithTag("menu_tour").performClick()
                 waitForTag("tour_skip")
                 rule.onNodeWithTag("tour_skip").performClick()
