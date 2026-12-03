@@ -3,7 +3,6 @@ package com.office.app
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -23,11 +22,17 @@ class WelcomeTourTest {
     @get:Rule
     val rule = createEmptyComposeRule()
 
+    /** Waits for [done]; on timeout the CI log says which step it was. */
+    private fun step(name: String, timeoutMs: Long = 10_000, done: () -> Boolean) {
+        if (runCatching { rule.waitUntil(timeoutMs) { done() } }.isSuccess) return
+        throw AssertionError("Step '$name' did not happen")
+    }
+
     private fun waitForTag(tag: String, timeoutMs: Long = 10_000) =
-        rule.waitUntil(timeoutMs) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+        step("$tag is shown", timeoutMs) { rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun waitForExactText(text: String) =
-        rule.waitUntil(10_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        step("text '$text' is shown") { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun tourLeadsToSettingsAndEndsOnHome() = rule.explainFailure {
@@ -43,7 +48,7 @@ class WelcomeTourTest {
                 rule.onNodeWithTag("tour_change_keep_files_open").performClick()
                 waitForTag("setting_keep_files_open")
                 rule.onNodeWithTag("setting_keep_files_open").performClick()
-                rule.waitUntil(5_000) { runBlocking { !settings.settings.first().keepFilesOpen } }
+                step("setting is turned off", 5_000) { runBlocking { !settings.settings.first().keepFilesOpen } }
                 rule.onNodeWithContentDescription(str(R.string.action_back)).performClick()
                 // Back on the tour, which shows the new value.
                 waitForTag("tour_setting_keep_files_open")
@@ -60,12 +65,11 @@ class WelcomeTourTest {
                 rule.screenshot("35_tour_page")
                 rule.onNodeWithTag("tour_start").performClick()
                 waitForTag("new_button")
-                rule.waitUntil(5_000) { runBlocking { settings.settings.first().tourSeen } }
+                step("tour is marked as seen", 5_000) { runBlocking { settings.settings.first().tourSeen } }
                 assertTrue(rule.onAllNodes(hasTestTag("tour")).fetchSemanticsNodes().isEmpty())
 
                 // It can be opened again from the Home menu, and skipped.
-                // The first "More options" is the top bar's; recent files have their own.
-                rule.onAllNodesWithContentDescription(str(R.string.action_more))[0].performClick()
+                rule.onNodeWithTag("home_menu").performClick()
                 waitForTag("menu_tour")
                 rule.onNodeWithTag("menu_tour").performClick()
                 waitForTag("tour_skip")

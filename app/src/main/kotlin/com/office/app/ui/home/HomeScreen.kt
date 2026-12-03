@@ -192,7 +192,7 @@ fun HomeScreen(
                         Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.action_open_file))
                     }
                     Box {
-                        IconButton(onClick = { menuOpen = true }) {
+                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("home_menu")) {
                             Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
