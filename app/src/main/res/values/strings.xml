@@ -756,4 +756,19 @@
     <string name="pin_wait">Too many tries. Try again in %1$d s.</string>
     <string name="pin_delete">Delete</string>
     <string name="pin_ok">OK</string>
+    <string name="private_files">Private files</string>
+    <string name="private_files_desc">Only in Inkwell, behind the app lock</string>
+    <string name="private_intro">Files here are kept inside Inkwell, where other apps and file managers can\'t see them.</string>
+    <string name="private_needs_lock">Turn on the app lock to use private files.</string>
+    <string name="private_turn_on_lock">Turn on app lock</string>
+    <string name="private_add">Add files</string>
+    <string name="private_empty">No private files yet.</string>
+    <string name="private_add_title">Add to private files</string>
+    <string name="private_add_body">Moving takes the files out of their folders, so only Inkwell has them. Copying leaves the originals where they are.</string>
+    <string name="private_move">Move</string>
+    <string name="private_copy">Copy</string>
+    <string name="private_added">Added to private files</string>
+    <string name="private_move_failed">Copied. Some originals could not be removed.</string>
+    <string name="private_delete_title">Delete this file?</string>
+    <string name="private_delete_body">It is only stored here, so it will be gone for good.</string>
 </resources>

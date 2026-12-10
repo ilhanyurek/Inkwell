@@ -728,6 +728,21 @@
     <string name="pin_wait">Terlalu banyak percobaan. Coba lagi dalam %1$d dtk.</string>
     <string name="pin_delete">Hapus</string>
     <string name="pin_ok">OK</string>
+    <string name="private_files">File pribadi</string>
+    <string name="private_files_desc">Hanya di Inkwell, di balik kunci aplikasi</string>
+    <string name="private_intro">File di sini disimpan di dalam Inkwell, tidak terlihat oleh aplikasi lain dan pengelola file.</string>
+    <string name="private_needs_lock">Aktifkan kunci aplikasi untuk memakai file pribadi.</string>
+    <string name="private_turn_on_lock">Aktifkan kunci aplikasi</string>
+    <string name="private_add">Tambah file</string>
+    <string name="private_empty">Belum ada file pribadi.</string>
+    <string name="private_add_title">Tambahkan ke file pribadi</string>
+    <string name="private_add_body">Memindahkan mengeluarkan file dari foldernya sehingga hanya Inkwell yang menyimpannya. Menyalin membiarkan file asli di tempatnya.</string>
+    <string name="private_move">Pindahkan</string>
+    <string name="private_copy">Salin</string>
+    <string name="private_added">Ditambahkan ke file pribadi</string>
+    <string name="private_move_failed">Tersalin. Beberapa file asli tidak dapat dihapus.</string>
+    <string name="private_delete_title">Hapus file ini?</string>
+    <string name="private_delete_body">File ini hanya disimpan di sini, jadi akan hilang selamanya.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

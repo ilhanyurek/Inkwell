@@ -30,6 +30,8 @@ class RecentFilesStore(private val context: Context) {
 
     suspend fun record(info: FileInfo) {
         val kind = info.kind ?: return
+        // Private files stay out of the list.
+        if (PrivateFiles(context).isPrivate(info.uri)) return
         update { list ->
             val existing = list.firstOrNull { it.uri == info.uri }
             val entry = RecentFile(info.uri, info.name, kind, info.size, System.currentTimeMillis(), existing?.pinned ?: false)

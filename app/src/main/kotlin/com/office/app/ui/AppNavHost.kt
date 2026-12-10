@@ -34,6 +34,7 @@ object Routes {
     const val WORKSPACE = "workspace"
     const val SCAN = "scan"
     const val TEMPLATES = "templates"
+    const val PRIVATE = "private"
 
     fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
     fun open(uri: Uri, tool: String? = null) = "open?uri=" + Uri.encode(uri.toString()) + (tool?.let { "&tool=$it" } ?: "")
@@ -103,6 +104,7 @@ fun AppNavHost(
                 onTool = { nav.navigate(Routes.tool(it)) },
                 onOpenTabs = { toWorkspace(nav, null) },
                 onTemplates = { nav.navigate(Routes.TEMPLATES) },
+                onPrivate = { nav.navigate(Routes.PRIVATE) },
                 requestedTab = requestedHomeTab,
                 onTabRequestHandled = { requestedHomeTab = null },
             )
@@ -124,6 +126,13 @@ fun AppNavHost(
                 onBack = { nav.popBackStack() },
                 onOpenDraft = { nav.navigate(Routes.draft(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
                 onOpen = { nav.navigate(Routes.open(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
+            )
+        }
+        composable(Routes.PRIVATE) {
+            com.office.app.ui.privatefiles.PrivateFilesScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onOpen = { nav.navigate(Routes.open(it)) },
             )
         }
         composable(Routes.SCAN) {

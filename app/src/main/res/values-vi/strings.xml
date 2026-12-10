@@ -728,6 +728,21 @@
     <string name="pin_wait">Thử quá nhiều lần. Thử lại sau %1$d giây.</string>
     <string name="pin_delete">Xóa</string>
     <string name="pin_ok">OK</string>
+    <string name="private_files">Tệp riêng tư</string>
+    <string name="private_files_desc">Chỉ trong Inkwell, sau khóa ứng dụng</string>
+    <string name="private_intro">Tệp ở đây được giữ bên trong Inkwell, ứng dụng khác và trình quản lý tệp không thấy được.</string>
+    <string name="private_needs_lock">Hãy bật khóa ứng dụng để dùng tệp riêng tư.</string>
+    <string name="private_turn_on_lock">Bật khóa ứng dụng</string>
+    <string name="private_add">Thêm tệp</string>
+    <string name="private_empty">Chưa có tệp riêng tư.</string>
+    <string name="private_add_title">Thêm vào tệp riêng tư</string>
+    <string name="private_add_body">Di chuyển sẽ đưa tệp ra khỏi thư mục để chỉ Inkwell giữ. Sao chép sẽ giữ nguyên tệp gốc.</string>
+    <string name="private_move">Di chuyển</string>
+    <string name="private_copy">Sao chép</string>
+    <string name="private_added">Đã thêm vào tệp riêng tư</string>
+    <string name="private_move_failed">Đã sao chép. Không xóa được một số tệp gốc.</string>
+    <string name="private_delete_title">Xóa tệp này?</string>
+    <string name="private_delete_body">Tệp chỉ được lưu ở đây nên sẽ mất vĩnh viễn.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

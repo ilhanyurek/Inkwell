@@ -728,6 +728,21 @@
     <string name="pin_wait">試行回数が多すぎます。%1$d 秒後にお試しください。</string>
     <string name="pin_delete">削除</string>
     <string name="pin_ok">OK</string>
+    <string name="private_files">プライベートファイル</string>
+    <string name="private_files_desc">Inkwell 内のみ、アプリのロックで保護</string>
+    <string name="private_intro">ここのファイルは Inkwell の中に保存され、他のアプリやファイル管理アプリからは見えません。</string>
+    <string name="private_needs_lock">プライベートファイルを使うには、アプリのロックをオンにしてください。</string>
+    <string name="private_turn_on_lock">アプリのロックをオンにする</string>
+    <string name="private_add">ファイルを追加</string>
+    <string name="private_empty">プライベートファイルはまだありません。</string>
+    <string name="private_add_title">プライベートファイルに追加</string>
+    <string name="private_add_body">移動するとファイルは元のフォルダからなくなり、Inkwell だけが保持します。コピーすると元のファイルはそのまま残ります。</string>
+    <string name="private_move">移動</string>
+    <string name="private_copy">コピー</string>
+    <string name="private_added">プライベートファイルに追加しました</string>
+    <string name="private_move_failed">コピーしました。一部の元ファイルは削除できませんでした。</string>
+    <string name="private_delete_title">このファイルを削除しますか？</string>
+    <string name="private_delete_body">ここにしか保存されていないため、完全に削除されます。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

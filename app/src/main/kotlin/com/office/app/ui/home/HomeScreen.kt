@@ -132,6 +132,7 @@ fun HomeScreen(
     onNew: (FileKind) -> Unit,
     onOpenDraft: (String) -> Unit = {},
     onOpenFolder: (Uri, String) -> Unit = { _, _ -> },
+    onPrivate: () -> Unit = {},
     onTool: (ToolId) -> Unit = {},
     onOpenTabs: () -> Unit = {},
     onTour: () -> Unit = {},
@@ -185,6 +186,7 @@ fun HomeScreen(
                         onOpen = onOpen,
                         onOpenFolder = onOpenFolder,
                         onOpenFile = openFile,
+                        onPrivate = onPrivate,
                         askFindFiles = askFindFiles,
                         onAskHandled = { askFindFiles = false },
                     )

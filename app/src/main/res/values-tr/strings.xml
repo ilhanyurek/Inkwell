@@ -755,4 +755,19 @@
     <string name="pin_wait">Çok fazla deneme. %1$d sn sonra tekrar deneyin.</string>
     <string name="pin_delete">Sil</string>
     <string name="pin_ok">Tamam</string>
+    <string name="private_files">Gizli dosyalar</string>
+    <string name="private_files_desc">Yalnızca Inkwell\'de, uygulama kilidinin arkasında</string>
+    <string name="private_intro">Buradaki dosyalar Inkwell\'in içinde tutulur; başka uygulamalar ve dosya yöneticileri onları göremez.</string>
+    <string name="private_needs_lock">Gizli dosyaları kullanmak için uygulama kilidini açın.</string>
+    <string name="private_turn_on_lock">Uygulama kilidini aç</string>
+    <string name="private_add">Dosya ekle</string>
+    <string name="private_empty">Henüz gizli dosya yok.</string>
+    <string name="private_add_title">Gizli dosyalara ekle</string>
+    <string name="private_add_body">Taşımak dosyaları klasörlerinden çıkarır, böylece yalnızca Inkwell\'de kalırlar. Kopyalamak asıllarını yerinde bırakır.</string>
+    <string name="private_move">Taşı</string>
+    <string name="private_copy">Kopyala</string>
+    <string name="private_added">Gizli dosyalara eklendi</string>
+    <string name="private_move_failed">Kopyalandı. Bazı asıl dosyalar kaldırılamadı.</string>
+    <string name="private_delete_title">Bu dosya silinsin mi?</string>
+    <string name="private_delete_body">Yalnızca burada saklandığı için kalıcı olarak silinir.</string>
 </resources>

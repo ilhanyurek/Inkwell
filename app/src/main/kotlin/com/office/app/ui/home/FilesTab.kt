@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -129,6 +130,7 @@ fun FilesTab(
     onOpen: (Uri) -> Unit,
     onOpenFolder: (Uri, String) -> Unit,
     onOpenFile: () -> Unit,
+    onPrivate: () -> Unit = {},
     askFindFiles: Boolean = false,
     onAskHandled: () -> Unit = {},
 ) {
@@ -273,6 +275,7 @@ fun FilesTab(
                 items(folders, key = { "f$it" }) { uri ->
                     FolderLine(container, uri, onOpenFolder)
                 }
+                item(key = "private") { PrivateLine(onPrivate) }
             }
             item(key = "columns") { ColumnHeader(sort, descending, onSort) }
             if (recents != null && files.isEmpty() && !searchingPhone) {
@@ -456,6 +459,30 @@ private fun FolderLine(container: AppContainer, uri: Uri, onOpenFolder: (Uri, St
                     onClick = { menu = false; scope.launch { container.folders.remove(uri) } },
                 )
             }
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The private folder: files kept only inside the app, behind the app lock. */
+@Composable
+private fun PrivateLine(onClick: () -> Unit) {
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 20.dp, end = 8.dp)
+            .heightIn(min = 52.dp)
+            .rowDivider(divider)
+            .testTag("files_private"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.private_files), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+            Text(stringResource(R.string.private_files_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
