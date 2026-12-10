@@ -57,7 +57,8 @@ into the GitHub release.
 ## Building
 
 ```bash
-./gradlew :app:assembleDebug        # requires the Android SDK
+./gradlew :app:assembleFossDebug    # open-source build, requires the Android SDK
+./gradlew :app:assemblePlayDebug    # Google Play build (Google's scanner and text recognition)
 ./gradlew :core:test -PcoreOnly     # core tests, no Android SDK needed
 ```
 

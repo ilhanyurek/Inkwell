@@ -27,7 +27,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build test APKs
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :app:assembleFossDebug :app:assembleFossDebugAndroidTest
 
       - name: Take screenshots on emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -38,7 +38,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: ./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.office.app.StoreScreenshotsTest
+          script: ./gradlew :app:connectedFossDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.office.app.StoreScreenshotsTest
 
       - name: Copy into Fastlane metadata
         run: |

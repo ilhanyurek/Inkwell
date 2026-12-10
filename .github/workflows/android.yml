@@ -39,19 +39,20 @@ jobs:
           pip install --quiet python-docx openpyxl python-pptx
           python scripts/validate_outputs.py core/build/fixture-out
 
-      - name: Build debug APK
+      # Two builds: foss (GitHub, Zapstore) and play (Google Play).
+      - name: Build debug APKs
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Build minified release APK
+      - name: Build minified release APKs and the Play bundle
         run: |
-          ./gradlew :app:assembleRelease
-          ls -l app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk
+          ./gradlew :app:assembleRelease :app:bundlePlayRelease
+          ls -l app/build/outputs/apk/*/debug/*.apk app/build/outputs/apk/*/release/*.apk app/build/outputs/bundle/playRelease/*.aab
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: inkwell-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
 
       - name: Upload test reports
@@ -82,7 +83,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build test APKs
-        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        run: ./gradlew :app:assembleFossDebug :app:assembleFossDebugAndroidTest
 
       - name: Run UI tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -95,7 +96,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c || true
-            ./gradlew :app:connectedDebugAndroidTest || touch ui-tests-failed
+            ./gradlew :app:connectedFossDebugAndroidTest || touch ui-tests-failed
             ./scripts/smoke_release.sh || touch ui-tests-failed
             adb logcat -d > logcat.txt || true
             test ! -f ui-tests-failed

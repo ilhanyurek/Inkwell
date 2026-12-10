@@ -61,6 +61,15 @@ android {
         }
     }
 
+    // Two builds from the same code. Each has its own `Flavor` object (app/src/foss, app/src/play).
+    // - foss: the open-source build for GitHub and Zapstore. No Google libraries, no network access.
+    // - play: the Google Play build. Adds Google's document scanner, text recognition and review card.
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("foss") { dimension = "distribution" }
+        create("play") { dimension = "distribution" }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -126,7 +135,13 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
-    // Screen previews rendered on the JVM (./gradlew :app:testDebugUnitTest --tests '*ScreensPreview*').
+    // Google Play build only.
+    "playImplementation"(libs.mlkit.document.scanner)
+    "playImplementation"(libs.mlkit.text.recognition)
+    "playImplementation"(libs.play.review)
+    "playImplementation"(libs.kotlinx.coroutines.play.services)
+
+    // Screen previews rendered on the JVM (./gradlew :app:testFossDebugUnitTest --tests '*ScreensPreview*').
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(platform(libs.androidx.compose.bom))
