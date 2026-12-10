@@ -52,8 +52,13 @@ class FindDocumentsTest {
 
             rule.onNodeWithText(file.name).performClick()
             rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("pdf_page_0")).fetchSemanticsNodes().isNotEmpty() }
-            pressBack()
-            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("tab_files")).fetchSemanticsNodes().isNotEmpty() }
+            // The viewer may take the first Back for itself (closing a bar), so press until Home shows.
+            var presses = 0
+            rule.waitUntil(30_000) {
+                val home = rule.onAllNodes(hasTestTag("tab_files")).fetchSemanticsNodes().isNotEmpty()
+                if (!home && presses < 3) { presses++; pressBack(); Thread.sleep(1500) }
+                home
+            }
             rule.onNodeWithTag("tab_files").performClick()
             rule.waitUntil(20_000) { rule.onAllNodesWithText(file.name).fetchSemanticsNodes().isNotEmpty() }
 
