@@ -32,6 +32,7 @@ import com.office.core.docx.DocxWriter
 import com.office.core.odf.Odf
 import com.office.core.odf.OfficeReaders
 import com.office.core.doc.DocReader
+import com.office.core.rtf.Rtf
 import com.office.core.odf.OdtReader
 import com.office.core.odf.OdtWriter
 import com.office.core.text.Embed
@@ -133,6 +134,10 @@ class DocumentEditorViewModel(
     var isOdf by mutableStateOf(info?.name?.substringAfterLast('.', "")?.lowercase() == "odt")
         private set
 
+    /** Rich Text Format files are edited and saved as RTF. */
+    var isRtf by mutableStateOf(info?.name?.substringAfterLast('.', "")?.lowercase() == "rtf")
+        private set
+
     /**
      * The file is a Word 97-2003 (.doc) document. It is never overwritten: saving writes a .docx copy.
      * Stays set after restoring a draft, since the draft itself is stored as .docx.
@@ -140,8 +145,8 @@ class DocumentEditorViewModel(
     var isLegacy by mutableStateOf(info?.name?.substringAfterLast('.', "")?.lowercase() == "doc")
         private set
 
-    /** Inserting and editing tables and pictures works on Word documents. */
-    val supportsBlockEditing get() = kind == FileKind.DOCUMENT && !isOdf
+    /** Inserting and editing tables and pictures works on Word documents (RTF keeps tables but not pictures). */
+    val supportsBlockEditing get() = kind == FileKind.DOCUMENT && !isOdf && !isRtf
     val supportsMarkdownFormatting get() = kind == FileKind.MARKDOWN
 
     /** Keeps an unsaved copy in app storage a few seconds after each change. */
@@ -179,6 +184,13 @@ class DocumentEditorViewModel(
             originalPackage = null
             viewModelScope.launch { isLegacy = true }
             DocReader.read(bytes)
+        } else if (Rtf.isRtf(bytes)) {
+            originalPackage = null
+            parsedFormatting = null
+            parsedLayout = null
+            parsedHeaderFooter = null to null
+            viewModelScope.launch { isRtf = true }
+            Rtf.read(bytes)
         } else ZipPackage.read(ByteArrayInputStream(bytes)).let { pkg ->
             originalPackage = pkg
             val odf = Odf.isOdf(pkg)
@@ -485,17 +497,17 @@ class DocumentEditorViewModel(
 
     // --- saving ---------------------------------------------------------------------------
 
-    val mimeType: String get() = if (isOdf) Odf.ODT_MIME else kind.primaryMime
+    val mimeType: String get() = if (isOdf) Odf.ODT_MIME else if (isRtf) Rtf.MIME else kind.primaryMime
 
     fun suggestedName(base: String): String {
         val stem = fileName?.substringBeforeLast('.') ?: base
-        return "$stem.${if (isOdf) "odt" else kind.primaryExtension}"
+        return "$stem.${if (isOdf) "odt" else if (isRtf) "rtf" else kind.primaryExtension}"
     }
 
     private fun serialize(targetKind: FileKind = kind): ByteArray {
         val doc = currentDocument()
         return when (targetKind) {
-            FileKind.DOCUMENT -> ByteArrayOutputStream().also {
+            FileKind.DOCUMENT -> if (isRtf) Rtf.write(doc) else ByteArrayOutputStream().also {
                 if (isOdf) OdtWriter.write(doc, it, originalPackage) else DocxWriter.write(doc, it, originalPackage)
             }.toByteArray()
             FileKind.MARKDOWN -> MarkdownCodec.write(doc)

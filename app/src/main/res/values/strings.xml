@@ -724,4 +724,8 @@
     <string name="tpl_slides_next_steps">Next steps</string>
     <string name="tpl_slides_point">A short, clear point</string>
     <string name="tpl_slides_thanks">Thank you</string>
+    <string name="book_contents">Contents</string>
+    <string name="book_display">Text and colours</string>
+    <string name="book_text_size">Text size</string>
+    <string name="book_empty">This book has no text to show.</string>
 </resources>

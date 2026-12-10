@@ -3,13 +3,15 @@ package com.office.core
 /** The editors the app offers, chosen from a file's extension or MIME type. */
 enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
     DOCUMENT(
-        listOf("docx", "docm", "dotx", "odt", "doc"),
+        listOf("docx", "docm", "dotx", "odt", "doc", "rtf"),
         listOf(
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.ms-word.document.macroEnabled.12",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
             "application/vnd.oasis.opendocument.text",
             "application/msword",
+            "application/rtf",
+            "text/rtf",
         ),
     ),
     TEXT(listOf("txt", "log", "ini", "json", "xml", "yaml", "yml"), listOf("text/plain", "application/json", "text/xml")),
@@ -26,6 +28,7 @@ enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
     ),
     CSV(listOf("csv", "tsv"), listOf("text/csv", "text/comma-separated-values", "text/tab-separated-values", "application/csv")),
     PDF(listOf("pdf"), listOf("application/pdf")),
+    EBOOK(listOf("epub"), listOf("application/epub+zip")),
     PRESENTATION(
         listOf("pptx", "ppsx", "potx", "odp"),
         listOf(

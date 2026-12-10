@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">पुढील पावले</string>
     <string name="tpl_slides_point">एक छोटा, स्पष्ट मुद्दा</string>
     <string name="tpl_slides_thanks">धन्यवाद</string>
+    <string name="book_contents">अनुक्रमणिका</string>
+    <string name="book_display">मजकूर आणि रंग</string>
+    <string name="book_text_size">मजकुराचा आकार</string>
+    <string name="book_empty">या पुस्तकात दाखवण्यासाठी मजकूर नाही.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

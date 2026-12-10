@@ -723,4 +723,8 @@
     <string name="tpl_slides_next_steps">Sonraki adımlar</string>
     <string name="tpl_slides_point">Kısa ve net bir nokta</string>
     <string name="tpl_slides_thanks">Teşekkürler</string>
+    <string name="book_contents">İçindekiler</string>
+    <string name="book_display">Yazı ve renkler</string>
+    <string name="book_text_size">Yazı boyutu</string>
+    <string name="book_empty">Bu kitapta gösterilecek metin yok.</string>
 </resources>

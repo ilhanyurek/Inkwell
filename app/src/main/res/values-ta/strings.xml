@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">அடுத்த படிகள்</string>
     <string name="tpl_slides_point">சுருக்கமான, தெளிவான கருத்து</string>
     <string name="tpl_slides_thanks">நன்றி</string>
+    <string name="book_contents">பொருளடக்கம்</string>
+    <string name="book_display">உரை மற்றும் நிறங்கள்</string>
+    <string name="book_text_size">உரை அளவு</string>
+    <string name="book_empty">இந்தப் புத்தகத்தில் காட்ட உரை இல்லை.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

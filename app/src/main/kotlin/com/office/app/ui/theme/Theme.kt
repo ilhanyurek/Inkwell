@@ -133,18 +133,19 @@ private val BlackColors = DarkColors.copy(
 )
 
 @Immutable
-data class KindColors(val document: Color, val sheet: Color, val pdf: Color, val slides: Color, val text: Color) {
+data class KindColors(val document: Color, val sheet: Color, val pdf: Color, val slides: Color, val text: Color, val ebook: Color) {
     fun of(kind: FileKind): Color = when (kind) {
         FileKind.DOCUMENT -> document
         FileKind.SPREADSHEET, FileKind.CSV -> sheet
         FileKind.PDF -> pdf
         FileKind.PRESENTATION -> slides
         FileKind.TEXT, FileKind.MARKDOWN -> text
+        FileKind.EBOOK -> ebook
     }
 }
 
-private val LightKinds = KindColors(Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFDC2626), Color(0xFFEA580C), Color(0xFF64748B))
-private val DarkKinds = KindColors(Color(0xFF60A5FA), Color(0xFF4ADE80), Color(0xFFF87171), Color(0xFFFB923C), Color(0xFF94A3B8))
+private val LightKinds = KindColors(Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFDC2626), Color(0xFFEA580C), Color(0xFF64748B), Color(0xFF7C3AED))
+private val DarkKinds = KindColors(Color(0xFF60A5FA), Color(0xFF4ADE80), Color(0xFFF87171), Color(0xFFFB923C), Color(0xFF94A3B8), Color(0xFFA78BFA))
 
 val LocalKindColors = staticCompositionLocalOf { DarkKinds }
 

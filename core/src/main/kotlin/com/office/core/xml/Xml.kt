@@ -235,7 +235,8 @@ object XmlParser {
                         entity.startsWith("#x") || entity.startsWith("#X") ->
                             entity.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
                         entity.startsWith("#") -> entity.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
-                        else -> null
+                        // A few HTML entities that e-books use without declaring them.
+                        else -> HTML_ENTITIES[entity]
                     }
                     if (replacement != null) {
                         sb.append(replacement)
@@ -267,3 +268,10 @@ fun xmlEscape(text: String): String {
     }
     return sb.toString()
 }
+
+private val HTML_ENTITIES = mapOf(
+    "nbsp" to "\u00A0", "ndash" to "\u2013", "mdash" to "\u2014", "hellip" to "\u2026", "lsquo" to "\u2018",
+    "rsquo" to "\u2019", "ldquo" to "\u201C", "rdquo" to "\u201D", "laquo" to "\u00AB", "raquo" to "\u00BB",
+    "copy" to "\u00A9", "reg" to "\u00AE", "trade" to "\u2122", "bull" to "\u2022", "middot" to "\u00B7",
+    "shy" to "\u00AD", "deg" to "\u00B0", "times" to "\u00D7", "euro" to "\u20AC", "pound" to "\u00A3",
+)

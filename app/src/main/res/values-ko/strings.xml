@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">다음 단계</string>
     <string name="tpl_slides_point">짧고 분명한 요점</string>
     <string name="tpl_slides_thanks">감사합니다</string>
+    <string name="book_contents">목차</string>
+    <string name="book_display">글자와 색상</string>
+    <string name="book_text_size">글자 크기</string>
+    <string name="book_empty">이 책에는 표시할 텍스트가 없습니다.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

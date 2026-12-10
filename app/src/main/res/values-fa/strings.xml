@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">گام‌های بعدی</string>
     <string name="tpl_slides_point">یک نکتهٔ کوتاه و روشن</string>
     <string name="tpl_slides_thanks">سپاس</string>
+    <string name="book_contents">فهرست</string>
+    <string name="book_display">متن و رنگ‌ها</string>
+    <string name="book_text_size">اندازهٔ متن</string>
+    <string name="book_empty">این کتاب متنی برای نمایش ندارد.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">后续步骤</string>
     <string name="tpl_slides_point">简短清晰的要点</string>
     <string name="tpl_slides_thanks">谢谢</string>
+    <string name="book_contents">目录</string>
+    <string name="book_display">文字和颜色</string>
+    <string name="book_text_size">文字大小</string>
+    <string name="book_empty">这本书没有可显示的文字。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

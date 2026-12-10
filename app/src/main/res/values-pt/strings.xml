@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Próximos passos</string>
     <string name="tpl_slides_point">Um ponto curto e claro</string>
     <string name="tpl_slides_thanks">Obrigado</string>
+    <string name="book_contents">Sumário</string>
+    <string name="book_display">Texto e cores</string>
+    <string name="book_text_size">Tamanho do texto</string>
+    <string name="book_empty">Este livro não tem texto para mostrar.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

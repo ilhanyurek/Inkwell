@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Próximos pasos</string>
     <string name="tpl_slides_point">Un punto breve y claro</string>
     <string name="tpl_slides_thanks">Gracias</string>
+    <string name="book_contents">Índice</string>
+    <string name="book_display">Texto y colores</string>
+    <string name="book_text_size">Tamaño del texto</string>
+    <string name="book_empty">Este libro no tiene texto que mostrar.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

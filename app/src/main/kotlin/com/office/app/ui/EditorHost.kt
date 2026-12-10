@@ -119,6 +119,7 @@ private fun Editor(
             uri == null -> NewPresentation(container, onClose, onOpenOther)
             else -> ErrorScreen(stringResource(R.string.error_cannot_open), onBack = onClose)
         }
+        FileKind.EBOOK -> if (uri != null && info != null) com.office.app.ui.book.BookReaderScreen(container, uri, info, onClose) else ErrorScreen(stringResource(R.string.error_cannot_open), onBack = onClose)
     }
 }
 

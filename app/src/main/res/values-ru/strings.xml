@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Следующие шаги</string>
     <string name="tpl_slides_point">Короткий и ясный тезис</string>
     <string name="tpl_slides_thanks">Спасибо</string>
+    <string name="book_contents">Содержание</string>
+    <string name="book_display">Текст и цвета</string>
+    <string name="book_text_size">Размер текста</string>
+    <string name="book_empty">В этой книге нет текста для показа.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

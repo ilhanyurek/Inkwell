@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">الخطوات التالية</string>
     <string name="tpl_slides_point">نقطة قصيرة وواضحة</string>
     <string name="tpl_slides_thanks">شكرًا لكم</string>
+    <string name="book_contents">المحتويات</string>
+    <string name="book_display">النص والألوان</string>
+    <string name="book_text_size">حجم النص</string>
+    <string name="book_empty">لا يحتوي هذا الكتاب على نص لعرضه.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

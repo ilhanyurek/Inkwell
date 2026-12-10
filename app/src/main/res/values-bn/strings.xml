@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">পরবর্তী পদক্ষেপ</string>
     <string name="tpl_slides_point">একটি ছোট, স্পষ্ট বিষয়</string>
     <string name="tpl_slides_thanks">ধন্যবাদ</string>
+    <string name="book_contents">সূচিপত্র</string>
+    <string name="book_display">লেখা ও রং</string>
+    <string name="book_text_size">লেখার আকার</string>
+    <string name="book_empty">এই বইয়ে দেখানোর মতো কোনো লেখা নেই।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

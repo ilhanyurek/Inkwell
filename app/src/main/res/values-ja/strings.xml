@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">次のステップ</string>
     <string name="tpl_slides_point">短く明確なポイント</string>
     <string name="tpl_slides_thanks">ありがとうございました</string>
+    <string name="book_contents">目次</string>
+    <string name="book_display">文字と色</string>
+    <string name="book_text_size">文字サイズ</string>
+    <string name="book_empty">この本には表示できるテキストがありません。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

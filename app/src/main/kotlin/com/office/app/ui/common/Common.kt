@@ -58,6 +58,7 @@ fun FileKind.badgeLabel(): String = when (this) {
     FileKind.CSV -> "CSV"
     FileKind.PDF -> "PDF"
     FileKind.PRESENTATION -> "PPT"
+    FileKind.EBOOK -> "EPUB"
 }
 
 /** A small tinted square with the format abbreviation; the only place file-type colour appears. */

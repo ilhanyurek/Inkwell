@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Hatua zinazofuata</string>
     <string name="tpl_slides_point">Jambo fupi na wazi</string>
     <string name="tpl_slides_thanks">Asante</string>
+    <string name="book_contents">Yaliyomo</string>
+    <string name="book_display">Maandishi na rangi</string>
+    <string name="book_text_size">Ukubwa wa maandishi</string>
+    <string name="book_empty">Kitabu hiki hakina maandishi ya kuonyesha.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

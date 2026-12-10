@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Langkah berikutnya</string>
     <string name="tpl_slides_point">Poin singkat dan jelas</string>
     <string name="tpl_slides_thanks">Terima kasih</string>
+    <string name="book_contents">Daftar isi</string>
+    <string name="book_display">Teks dan warna</string>
+    <string name="book_text_size">Ukuran teks</string>
+    <string name="book_empty">Buku ini tidak memiliki teks untuk ditampilkan.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

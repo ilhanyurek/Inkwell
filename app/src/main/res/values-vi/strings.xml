@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">Các bước tiếp theo</string>
     <string name="tpl_slides_point">Một ý ngắn gọn, rõ ràng</string>
     <string name="tpl_slides_thanks">Cảm ơn</string>
+    <string name="book_contents">Mục lục</string>
+    <string name="book_display">Chữ và màu</string>
+    <string name="book_text_size">Cỡ chữ</string>
+    <string name="book_empty">Cuốn sách này không có nội dung để hiển thị.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

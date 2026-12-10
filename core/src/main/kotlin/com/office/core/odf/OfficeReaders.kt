@@ -18,8 +18,11 @@ object OfficeReaders {
     /** Word/Excel 97-2003 (.doc/.xls) files are OLE compound files rather than zip packages. */
     fun isLegacy(bytes: ByteArray): Boolean = Cfb.isCfb(bytes)
 
-    fun document(bytes: ByteArray): TextDocument =
-        if (Cfb.isCfb(bytes)) DocReader.read(bytes) else document(ZipPackage.read(ByteArrayInputStream(bytes)))
+    fun document(bytes: ByteArray): TextDocument = when {
+        Cfb.isCfb(bytes) -> DocReader.read(bytes)
+        com.office.core.rtf.Rtf.isRtf(bytes) -> com.office.core.rtf.Rtf.read(bytes)
+        else -> document(ZipPackage.read(ByteArrayInputStream(bytes)))
+    }
 
     fun workbook(bytes: ByteArray): Workbook =
         if (Cfb.isCfb(bytes)) XlsReader.read(bytes) else workbook(ZipPackage.read(ByteArrayInputStream(bytes)))

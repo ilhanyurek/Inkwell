@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Where the reader was in each PDF and the pages they bookmarked. Kept on the phone only, for the files
+ * Where the reader was in each PDF or book and the pages they bookmarked. Kept on the phone only, for the files
  * opened most recently.
  */
 class ReadingStore(context: Context) {
@@ -25,6 +25,11 @@ class ReadingStore(context: Context) {
     var readingRate: Float
         get() = settings.getFloat("rate", 1f)
         set(value) = settings.edit().putFloat("rate", value).apply()
+
+    /** Text size in the e-book reader, 1 being the normal size. */
+    var bookTextScale: Float
+        get() = settings.getFloat("book_text", 1f)
+        set(value) = settings.edit().putFloat("book_text", value).apply()
 
     fun get(uri: Uri): Place {
         val o = prefs.getString(uri.toString(), null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return Place(0, emptyList())

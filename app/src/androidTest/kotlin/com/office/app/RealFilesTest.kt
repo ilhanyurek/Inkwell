@@ -136,6 +136,18 @@ class RealFilesTest {
         shot = "30_real_doc",
     )
 
+    @Test fun richTextFormat() = open(
+        "report.rtf", "application/rtf",
+        "Quarterly Report", "İzmir sales doubled", "New product: Şirin", "Centered closing line.",
+        shot = "39_real_rtf",
+    )
+
+    @Test fun ebook() = open(
+        "book.epub", "application/epub+zip",
+        "The Inkwell Sampler", "Getting started", "A quoted line.", "İzmir, Şirin",
+        shot = "40_real_epub",
+    )
+
     @Test fun excelLegacy() = open(
         "budget.xls", "application/vnd.ms-excel",
         "Kalem", "Defter", "Sales", "Notes", str(R.string.legacy_banner_sheet),

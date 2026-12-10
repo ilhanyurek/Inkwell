@@ -696,6 +696,10 @@
     <string name="tpl_slides_next_steps">अगले कदम</string>
     <string name="tpl_slides_point">एक छोटी, साफ़ बात</string>
     <string name="tpl_slides_thanks">धन्यवाद</string>
+    <string name="book_contents">विषय-सूची</string>
+    <string name="book_display">टेक्स्ट और रंग</string>
+    <string name="book_text_size">टेक्स्ट का आकार</string>
+    <string name="book_empty">इस किताब में दिखाने के लिए कोई टेक्स्ट नहीं है।</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>
