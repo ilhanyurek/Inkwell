@@ -4,7 +4,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -55,7 +54,9 @@ class PdfFormTest {
         drafts.drafts.value.forEach { drafts.delete(it.key) }
         ActivityScenario.launch<MainActivity>(Fixtures.viewIntent(Fixtures.asset("form.pdf"), "application/pdf")).use {
             rule.waitForText(str(R.string.pdf_page_of, 1, 2))
-            rule.onNodeWithText(str(R.string.pdf_tool_redact)).performScrollTo().performClick()
+            rule.onNodeWithContentDescription(str(R.string.action_more)).performClick()
+            rule.waitForText(str(R.string.pdf_tool_redact))
+            rule.onNodeWithText(str(R.string.pdf_tool_redact)).performClick()
             rule.waitForText(str(R.string.pdf_redact_apply))
             rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("pdf_page_0")).fetchSemanticsNodes().isNotEmpty() }
             // The title line "Application form (Inkwell fixture)" sits near the top of page 1.

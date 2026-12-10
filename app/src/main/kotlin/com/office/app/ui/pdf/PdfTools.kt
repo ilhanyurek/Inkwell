@@ -8,19 +8,12 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
-import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.pdmodel.graphics.color.PDColor
-import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceRGB
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationTextMarkup
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
-import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,9 +22,10 @@ import java.io.File
 /** A point on a rendered page, normalised to 0..1 from the top-left of what the user sees. */
 data class PagePoint(val x: Float, val y: Float)
 
-/** An annotation on a page; the rectangle is normalised like [PagePoint]. */
+/** An annotation on a page; the rectangle and all points are normalised like [PagePoint]. */
 data class AnnotationInfo(
     val page: Int,
+    /** Position in the page's list of annotations (form fields and links included). */
     val index: Int,
     val subtype: String,
     val text: String,
@@ -39,12 +33,32 @@ data class AnnotationInfo(
     val top: Float,
     val right: Float,
     val bottom: Float,
-    /** RGB colour (no alpha), used to draw the annotation over the page. */
+    /** RGB colour (no alpha), used to draw the annotation over the page; the text colour of a text box. */
     val color: Int = 0xFFE066,
     /** Font size in points for free-text notes. */
     val fontSizePt: Float = 12f,
+    /** The annotation's unique name (/NM), when it has one. */
+    val id: String? = null,
+    /** Line or border width in points. */
+    val widthPt: Float = 1f,
+    val opacity: Float = 1f,
+    /** The strokes of an ink drawing, or the corners of a polygon or polyline. */
+    val paths: List<List<PagePoint>> = emptyList(),
+    /** Start and end of a line. */
+    val line: List<PagePoint> = emptyList(),
+    val lineStart: String? = null,
+    val lineEnd: String? = null,
+    /** Text markup: four corners per line of text (upper left, upper right, lower left, lower right). */
+    val quads: List<List<PagePoint>> = emptyList(),
+    /** Inside colour of a shape, or the background of a text box. */
+    val fill: Int? = null,
+    /** The /Name of a stamp. */
+    val name: String? = null,
 ) {
     operator fun contains(p: PagePoint) = p.x in left..right && p.y in top..bottom
+
+    /** Identifies the annotation until the file next changes. */
+    val key: String get() = "$page:$index"
 }
 
 /** A word on a page with its box normalised like [PagePoint]; [line] groups words on the same text line. */
@@ -92,7 +106,7 @@ object PdfTools {
     }
 
     /** Opens [file] (optionally with a password), applies [block] and saves back to [file]. */
-    private suspend fun edit(file: File, password: String?, block: (PDDocument) -> Unit) = withContext(Dispatchers.IO) {
+    internal suspend fun edit(file: File, password: String?, block: (PDDocument) -> Unit) = withContext(Dispatchers.IO) {
         val doc = if (password != null) PDDocument.load(file, password) else PDDocument.load(file)
         doc.use {
             if (it.isEncrypted) it.isAllSecurityToBeRemoved = true
@@ -137,124 +151,36 @@ object PdfTools {
         }
     }
 
-    /** Builds an appearance stream of the given size so every viewer (and PdfRenderer) draws the annotation. */
-    private fun appearance(doc: PDDocument, w: Float, h: Float, draw: (PDPageContentStream) -> Unit): PDAppearanceDictionary {
-        val stream = PDAppearanceStream(doc)
-        stream.bBox = PDRectangle(0f, 0f, w, h)
-        stream.resources = PDResources()
-        PDPageContentStream(doc, stream).use(draw)
-        return PDAppearanceDictionary().apply { setNormalAppearance(stream) }
-    }
-
-    private fun addAnnotation(page: PDPage, annotation: PDAnnotation) {
+    internal fun addAnnotation(page: PDPage, annotation: PDAnnotation) {
         page.annotations = page.annotations.toMutableList().also { it.add(annotation) }
     }
 
-    private fun rgbFloats(rgb: Int) = floatArrayOf(((rgb shr 16) and 0xFF) / 255f, ((rgb shr 8) and 0xFF) / 255f, (rgb and 0xFF) / 255f)
+    internal fun rgbFloats(rgb: Int) = floatArrayOf(((rgb shr 16) and 0xFF) / 255f, ((rgb shr 8) and 0xFF) / 255f, (rgb and 0xFF) / 255f)
 
     /** Adds a highlight annotation between two corners; it can be removed again later. */
     suspend fun highlight(file: File, pageIndex: Int, a: PagePoint, b: PagePoint, rgb: Int) = edit(file, null) { doc ->
-        val page = doc.getPage(pageIndex)
-        val p1 = toUserSpace(page, a)
-        val p2 = toUserSpace(page, b)
-        val x = minOf(p1.first, p2.first)
-        val y = minOf(p1.second, p2.second)
-        val w = kotlin.math.abs(p1.first - p2.first).coerceAtLeast(1f)
-        val h = kotlin.math.abs(p1.second - p2.second).coerceAtLeast(1f)
-        val color = rgbFloats(rgb)
-        val ann = PDAnnotationTextMarkup(PDAnnotationTextMarkup.SUB_TYPE_HIGHLIGHT)
-        ann.rectangle = PDRectangle(x, y, w, h)
-        ann.quadPoints = floatArrayOf(x, y + h, x + w, y + h, x, y, x + w, y)
-        ann.color = PDColor(color, PDDeviceRGB.INSTANCE)
-        ann.constantOpacity = 0.4f
-        ann.titlePopup = "Inkwell"
-        ann.appearance = appearance(doc, w, h) { cs ->
-            cs.setGraphicsStateParameters(PDExtendedGraphicsState().apply { nonStrokingAlphaConstant = 0.4f })
-            cs.setNonStrokingColor(color[0], color[1], color[2])
-            cs.addRect(0f, 0f, w, h)
-            cs.fill()
-        }
-        addAnnotation(page, ann)
+        val box = PageBox(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
+        PdfMarks.addMarkup(doc, pageIndex, MarkupKind.HIGHLIGHT, listOf(box), rgb, "")
     }
 
-    /** Adds a free-text annotation with its top-left at [at]. */
+    /** Adds a text box with its top-left at [at]. */
     suspend fun addText(file: File, pageIndex: Int, at: PagePoint, text: String, sizePt: Float, rgb: Int) = edit(file, null) { doc ->
-        val page = doc.getPage(pageIndex)
-        val font = loadFont(doc)
-        val lines = text.split('\n').map { if (font is PDType1Font) asciiFallback(it) else it }
-        val pad = 2f
-        val w = (lines.maxOf { runCatching { font.getStringWidth(it) }.getOrDefault(it.length * 500f) } / 1000f * sizePt + pad * 2).coerceAtLeast(10f)
-        val h = lines.size * sizePt * 1.25f + pad * 2
-        val (x, top) = toUserSpace(page, at)
-        val color = rgbFloats(rgb)
-        val ann = PDAnnotationMarkup()
-        ann.cosObject.setName(COSName.SUBTYPE, "FreeText")
-        ann.cosObject.setString(COSName.DA, "/Helv ${sizePt} Tf ${color[0]} ${color[1]} ${color[2]} rg")
-        ann.contents = text
-        ann.titlePopup = "Inkwell"
-        ann.rectangle = PDRectangle(x, top - h, w, h)
-        ann.appearance = appearance(doc, w, h) { cs ->
-            cs.beginText()
-            cs.setFont(font, sizePt)
-            cs.setNonStrokingColor(color[0], color[1], color[2])
-            cs.setLeading(sizePt * 1.25f)
-            cs.newLineAtOffset(pad, h - pad - sizePt)
-            lines.forEachIndexed { i, line ->
-                if (i > 0) cs.newLine()
-                cs.showText(line)
-            }
-            cs.endText()
-        }
-        addAnnotation(page, ann)
+        PdfMarks.addTextBox(doc, pageIndex, at, text, sizePt, rgb, boxed = false)
     }
 
-    /** Annotations a user may want to remove (not form fields, links or popups). */
+    /** Like [edit] for changes to annotations only; returns the document's annotations afterwards. */
+    suspend fun editMarks(file: File, block: (PDDocument) -> Unit): List<AnnotationInfo> {
+        var marks: List<AnnotationInfo> = emptyList()
+        edit(file, null) { doc ->
+            block(doc)
+            marks = MarkReader.read(doc)
+        }
+        return marks
+    }
+
+    /** Annotations a user may want to see and remove (not form fields, links or popups). */
     suspend fun annotations(file: File): List<AnnotationInfo> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
-            val out = ArrayList<AnnotationInfo>()
-            doc.pages.forEachIndexed { pageIndex, page ->
-                page.annotations.forEachIndexed { i, ann ->
-                    val subtype = ann.subtype ?: return@forEachIndexed
-                    if (subtype in setOf("Widget", "Link", "Popup")) return@forEachIndexed
-                    val r = ann.rectangle ?: return@forEachIndexed
-                    val tl = fromUserSpace(page, r.lowerLeftX, r.upperRightY)
-                    val br = fromUserSpace(page, r.upperRightX, r.lowerLeftY)
-                    out += AnnotationInfo(
-                        page = pageIndex,
-                        index = i,
-                        subtype = subtype,
-                        text = ann.contents.orEmpty(),
-                        left = minOf(tl.x, br.x), top = minOf(tl.y, br.y), right = maxOf(tl.x, br.x), bottom = maxOf(tl.y, br.y),
-                        color = annotationColor(ann) ?: if (subtype == "FreeText") 0x000000 else 0xFFE066,
-                        fontSizePt = ann.cosObject.getString(COSName.DA)
-                            ?.let { Regex("([0-9.]+)\\s+Tf").find(it)?.groupValues?.get(1)?.toFloatOrNull() } ?: 12f,
-                    )
-                }
-            }
-            out
-        }
-    }
-
-    /** The colour of an annotation: from `/DA` for free text, else its `/C` entry. */
-    private fun annotationColor(ann: PDAnnotation): Int? {
-        if (ann.subtype == "FreeText") {
-            val da = ann.cosObject.getString(COSName.DA) ?: return null
-            val m = Regex("([0-9.]+)\\s+([0-9.]+)\\s+([0-9.]+)\\s+rg").find(da) ?: return null
-            val (r, g, b) = m.destructured
-            return rgbInt(r.toFloat(), g.toFloat(), b.toFloat())
-        }
-        val c = runCatching { ann.color?.components }.getOrNull() ?: return null
-        return when (c.size) {
-            3 -> rgbInt(c[0], c[1], c[2])
-            1 -> rgbInt(c[0], c[0], c[0])
-            4 -> rgbInt((1 - c[0]) * (1 - c[3]), (1 - c[1]) * (1 - c[3]), (1 - c[2]) * (1 - c[3]))
-            else -> null
-        }
-    }
-
-    private fun rgbInt(r: Float, g: Float, b: Float): Int {
-        fun ch(v: Float) = (v.coerceIn(0f, 1f) * 255 + 0.5f).toInt()
-        return (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
+        PDDocument.load(file).use { MarkReader.read(it) }
     }
 
     suspend fun deleteAnnotation(file: File, pageIndex: Int, index: Int) = edit(file, null) { doc ->
@@ -490,7 +416,6 @@ object PdfTools {
         )
     }
 
-    /** Converts a PDF user-space point to a normalised point on the displayed page. */
     /** A point in user space as a [PagePoint] on the displayed page. */
     internal fun fromUser(page: PDPage, x: Float, y: Float): PagePoint = fromUserSpace(page, x, y)
 
@@ -507,7 +432,7 @@ object PdfTools {
     }
 
     /** Converts a point on the displayed (rotated) page to PDF user space. */
-    private fun toUserSpace(page: PDPage, p: PagePoint): Pair<Float, Float> {
+    internal fun toUserSpace(page: PDPage, p: PagePoint): Pair<Float, Float> {
         val box: PDRectangle = page.cropBox
         val (u, v) = when (((page.rotation % 360) + 360) % 360) {
             90 -> p.y to 1f - p.x

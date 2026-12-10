@@ -8,6 +8,8 @@ import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -17,7 +19,10 @@ import com.office.app.data.Draft
 import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -27,6 +32,9 @@ import java.io.File
 data class SearchHit(val page: Int, val snippet: String)
 
 private const val MAX_HISTORY = 20
+
+/** Strokes are written into the file together once the pen has rested this long. */
+private const val INK_PAUSE_MS = 1_200L
 
 class PdfViewerViewModel(
     private val container: AppContainer,
@@ -50,21 +58,26 @@ class PdfViewerViewModel(
     /** Bumped whenever the working copy changes, so pages re-render. */
     var version by mutableIntStateOf(0)
         private set
-    var dirty by mutableStateOf(false)
-        private set
-    var busy by mutableStateOf(false)
-        private set
+    private var stateDirty by mutableStateOf(false)
+    /** Changes not yet saved, including strokes still waiting to be written. */
+    val dirty: Boolean get() = stateDirty || pendingInk.isNotEmpty()
+    private var jobs by mutableIntStateOf(0)
+    /** True while the pages change, or a save or search runs; changes to annotations are quick and silent. */
+    val busy: Boolean get() = jobs > 0
     var wrongPassword by mutableStateOf(false)
         private set
     var searchResults by mutableStateOf<List<SearchHit>?>(null)
         private set
-    var canUndo by mutableStateOf(false)
-        private set
-    var canRedo by mutableStateOf(false)
-        private set
+    private var undoDepth by mutableIntStateOf(0)
+    private var redoDepth by mutableIntStateOf(0)
+    val canUndo: Boolean get() = undoDepth > 0 || pendingInk.isNotEmpty()
+    val canRedo: Boolean get() = redoDepth > 0 && pendingInk.isEmpty()
 
-    /** Snapshot of the working file plus the id of the state it captured. */
-    private data class Snapshot(val file: File, val stateId: Int)
+    /**
+     * Snapshot of the working file plus the id of the state it captured. [content] tells whether the change made
+     * from it touched the pages themselves, or only their annotations (which the renderer does not draw).
+     */
+    private data class Snapshot(val file: File, val stateId: Int, val content: Boolean)
 
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
@@ -79,6 +92,8 @@ class PdfViewerViewModel(
     private var renderer: PdfRenderer? = null
     private var descriptor: ParcelFileDescriptor? = null
     private val renderLock = Mutex()
+    /** Edits run one after another, in the order they were asked for. */
+    private val editLock = Mutex()
     private var pageTexts: List<String>? = null
 
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
@@ -144,7 +159,7 @@ class PdfViewerViewModel(
     fun unlock(pass: String) {
         val src = original ?: return
         viewModelScope.launch {
-            busy = true
+            jobs++
             val result = runCatching {
                 val decrypted = File(src.parentFile, "work_" + src.name)
                 PdfTools.decrypt(src, pass, decrypted)
@@ -152,8 +167,9 @@ class PdfViewerViewModel(
                 password = pass
                 openRenderer()
             }
-            busy = false
+            jobs--
             wrongPassword = result.isFailure
+            if (result.isSuccess) loadFormFields()
         }
     }
 
@@ -186,7 +202,7 @@ class PdfViewerViewModel(
             return
         }
         viewModelScope.launch {
-            busy = true
+            jobs++
             val texts = pageTexts ?: runCatching { PdfTools.pageTexts(working!!) }.getOrDefault(emptyList()).also { pageTexts = it }
             searchResults = texts.flatMapIndexed { page, text ->
                 val flat = text.replace(Regex("\\s+"), " ")
@@ -200,7 +216,7 @@ class PdfViewerViewModel(
                 }
                 hits
             }
-            busy = false
+            jobs--
         }
     }
 
@@ -212,106 +228,320 @@ class PdfViewerViewModel(
 
     private fun historyDir(): File = File(working!!.parentFile, "pdf_history").apply { mkdirs() }
 
-    private fun snapshot(): Snapshot {
+    private fun snapshot(content: Boolean): Snapshot {
         val copy = File(historyDir(), "s_${System.nanoTime()}.pdf")
         working!!.copyTo(copy, overwrite = true)
-        return Snapshot(copy, stateId)
+        return Snapshot(copy, stateId, content)
+    }
+
+    /**
+     * Puts [from] in place of [file] in one step. The renderer keeps reading the file it opened, so pages need not
+     * be rendered again when only annotations changed.
+     */
+    private fun replaceWorking(file: File, from: File) {
+        if (from.renameTo(file)) return
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        from.copyTo(tmp, overwrite = true)
+        from.delete()
+        if (!tmp.renameTo(file)) {
+            tmp.copyTo(file, overwrite = true)
+            tmp.delete()
+        }
     }
 
     private fun updateHistoryFlags() {
-        canUndo = undoStack.isNotEmpty()
-        canRedo = redoStack.isNotEmpty()
-        dirty = stateId != savedStateId
-        if (dirty) autosaver.changed() else autosaver.discard()
-        loadFormFields()
+        undoDepth = undoStack.size
+        redoDepth = redoStack.size
+        stateDirty = stateId != savedStateId
+        if (stateDirty) autosaver.changed() else autosaver.discard()
     }
 
     /** Replaces the working copy with the saved draft (all PDF edits are kept in the file itself). */
     fun restoreDraft() {
         val draft = recoverableDraft ?: return
-        val file = working ?: return
         recoverableDraft = null
-        viewModelScope.launch {
-            busy = true
-            runCatching {
-                renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
-                withContext(Dispatchers.IO) {
-                    undoStack.addLast(snapshot())
-                    draft.file.copyTo(file, overwrite = true)
-                }
-                stateId = nextStateId++
-                pageTexts = null
-            }
-            runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
-            updateHistoryFlags()
-            busy = false
-        }
+        modify({ file -> withContext(Dispatchers.IO) { draft.file.copyTo(file, overwrite = true) } })
     }
 
     fun discardDraft() {
         recoverableDraft = null
+        pendingInk.clear()
         autosaver.discard()
     }
 
+    /** Writes waiting strokes, then keeps a draft of the file once every queued edit is done. */
     fun flushDraft() {
-        container.appScope.launch { autosaver.flush() }
-    }
-
-    private fun modify(block: suspend (File) -> Unit, onError: (Throwable) -> Unit = {}) {
-        if (busy) return
-        val file = working ?: return
+        commitInk()
         viewModelScope.launch {
-            busy = true
-            val before = withContext(Dispatchers.IO) { runCatching { snapshot() }.getOrNull() }
-            val result = runCatching {
-                // Release the renderer's handle while PDFBox rewrites the file.
-                renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
-                block(file)
-            }
-            result.onSuccess {
-                if (before != null) {
-                    undoStack.addLast(before)
-                    while (undoStack.size > MAX_HISTORY) undoStack.removeFirst().file.delete()
-                }
-                redoStack.forEach { it.file.delete() }
-                redoStack.clear()
-                stateId = nextStateId++
-                pageTexts = null
-            }.onFailure {
-                // Roll back a half-written file.
-                if (before != null) withContext(Dispatchers.IO) { before.file.copyTo(file, overwrite = true); before.file.delete() }
-                onError(it)
-            }
-            runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
-            updateHistoryFlags()
-            busy = false
+            editLock.withLock { }
+            container.appScope.launch { autosaver.flush() }
         }
     }
 
-    fun undo() = travel(from = undoStack, to = redoStack)
-
-    fun redo() = travel(from = redoStack, to = undoStack)
-
-    private fun travel(from: ArrayDeque<Snapshot>, to: ArrayDeque<Snapshot>) {
-        if (busy) return
+    /** Runs [action] on the working file once every queued edit (and waiting stroke) is written. */
+    fun whenSettled(action: (File) -> Unit) {
         val file = working ?: return
-        val target = from.removeLastOrNull() ?: return
+        commitInk()
         viewModelScope.launch {
-            busy = true
-            runCatching {
-                renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
+            editLock.withLock { }
+            action(file)
+        }
+    }
+
+    /** A change to the pages themselves: they are rendered again afterwards. */
+    private fun modify(block: suspend (File) -> Unit, onError: (Throwable) -> Unit = {}) =
+        enqueue(content = true, onError = onError) { file -> block(file); null }
+
+    /** A change to annotations only: quick, and the rendered pages stay as they are. */
+    private fun editMarks(onError: (Throwable) -> Unit = {}, onSettled: () -> Unit = {}, commitFirst: Boolean = true, block: (PDDocument) -> Unit) {
+        // Strokes drawn before this change are written first, so undo takes things back in the order they were made.
+        if (commitFirst) commitInk()
+        enqueue(content = false, onError = onError, onSettled = onSettled) { file -> PdfTools.editMarks(file, block) }
+    }
+
+    private fun enqueue(
+        content: Boolean,
+        onError: (Throwable) -> Unit = {},
+        onSettled: () -> Unit = {},
+        block: suspend (File) -> List<AnnotationInfo>?,
+    ) {
+        val file = working ?: return onSettled()
+        if (content) {
+            commitInk()
+            jobs++
+        }
+        viewModelScope.launch {
+            try {
+                editLock.withLock { runEdit(file, content, block, onError, onSettled) }
+            } finally {
+                if (content) jobs--
+            }
+        }
+    }
+
+    private suspend fun runEdit(
+        file: File,
+        content: Boolean,
+        block: suspend (File) -> List<AnnotationInfo>?,
+        onError: (Throwable) -> Unit,
+        onSettled: () -> Unit,
+    ) {
+        val before = withContext(Dispatchers.IO) { runCatching { snapshot(content) }.getOrNull() }
+        // Release the renderer's handle while the pages are rewritten.
+        if (content) renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
+        val result = runCatching { block(file) }
+        result.onSuccess { marks ->
+            if (before != null) {
+                undoStack.addLast(before)
+                while (undoStack.size > MAX_HISTORY) undoStack.removeFirst().file.delete()
+            }
+            redoStack.forEach { it.file.delete() }
+            redoStack.clear()
+            stateId = nextStateId++
+            if (content) pageTexts = null
+            // Set in the same step as onSettled, so marks never flicker between the old and the new list.
+            if (marks != null) annotations = marks
+        }.onFailure {
+            if (before != null) {
                 withContext(Dispatchers.IO) {
-                    to.addLast(snapshot())
-                    target.file.copyTo(file, overwrite = true)
-                    target.file.delete()
+                    // Roll back a half-written file; annotation edits replace the file only when they succeed.
+                    if (content) replaceWorking(file, before.file) else before.file.delete()
                 }
-                stateId = target.stateId
-                pageTexts = null
             }
-            runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
-            updateHistoryFlags()
-            busy = false
+            onError(it)
         }
+        if (content) {
+            runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
+            reloadExtras()
+        }
+        onSettled()
+        updateHistoryFlags()
+    }
+
+    fun undo() {
+        // Strokes not yet written go first, newest first.
+        val last = pendingInk.lastOrNull { it.id !in inFlight }
+        if (last != null) {
+            pendingInk.remove(last)
+            return
+        }
+        travel(back = true)
+    }
+
+    fun redo() {
+        if (pendingInk.isNotEmpty()) return
+        travel(back = false)
+    }
+
+    private fun travel(back: Boolean) {
+        val file = working ?: return
+        viewModelScope.launch {
+            editLock.withLock {
+                val from = if (back) undoStack else redoStack
+                val to = if (back) redoStack else undoStack
+                val target = from.removeLastOrNull() ?: return@withLock
+                val content = target.content
+                if (content) jobs++
+                try {
+                    if (content) renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            to.addLast(snapshot(content))
+                            replaceWorking(file, target.file)
+                        }
+                        stateId = target.stateId
+                    }
+                    if (content) {
+                        pageTexts = null
+                        runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
+                        reloadExtras()
+                    } else {
+                        annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(annotations)
+                    }
+                    updateHistoryFlags()
+                } finally {
+                    if (content) jobs--
+                }
+            }
+        }
+    }
+
+    // --- annotations --------------------------------------------------------------------------------
+
+    /** Strokes drawn but not yet written; they are written together once the pen rests. */
+    val pendingInk = mutableStateListOf<PendingStroke>()
+    /** Strokes being written right now. */
+    private val inFlight = HashSet<Long>()
+    private var nextStrokeId = 1L
+    private var inkTimer: Job? = null
+
+    fun addStroke(page: Int, points: List<PagePoint>, style: InkStyle) {
+        if (points.isEmpty()) return
+        pendingInk += PendingStroke(nextStrokeId++, page, points, style)
+        inkTimer?.cancel()
+        inkTimer = viewModelScope.launch {
+            delay(INK_PAUSE_MS)
+            commitInk()
+        }
+    }
+
+    /** Writes the waiting strokes, one ink annotation per page and look, as one step to undo. */
+    fun commitInk() {
+        inkTimer?.cancel()
+        inkTimer = null
+        val strokes = pendingInk.filter { it.id !in inFlight }
+        if (strokes.isEmpty()) return
+        val ids = strokes.map { it.id }.toSet()
+        inFlight += ids
+        editMarks(
+            commitFirst = false,
+            onSettled = {
+                pendingInk.removeAll { it.id in ids }
+                inFlight -= ids
+            },
+        ) { doc ->
+            strokes.groupBy { it.page to it.style }.forEach { (key, list) ->
+                PdfMarks.addInk(doc, key.first, list.map { it.points }, key.second)
+            }
+        }
+    }
+
+    /** Marks the eraser touched, hidden at once and taken out of the file when the finger lifts. */
+    val hidden = mutableStateMapOf<String, Hidden>()
+    private val erasing = LinkedHashMap<String, EraseCut>()
+    private var eraseGeneration = 0
+
+    /** Hides what the eraser touched: whole annotations, strokes of ink drawings, or waiting strokes. */
+    fun erase(hits: List<Pair<AnnotationInfo, Set<StrokeKey>?>>, strokes: Collection<Long>) {
+        if (strokes.isNotEmpty()) pendingInk.removeAll { it.id in strokes && it.id !in inFlight }
+        val generation = eraseGeneration + 1
+        for ((a, keys) in hits) {
+            val key = a.markKey
+            val before = hidden[key]
+            if (before != null && before.strokes == null) continue
+            val merged = if (keys == null) null else before?.strokes.orEmpty() + keys
+            val whole = merged == null || a.paths.all { s -> merged.any { it.matches(s.size, s.first()) } }
+            val keep = if (whole) null else merged
+            hidden[key] = Hidden(keep, generation)
+            erasing[key] = EraseCut(a.page, a.index, a.subtype, a.id, keep)
+        }
+    }
+
+    fun commitErase() {
+        if (erasing.isEmpty()) return
+        val cuts = erasing.values.toList()
+        erasing.clear()
+        val generation = ++eraseGeneration
+        editMarks(onSettled = { hidden.keys.filter { hidden[it]?.generation == generation }.forEach { hidden.remove(it) } }) { doc ->
+            PdfMarks.erase(doc, cuts)
+        }
+    }
+
+    /** Undoes what the eraser hid since the finger went down, when the touch turned out to be a pinch. */
+    fun cancelErase() {
+        val generation = eraseGeneration + 1
+        erasing.clear()
+        hidden.keys.filter { hidden[it]?.generation == generation }.forEach { hidden.remove(it) }
+    }
+
+    private fun cutOf(a: AnnotationInfo) = EraseCut(a.page, a.index, a.subtype, a.id)
+
+    /** Marks just made, drawn until the file has them, so nothing blinks while they are written. */
+    val ghosts = mutableStateListOf<AnnotationInfo>()
+    private var nextGhost = 1L
+
+    /** Hidden while it is removed or replaced; never matches an eraser generation. */
+    private val replacing = -1
+
+    private fun pageSize(page: Int): Pair<Float, Float> = (pageSizes.getOrNull(page) ?: (612 to 792)).let { it.first.toFloat() to it.second.toFloat() }
+
+    private fun editWithGhost(ghost: AnnotationInfo?, gone: AnnotationInfo? = null, onError: (Throwable) -> Unit = {}, block: (PDDocument) -> Unit) {
+        val g = ghost?.copy(id = "ghost:${nextGhost++}")
+        if (g != null) ghosts += g
+        val goneKey = gone?.markKey
+        if (goneKey != null) hidden[goneKey] = Hidden(null, replacing)
+        editMarks(
+            onError = onError,
+            onSettled = {
+                if (g != null) ghosts.remove(g)
+                if (goneKey != null && hidden[goneKey]?.generation == replacing) hidden.remove(goneKey)
+            },
+            block = block,
+        )
+    }
+
+    fun addMarkup(page: Int, kind: MarkupKind, boxes: List<PageBox>, rgb: Int, text: String) {
+        if (boxes.isEmpty()) return
+        editWithGhost(MarkGhosts.markup(page, kind, boxes, rgb, text)) { PdfMarks.addMarkup(it, page, kind, boxes, rgb, text) }
+    }
+
+    fun addShape(page: Int, kind: ShapeKind, a: PagePoint, b: PagePoint, rgb: Int, widthPt: Float) {
+        val (w, h) = pageSize(page)
+        editWithGhost(MarkGhosts.shape(page, kind, a, b, rgb, widthPt, w, h)) { PdfMarks.addShape(it, page, kind, a, b, rgb, widthPt) }
+    }
+
+    fun addTextBox(page: Int, at: PagePoint, text: String, sizePt: Float, rgb: Int, boxed: Boolean, onError: (Throwable) -> Unit) {
+        val (w, h) = pageSize(page)
+        editWithGhost(MarkGhosts.textBox(page, at, text, sizePt, rgb, boxed, w, h), onError = onError) {
+            PdfMarks.addTextBox(it, page, at, text, sizePt, rgb, boxed)
+        }
+    }
+
+    /** Changes the text of a text box, keeping its place and look; blank text removes it. */
+    fun replaceTextBox(old: AnnotationInfo, text: String, onError: (Throwable) -> Unit) {
+        val boxed = old.fill != null || old.widthPt > 0f
+        val at = PagePoint(old.left, old.top)
+        val (w, h) = pageSize(old.page)
+        val ghost = if (text.isBlank()) null else MarkGhosts.textBox(old.page, at, text, old.fontSizePt, old.color, boxed, w, h)
+        editWithGhost(ghost, gone = old, onError = onError) { doc ->
+            PdfMarks.erase(doc, listOf(cutOf(old)))
+            if (text.isNotBlank()) PdfMarks.addTextBox(doc, old.page, at, text, old.fontSizePt, old.color, boxed)
+        }
+    }
+
+    fun addStamp(page: Int, center: PagePoint, widthFraction: Float, spec: StampSpec) {
+        val (w, h) = pageSize(page)
+        editWithGhost(MarkGhosts.stamp(page, center, widthFraction, spec, w, h)) { PdfMarks.addStamp(it, page, center, widthFraction, spec) }
     }
 
     /** Fillable form fields, loaded after the document opens. */
@@ -350,27 +580,31 @@ class PdfViewerViewModel(
     fun replaceBlock(block: PdfTextBlock, text: String, style: PdfTextStyle, background: Int, onError: (Throwable) -> Unit) =
         modify({ PdfText.replace(it, block, text, style, background) }, onError)
 
+    /** Reads form fields, annotations and bookmarks again, in turn with the edits. */
     fun loadFormFields() {
+        viewModelScope.launch { editLock.withLock { reloadExtras() } }
+    }
+
+    /** Called with the edit lock held, so a slow read never overwrites a newer list. */
+    private suspend fun reloadExtras() {
         val file = working ?: return
-        viewModelScope.launch {
-            formFields = runCatching { PdfTools.formFields(file) }.getOrDefault(emptyList())
-            annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(emptyList())
-            outline = runCatching { PdfTools.outline(file) }.getOrDefault(emptyList())
-        }
+        formFields = runCatching { PdfTools.formFields(file) }.getOrDefault(emptyList())
+        annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(emptyList())
+        outline = runCatching { PdfTools.outline(file) }.getOrDefault(emptyList())
     }
 
     /** Renders the pages at 200 dpi, then replaces them with redacted images. */
     fun redact(regions: Map<Int, List<Pair<PagePoint, PagePoint>>>, mode: RedactMode) {
-        if (busy || regions.isEmpty()) return
+        if (regions.isEmpty()) return
         viewModelScope.launch {
-            busy = true
+            jobs++
             val bitmaps = HashMap<Int, android.graphics.Bitmap>()
             for (page in regions.keys) {
                 val (w, _) = pageSizes.getOrNull(page) ?: continue
                 val px = (w * 200f / 72f).toInt().coerceIn(600, 2400)
                 renderUncached(page, px)?.let { bitmaps[page] = it }
             }
-            busy = false
+            jobs--
             modify({ PdfTools.redact(it, bitmaps, regions, mode) })
         }
     }
@@ -389,7 +623,7 @@ class PdfViewerViewModel(
         }
     }
 
-    fun deleteAnnotation(info: AnnotationInfo) = modify({ PdfTools.deleteAnnotation(it, info.page, info.index) })
+    fun deleteAnnotation(info: AnnotationInfo) = editWithGhost(null, gone = info) { PdfMarks.erase(it, listOf(cutOf(info))) }
 
     fun fillForm(values: Map<String, String>, flatten: Boolean) =
         modify({ PdfTools.fillForm(it, values, flatten) })
@@ -406,34 +640,35 @@ class PdfViewerViewModel(
         modify({ PdfTools.deletePage(it, page) })
     }
 
-    fun highlight(page: Int, a: PagePoint, b: PagePoint, rgb: Int) = modify({ PdfTools.highlight(it, page, a, b, rgb) })
-
-    fun addText(page: Int, at: PagePoint, text: String, sizePt: Float, rgb: Int, onError: (Throwable) -> Unit) =
-        modify({ PdfTools.addText(it, page, at, text, sizePt, rgb) }, onError)
-
     fun extract(from: Int, to: Int, output: Uri, onDone: (Throwable?) -> Unit) {
         val file = working ?: return
+        commitInk()
+        jobs++
         viewModelScope.launch {
-            busy = true
-            val r = runCatching { PdfTools.extract(container.appContext, file, from, to, output) }
-            busy = false
+            val r = editLock.withLock { runCatching { PdfTools.extract(container.appContext, file, from, to, output) } }
+            jobs--
             onDone(r.exceptionOrNull())
         }
     }
 
+    /** Saves once every queued edit (and waiting stroke) is written. */
     fun save(target: Uri = uri, onDone: (Throwable?) -> Unit) {
         val file = working ?: return
+        commitInk()
+        jobs++
         viewModelScope.launch {
-            busy = true
-            val r = runCatching {
-                val bytes = withContext(Dispatchers.IO) { file.readBytes() }
-                container.files.writeBytes(target, bytes)
+            val r = editLock.withLock {
+                runCatching {
+                    val bytes = withContext(Dispatchers.IO) { file.readBytes() }
+                    container.files.writeBytes(target, bytes)
+                }.also {
+                    if (it.isSuccess && target == uri) {
+                        savedStateId = stateId
+                        updateHistoryFlags()
+                    }
+                }
             }
-            busy = false
-            if (r.isSuccess && target == uri) {
-                savedStateId = stateId
-                updateHistoryFlags()
-            }
+            jobs--
             onDone(r.exceptionOrNull())
         }
     }

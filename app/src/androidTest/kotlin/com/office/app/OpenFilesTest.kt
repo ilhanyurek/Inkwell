@@ -160,7 +160,8 @@ class OpenFilesTest {
         open(Fixtures.pdf(), "application/pdf").use {
             rule.waitForText(str(R.string.pdf_page_of, 1, 2))
             rule.screenshot("15_pdf")
-            rule.onNodeWithText(str(R.string.pdf_tool_highlight)).performClick()
+            rule.onNodeWithTag("pdf_annotate").performClick()
+            rule.onNodeWithTag("pdf_mark_marker").performClick()
             rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("pdf_page_0")).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("pdf_page_0").performTouchInput {
                 swipe(Offset(width * 0.1f, height * 0.1f), Offset(width * 0.6f, height * 0.15f), durationMillis = 400)
@@ -176,6 +177,7 @@ class OpenFilesTest {
             // Redo brings the highlight back; it is a real annotation that can be deleted.
             rule.onNodeWithContentDescription(str(R.string.action_redo)).performClick()
             rule.waitUntil(15_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("pdf_annotations_1")).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("pdf_mark_done").performClick()
             // Open the menu (again, if a re-render closed it) until it lists the annotation.
             rule.waitUntil(15_000) {
                 val menuOpen = rule.onAllNodesWithText(str(R.string.pdf_go_to_page)).fetchSemanticsNodes().isNotEmpty()

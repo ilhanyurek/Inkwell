@@ -18,6 +18,9 @@ class OfficeApp : Application() {
         com.office.app.ui.pdf.PdfText.bundledFont = { bold ->
             resources.openRawResource(if (bold) R.font.figtree_bold else R.font.figtree_regular)
         }
+        com.office.app.ui.pdf.MarkFonts.loader = { bold ->
+            androidx.core.content.res.ResourcesCompat.getFont(this, if (bold) R.font.figtree_bold else R.font.figtree_regular)
+        }
         container = AppContainer(this)
     }
 }

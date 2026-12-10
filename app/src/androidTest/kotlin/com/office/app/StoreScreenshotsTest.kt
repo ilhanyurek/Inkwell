@@ -49,7 +49,8 @@ class StoreScreenshotsTest {
         }
         open("Service Agreement.pdf", "application/pdf") {
             rule.waitForText(str(R.string.pdf_page_of, 1, 2))
-            rule.onNodeWithText(str(R.string.pdf_tool_highlight)).performClick()
+            rule.onNodeWithTag("pdf_annotate").performClick()
+            rule.onNodeWithTag("pdf_mark_marker").performClick()
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("pdf_page_0")).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("pdf_page_0").performTouchInput {
                 // The payment clause ("Contoso will pay a fixed fee…") under section 2.
@@ -58,8 +59,7 @@ class StoreScreenshotsTest {
             rule.waitUntil(15_000) {
                 runCatching { rule.onNodeWithContentDescription(str(R.string.action_undo)).assertIsEnabled() }.isSuccess
             }
-            // The page is re-rendered with the new annotation in the background.
-            Thread.sleep(3_000)
+            rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("pdf_annotations_1")).fetchSemanticsNodes().isNotEmpty() }
             rule.waitForIdle()
             rule.screenshot("store_4_pdf")
         }
