@@ -31,98 +31,105 @@ import com.office.app.R
 import com.office.app.data.ThemeMode
 import com.office.core.FileKind
 
-// Deep navy on a cool light grey, with white rounded cards. Cards, sheets, menus and dialogs all use the
-// surfaceContainer roles; the page itself is background/surface; surfaceVariant is the quiet grey fill.
+// Midnight Pro: charcoal pages with outlined cards and one teal accent; dark is the main theme, light and
+// black follow the same structure. Cards, sheets, menus and dialogs use the surfaceContainer roles, the page
+// itself is background/surface, and surfaceVariant is the quiet raised fill.
 
-private val Navy = Color(0xFF1D2B5E)
+private val Teal = Color(0xFF2DD4BF)
+private val TealDeep = Color(0xFF0F766E)
+private val Violet = Color(0xFFA78BFA)
+
+private val DarkColors = darkColorScheme(
+    primary = Teal,
+    onPrimary = Color(0xFF04201C),
+    primaryContainer = Color(0xFF173A38),
+    onPrimaryContainer = Color(0xFF99F6E4),
+    inversePrimary = TealDeep,
+    secondary = Color(0xFF9AA3AF),
+    onSecondary = Color(0xFF11141A),
+    secondaryContainer = Color(0xFF173A38),
+    onSecondaryContainer = Color(0xFF99F6E4),
+    tertiary = Violet,
+    onTertiary = Color(0xFF1E1240),
+    tertiaryContainer = Color(0xFF2E2650),
+    onTertiaryContainer = Color(0xFFE9E5FF),
+    background = Color(0xFF11141A),
+    onBackground = Color(0xFFF1F3F6),
+    surface = Color(0xFF11141A),
+    onSurface = Color(0xFFF1F3F6),
+    surfaceVariant = Color(0xFF232833),
+    onSurfaceVariant = Color(0xFF9AA3AF),
+    surfaceTint = Teal,
+    inverseSurface = Color(0xFFF1F3F6),
+    inverseOnSurface = Color(0xFF11141A),
+    surfaceContainerLowest = Color(0xFF0C0E12),
+    surfaceContainerLow = Color(0xFF1B1F27),
+    surfaceContainer = Color(0xFF1B1F27),
+    surfaceContainerHigh = Color(0xFF232833),
+    surfaceContainerHighest = Color(0xFF2A303B),
+    surfaceDim = Color(0xFF0C0E12),
+    surfaceBright = Color(0xFF2A303B),
+    outline = Color(0xFF3A414D),
+    outlineVariant = Color(0xFF2A303B),
+    scrim = Color.Black,
+    error = Color(0xFFF87171),
+    onError = Color(0xFF450A0A),
+    errorContainer = Color(0xFF4C1D1D),
+    onErrorContainer = Color(0xFFFECACA),
+)
 
 private val LightColors = lightColorScheme(
-    primary = Navy,
+    primary = TealDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE6EAF6),
-    onPrimaryContainer = Navy,
-    inversePrimary = Color(0xFFB9C7FF),
-    secondary = Color(0xFF5D6573),
+    primaryContainer = Color(0xFFCCFBF1),
+    onPrimaryContainer = Color(0xFF134E4A),
+    inversePrimary = Teal,
+    secondary = Color(0xFF5B6472),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE6EAF6),
-    onSecondaryContainer = Navy,
-    tertiary = Color(0xFF1E7F4F),
+    secondaryContainer = Color(0xFFCCFBF1),
+    onSecondaryContainer = Color(0xFF134E4A),
+    tertiary = Color(0xFF6D28D9),
     onTertiary = Color.White,
-    background = Color(0xFFF1F3F7),
-    onBackground = Color(0xFF12161F),
-    surface = Color(0xFFF1F3F7),
-    onSurface = Color(0xFF12161F),
-    surfaceVariant = Color(0xFFE8EBF1),
-    onSurfaceVariant = Color(0xFF5D6573),
-    surfaceTint = Navy,
+    tertiaryContainer = Color(0xFFEDE9FE),
+    onTertiaryContainer = Color(0xFF3B0764),
+    background = Color(0xFFF5F6F8),
+    onBackground = Color(0xFF11141A),
+    surface = Color(0xFFF5F6F8),
+    onSurface = Color(0xFF11141A),
+    surfaceVariant = Color(0xFFECEEF2),
+    onSurfaceVariant = Color(0xFF5B6472),
+    surfaceTint = TealDeep,
+    inverseSurface = Color(0xFF1B1F27),
+    inverseOnSurface = Color(0xFFF1F3F6),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
     surfaceContainer = Color.White,
     surfaceContainerHigh = Color.White,
-    surfaceContainerHighest = Color(0xFFE8EBF1),
-    surfaceDim = Color(0xFFE3E6EC),
+    surfaceContainerHighest = Color(0xFFE7EAEE),
+    surfaceDim = Color(0xFFE3E6EB),
     surfaceBright = Color.White,
-    outline = Color(0xFFC3C8D2),
-    outlineVariant = Color(0xFFE3E6EC),
-    error = Color(0xFFB3261E),
+    outline = Color(0xFFC9CED6),
+    outlineVariant = Color(0xFFE3E6EB),
+    error = Color(0xFFB91C1C),
     onError = Color.White,
-    errorContainer = Color(0xFFFCE4E2),
-    onErrorContainer = Color(0xFF5F1410),
+    errorContainer = Color(0xFFFEE2E2),
+    onErrorContainer = Color(0xFF7F1D1D),
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFB9C7FF),
-    onPrimary = Color(0xFF0F1A45),
-    primaryContainer = Color(0xFF2B3666),
-    onPrimaryContainer = Color(0xFFDDE3FF),
-    inversePrimary = Navy,
-    secondary = Color(0xFFB3BAC7),
-    onSecondary = Color(0xFF1E232C),
-    secondaryContainer = Color(0xFF2B3666),
-    onSecondaryContainer = Color(0xFFDDE3FF),
-    tertiary = Color(0xFF7FD3A5),
-    onTertiary = Color(0xFF00391F),
-    background = Color(0xFF101217),
-    onBackground = Color(0xFFE6E8EE),
-    surface = Color(0xFF101217),
-    onSurface = Color(0xFFE6E8EE),
-    surfaceVariant = Color(0xFF252933),
-    onSurfaceVariant = Color(0xFF9AA1AE),
-    surfaceTint = Color(0xFFB9C7FF),
-    surfaceContainerLowest = Color(0xFF0B0D11),
-    surfaceContainerLow = Color(0xFF1A1D24),
-    surfaceContainer = Color(0xFF1A1D24),
-    surfaceContainerHigh = Color(0xFF1E2129),
-    surfaceContainerHighest = Color(0xFF282C36),
-    surfaceDim = Color(0xFF101217),
-    surfaceBright = Color(0xFF2A2E38),
-    outline = Color(0xFF424854),
-    outlineVariant = Color(0xFF2A2E37),
-    error = Color(0xFFF2B8B5),
-    onError = Color(0xFF601410),
-    errorContainer = Color(0xFF8C1D18),
-    onErrorContainer = Color(0xFFF9DEDC),
-)
-
-/** True black for OLED screens: black page, near-black cards that carry a thin border. */
+/** True black for OLED screens: black page, near-black cards with a thin outline. */
 private val BlackColors = DarkColors.copy(
-    primary = Color(0xFFA9BCFF),
-    onPrimary = Color(0xFF0B1440),
-    primaryContainer = Color(0xFF1E2650),
-    onPrimaryContainer = Color(0xFFDDE3FF),
-    secondaryContainer = Color(0xFF1E2650),
     background = Color.Black,
     surface = Color.Black,
-    surfaceVariant = Color(0xFF1A1C20),
+    surfaceVariant = Color(0xFF15181E),
     surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = Color(0xFF111215),
-    surfaceContainer = Color(0xFF111215),
-    surfaceContainerHigh = Color(0xFF15161A),
-    surfaceContainerHighest = Color(0xFF1C1E22),
+    surfaceContainerLow = Color(0xFF0E1014),
+    surfaceContainer = Color(0xFF0E1014),
+    surfaceContainerHigh = Color(0xFF15181E),
+    surfaceContainerHighest = Color(0xFF1F242D),
     surfaceDim = Color.Black,
-    surfaceBright = Color(0xFF1C1E22),
-    outline = Color(0xFF34373D),
-    outlineVariant = Color(0xFF1C1E22),
+    surfaceBright = Color(0xFF1F242D),
+    outline = Color(0xFF2A303B),
+    outlineVariant = Color(0xFF1F242D),
 )
 
 @Immutable
@@ -136,62 +143,77 @@ data class KindColors(val document: Color, val sheet: Color, val pdf: Color, val
     }
 }
 
-private val LightKinds = KindColors(Color(0xFF2F56B8), Color(0xFF1E7F4F), Color(0xFFC0442F), Color(0xFFB8670F), Color(0xFF5D6573))
-private val DarkKinds = KindColors(Color(0xFFA9BCFF), Color(0xFF7FD3A5), Color(0xFFF2A493), Color(0xFFF0BE7E), Color(0xFFB3BAC7))
+private val LightKinds = KindColors(Color(0xFF2563EB), Color(0xFF16A34A), Color(0xFFDC2626), Color(0xFFEA580C), Color(0xFF64748B))
+private val DarkKinds = KindColors(Color(0xFF60A5FA), Color(0xFF4ADE80), Color(0xFFF87171), Color(0xFFFB923C), Color(0xFF94A3B8))
 
-val LocalKindColors = staticCompositionLocalOf { LightKinds }
+val LocalKindColors = staticCompositionLocalOf { DarkKinds }
 
 /** Extra design tokens the Material colour scheme has no slot for. */
 @Immutable
 data class Appearance(
-    /** A hairline drawn around cards, used in the black theme where shadows do not show. */
+    /** The hairline drawn around cards. */
     val cardBorder: Color?,
     val dark: Boolean,
     val black: Boolean,
+    /** Fill of the app's bars (bottom navigation, tool rails), a step off the page colour. */
+    val chrome: Color = Color.Unspecified,
 )
 
-val LocalAppearance = staticCompositionLocalOf { Appearance(cardBorder = null, dark = false, black = false) }
+val LocalAppearance = staticCompositionLocalOf { Appearance(cardBorder = null, dark = true, black = false) }
 
-val Figtree = FontFamily(
-    Font(R.font.figtree_regular, FontWeight.Normal),
-    Font(R.font.figtree_medium, FontWeight.Medium),
-    Font(R.font.figtree_semibold, FontWeight.SemiBold),
-    Font(R.font.figtree_bold, FontWeight.Bold),
+/** Headings and the wordmark. */
+val SpaceGrotesk = FontFamily(
+    Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
+    Font(R.font.space_grotesk_bold, FontWeight.Bold),
+)
+
+/** Everything else. */
+val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
 )
 
 private val AppTypography = Typography().let { t ->
-    fun TextStyle.f(weight: FontWeight? = null, size: Int? = null, line: Int? = null, spacing: Double? = null) = copy(
-        fontFamily = Figtree,
-        fontWeight = weight ?: fontWeight,
+    fun TextStyle.f(
+        family: FontFamily,
+        weight: FontWeight,
+        size: Int? = null,
+        line: Int? = null,
+        spacing: Double? = null,
+    ) = copy(
+        fontFamily = family,
+        fontWeight = weight,
         fontSize = size?.sp ?: fontSize,
         lineHeight = line?.sp ?: lineHeight,
         letterSpacing = spacing?.sp ?: letterSpacing,
     )
     Typography(
-        displayLarge = t.displayLarge.f(FontWeight.Bold),
-        displayMedium = t.displayMedium.f(FontWeight.Bold),
-        displaySmall = t.displaySmall.f(FontWeight.Bold, spacing = -0.5),
-        headlineLarge = t.headlineLarge.f(FontWeight.Bold, spacing = -0.5),
-        headlineMedium = t.headlineMedium.f(FontWeight.Bold, size = 28, line = 34, spacing = -0.5),
-        headlineSmall = t.headlineSmall.f(FontWeight.Bold, size = 22, line = 28, spacing = -0.25),
-        titleLarge = t.titleLarge.f(FontWeight.Bold, size = 20, line = 26, spacing = -0.2),
-        titleMedium = t.titleMedium.f(FontWeight.SemiBold, size = 16, line = 22, spacing = 0.0),
-        titleSmall = t.titleSmall.f(FontWeight.SemiBold, spacing = 0.0),
-        bodyLarge = t.bodyLarge.f(FontWeight.Normal, spacing = 0.1),
-        bodyMedium = t.bodyMedium.f(FontWeight.Normal, spacing = 0.1),
-        bodySmall = t.bodySmall.f(FontWeight.Normal, spacing = 0.1),
-        labelLarge = t.labelLarge.f(FontWeight.SemiBold, spacing = 0.1),
-        labelMedium = t.labelMedium.f(FontWeight.SemiBold, size = 12, spacing = 0.8),
-        labelSmall = t.labelSmall.f(FontWeight.Medium),
+        displayLarge = t.displayLarge.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.5),
+        displayMedium = t.displayMedium.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.5),
+        displaySmall = t.displaySmall.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.4),
+        headlineLarge = t.headlineLarge.f(SpaceGrotesk, FontWeight.Bold, size = 30, line = 36, spacing = -0.4),
+        headlineMedium = t.headlineMedium.f(SpaceGrotesk, FontWeight.Bold, size = 24, line = 30, spacing = -0.25),
+        headlineSmall = t.headlineSmall.f(SpaceGrotesk, FontWeight.Bold, size = 21, line = 27, spacing = -0.2),
+        titleLarge = t.titleLarge.f(SpaceGrotesk, FontWeight.SemiBold, size = 19, line = 25, spacing = -0.1),
+        titleMedium = t.titleMedium.f(Inter, FontWeight.SemiBold, size = 15, line = 21, spacing = 0.0),
+        titleSmall = t.titleSmall.f(Inter, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
+        bodyLarge = t.bodyLarge.f(Inter, FontWeight.Normal, size = 15, line = 22, spacing = 0.0),
+        bodyMedium = t.bodyMedium.f(Inter, FontWeight.Normal, size = 14, line = 20, spacing = 0.0),
+        bodySmall = t.bodySmall.f(Inter, FontWeight.Normal, size = 12, line = 16, spacing = 0.0),
+        labelLarge = t.labelLarge.f(Inter, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
+        labelMedium = t.labelMedium.f(Inter, FontWeight.SemiBold, size = 12, line = 16, spacing = 0.96),
+        labelSmall = t.labelSmall.f(Inter, FontWeight.Medium, size = 11, line = 16, spacing = 0.2),
     )
 }
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 /** Colours used for a document drawn as a white sheet, whatever the app theme. */
@@ -206,7 +228,7 @@ val MonoStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
 
 @Composable
 fun OfficeTheme(
-    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
@@ -245,7 +267,11 @@ fun OfficeTheme(
         }
     }
 
-    val appearance = Appearance(cardBorder = if (black) Color(0xFF1F2125) else null, dark = dark, black = black)
+    val appearance = when {
+        black -> Appearance(cardBorder = Color(0xFF1F242D), dark = true, black = true, chrome = Color.Black)
+        dark -> Appearance(cardBorder = Color(0xFF2A303B), dark = true, black = false, chrome = Color(0xFF161A21))
+        else -> Appearance(cardBorder = Color(0xFFE3E6EB), dark = false, black = false, chrome = Color.White)
+    }
     CompositionLocalProvider(
         LocalKindColors provides if (dark) DarkKinds else LightKinds,
         LocalAppearance provides appearance,

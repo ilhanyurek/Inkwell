@@ -469,6 +469,16 @@
     <string name="error_access_permission">Faili zilizofunguliwa kutoka programu nyingine (Files, WhatsApp, Vipakuliwa na nyinginezo) hushirikiwa na Inkwell kwa muda mfupi tu. Chagua faili mara moja zaidi na Inkwell itaendelea kuwa na ufikiaji.</string>
     <string name="error_access_missing">Huenda faili imehamishwa, imebadilishwa jina au imefutwa. Ichague tena au iondoe kwenye orodha.</string>
     <string name="action_choose_file_again">Chagua faili</string>
+    <string name="nav_home">Mwanzo</string>
+    <string name="home_search_all">Tafuta faili, zana na vitendo</string>
+    <string name="quick_scan">Changanua</string>
+    <string name="quick_find_files">Tafuta faili</string>
+    <string name="home_all_files">Faili zote</string>
+    <string name="search_section_actions">Vitendo</string>
+    <string name="tools_search_hint">Tafuta zana</string>
+    <string name="files_col_name">Jina</string>
+    <string name="files_col_size">Ukubwa</string>
+    <string name="files_col_date">Tarehe</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

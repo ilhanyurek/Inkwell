@@ -492,4 +492,14 @@
     <string name="error_access_permission">Başka bir uygulamadan (Dosyalar, WhatsApp, İndirilenler gibi) açılan dosyalar Inkwell ile yalnızca kısa süreliğine paylaşılır. Dosyayı bir kez daha seçin; Inkwell bu kez erişimi kalıcı olarak alır.</string>
     <string name="error_access_missing">Dosya taşınmış, adı değişmiş ya da silinmiş olabilir. Yeniden seçin ya da listeden kaldırın.</string>
     <string name="action_choose_file_again">Dosyayı seç</string>
+    <string name="nav_home">Ana sayfa</string>
+    <string name="home_search_all">Dosya, araç ve işlem ara</string>
+    <string name="quick_scan">Tara</string>
+    <string name="quick_find_files">Dosya bul</string>
+    <string name="home_all_files">Tüm dosyalar</string>
+    <string name="search_section_actions">İşlemler</string>
+    <string name="tools_search_hint">Araç ara</string>
+    <string name="files_col_name">Ad</string>
+    <string name="files_col_size">Boyut</string>
+    <string name="files_col_date">Tarih</string>
 </resources>

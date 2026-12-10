@@ -65,7 +65,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun SettingsScreen(container: AppContainer, onBack: () -> Unit, focus: String? = null, onTour: () -> Unit = {}) {
+fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String? = null, onTour: () -> Unit = {}) {
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
     // Opened for one setting (from the welcome tour): scroll to it and make it light up for a moment.
     val anchors = remember { SettingKey.entries.associateWith { BringIntoViewRequester() } }

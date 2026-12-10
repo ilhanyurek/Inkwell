@@ -469,6 +469,16 @@
     <string name="error_access_permission">الملفات المفتوحة من تطبيق آخر (الملفات أو WhatsApp أو التنزيلات وغيرها) تُشارك مع Inkwell لوقت قصير فقط. اختر الملف مرة أخرى وسيحتفظ Inkwell بإذن الوصول إليه.</string>
     <string name="error_access_missing">ربما نُقل الملف أو أُعيدت تسميته أو حُذف. اختره مجددًا أو أزله من القائمة.</string>
     <string name="action_choose_file_again">اختيار الملف</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="home_search_all">ابحث في الملفات والأدوات والإجراءات</string>
+    <string name="quick_scan">مسح ضوئي</string>
+    <string name="quick_find_files">البحث عن ملفات</string>
+    <string name="home_all_files">كل الملفات</string>
+    <string name="search_section_actions">إجراءات</string>
+    <string name="tools_search_hint">ابحث في الأدوات</string>
+    <string name="files_col_name">الاسم</string>
+    <string name="files_col_size">الحجم</string>
+    <string name="files_col_date">التاريخ</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

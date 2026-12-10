@@ -1,46 +1,52 @@
 package com.office.app.ui.home
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.ViewList
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.ManageSearch
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tab
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.outlined.TipsAndUpdates
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Search
@@ -54,42 +60,41 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.Draft
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
+import com.office.app.ui.common.badgeLabel
 import com.office.app.ui.common.formatRelative
 import com.office.app.ui.common.formatSize
 import com.office.app.ui.common.shareUri
@@ -99,64 +104,108 @@ import com.office.app.ui.design.CardGroup
 import com.office.app.ui.design.CardRadius
 import com.office.app.ui.design.IconTile
 import com.office.app.ui.design.ListRow
-import com.office.app.ui.design.PageScaffold
-import com.office.app.ui.design.PageTitleBar
-import com.office.app.ui.design.PillChip
 import com.office.app.ui.design.PrimaryPillButton
 import com.office.app.ui.design.SectionHeader
-import com.office.app.ui.design.SegmentedPills
 import com.office.app.ui.design.cardBorder
 import com.office.app.ui.design.cardColor
-import com.office.app.ui.design.cardSegment
 import com.office.app.ui.pdf.PdfTools
+import com.office.app.ui.settings.SettingsScreen
+import com.office.app.ui.theme.LocalKindColors
+import com.office.app.ui.theme.SpaceGrotesk
+import com.office.app.ui.tools.ToolId
+import com.office.app.ui.tools.ToolsTab
 import com.office.core.FileKind
 import kotlinx.coroutines.launch
 
-private enum class Filter(val label: Int, val kinds: Set<FileKind>?) {
-    ALL(R.string.filter_all, null),
-    DOCS(R.string.filter_documents, setOf(FileKind.DOCUMENT, FileKind.TEXT, FileKind.MARKDOWN)),
-    SHEETS(R.string.filter_sheets, setOf(FileKind.SPREADSHEET, FileKind.CSV)),
-    PDF(R.string.filter_pdf, setOf(FileKind.PDF)),
-    SLIDES(R.string.filter_slides, setOf(FileKind.PRESENTATION)),
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The main screen: Home, Files, Tools and Settings behind a bottom bar (a side rail on wide screens), with the
+ * create button in the middle.
+ */
 @Composable
 fun HomeScreen(
     container: AppContainer,
     onOpen: (Uri) -> Unit,
     onNew: (FileKind) -> Unit,
-    onSettings: () -> Unit,
     onOpenDraft: (String) -> Unit = {},
     onOpenFolder: (Uri, String) -> Unit = { _, _ -> },
-    onTool: (com.office.app.ui.tools.ToolId) -> Unit = {},
+    onTool: (ToolId) -> Unit = {},
     onOpenTabs: () -> Unit = {},
     onTour: () -> Unit = {},
-    requestedTab: Int? = null,
+    requestedTab: ShellTab? = null,
     onTabRequestHandled: () -> Unit = {},
 ) {
-    var tab by rememberSaveable { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(ShellTab.HOME) }
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) { tab = requestedTab; onTabRequestHandled() }
     }
-    var grid by rememberSaveable { mutableStateOf(false) }
-    val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        if (tree != null) kotlinx.coroutines.MainScope().launch { container.folders.add(tree) }
-    }
-    val context = LocalContext.current
-    val drafts by container.drafts.drafts.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
-    val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
-    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var showNewSheet by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var mergeInputs by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    BackHandler(enabled = tab != ShellTab.HOME) { tab = ShellTab.HOME }
+    var showCreate by rememberSaveable { mutableStateOf(false) }
 
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpen(uri)
     }
+    val openFile = { openLauncher.launch(FileKind.openableMimeTypes + "*/*") }
+
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Row(Modifier.fillMaxSize()) {
+        if (wide) ShellRail(tab, onSelect = { tab = it }, onCreate = { showCreate = true })
+        Column(Modifier.weight(1f).fillMaxSize()) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(if (wide) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars)),
+            ) {
+                when (tab) {
+                    ShellTab.HOME -> HomeTab(
+                        container = container,
+                        onOpen = onOpen,
+                        onNew = onNew,
+                        onOpenDraft = onOpenDraft,
+                        onTool = onTool,
+                        onOpenTabs = onOpenTabs,
+                        onTour = onTour,
+                        onOpenFile = openFile,
+                        onTab = { tab = it },
+                    )
+                    ShellTab.FILES -> FilesTab(container = container, onOpen = onOpen, onOpenFolder = onOpenFolder, onOpenFile = openFile)
+                    ShellTab.TOOLS -> ToolsTab(onTool = onTool)
+                    ShellTab.SETTINGS -> SettingsScreen(container = container, onBack = null, onTour = onTour)
+                }
+            }
+            if (!wide) ShellBottomBar(tab, onSelect = { tab = it }, onCreate = { showCreate = true })
+        }
+    } }
+
+    if (showCreate) {
+        CreateSheet(
+            onDismiss = { showCreate = false },
+            onPick = { showCreate = false; onNew(it) },
+            onScan = { showCreate = false; onTool(ToolId.SCAN) },
+            onOpenFile = { showCreate = false; openFile() },
+        )
+    }
+}
+
+@Composable
+private fun HomeTab(
+    container: AppContainer,
+    onOpen: (Uri) -> Unit,
+    onNew: (FileKind) -> Unit,
+    onOpenDraft: (String) -> Unit,
+    onTool: (ToolId) -> Unit,
+    onOpenTabs: () -> Unit,
+    onTour: () -> Unit,
+    onOpenFile: () -> Unit,
+    onTab: (ShellTab) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
+    val drafts by container.drafts.drafts.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var mergeInputs by remember { mutableStateOf<List<Uri>>(emptyList()) }
+
     val mergeOutput = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { out ->
         val inputs = mergeInputs
         mergeInputs = emptyList()
@@ -176,109 +225,188 @@ fun HomeScreen(
         }
     }
 
+    val all = recents
     val openTabs = container.tabs.tabs
+    val untitled = stringResource(R.string.untitled)
+    val pinnedColumns = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
 
-    PageScaffold(
-        title = stringResource(R.string.home_title),
-        topBar = {
-            if (searching) {
-                SearchBar(query, onQuery = { query = it }, onClose = { searching = false; query = "" })
-            } else {
-                PageTitleBar(title = stringResource(R.string.home_title)) {
-                    IconButton(onClick = { searching = true }) {
-                        Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search))
-                    }
-                    IconButton(onClick = { openLauncher.launch(FileKind.openableMimeTypes + "*/*") }) {
-                        Icon(Icons.Outlined.FolderOpen, contentDescription = stringResource(R.string.action_open_file))
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }, modifier = Modifier.testTag("home_menu")) {
-                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pdf_merge)) },
-                                onClick = { menuOpen = false; mergePicker.launch(arrayOf("application/pdf")) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.home_clear_recents)) },
-                                onClick = { menuOpen = false; scope.launch { container.recents.clear() } },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings_show_tour)) },
-                                onClick = { menuOpen = false; onTour() },
-                                modifier = Modifier.testTag("menu_tour"),
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings_title)) },
-                                onClick = { menuOpen = false; onSettings() },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            if (tab == 0) {
-                PrimaryPillButton(
-                    text = stringResource(R.string.action_new),
-                    icon = Icons.Rounded.Add,
-                    onClick = { showNewSheet = true },
-                    modifier = Modifier.testTag("new_button"),
-                )
-            }
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            SegmentedPills(
-                options = listOf(
-                    stringResource(R.string.home_recent),
-                    stringResource(R.string.home_folders),
-                    stringResource(R.string.home_tools),
-                ),
-                selected = tab,
-                onSelect = { tab = it },
-                testTags = listOf("tab_recent", "tab_folders", "tab_tools"),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
-            )
-            if (openTabs.isNotEmpty()) {
-                val untitled = stringResource(R.string.untitled)
-                OpenTabsCard(openTabs.size, openTabs.joinToString(", ") { container.tabs.title(it.id) ?: it.uri?.lastPathSegment?.substringAfterLast('/') ?: untitled }, onOpenTabs)
-            }
-            when (tab) {
-                2 -> com.office.app.ui.tools.ToolsTab(onTool = onTool)
-                1 -> FoldersTab(container, onOpenFolder = onOpenFolder, onAdd = { treeLauncher.launch(null) })
-                else -> RecentList(
-                    container = container,
-                    recents = recents,
-                    drafts = drafts,
-                    filter = filter,
-                    onFilter = { filter = it },
-                    query = query,
-                    grid = grid,
-                    onToggleGrid = { grid = !grid },
-                    onOpen = onOpen,
-                    onOpenDraft = onOpenDraft,
-                    onOpenFile = { openLauncher.launch(FileKind.openableMimeTypes + "*/*") },
+    // On wide screens the content keeps a readable width in the middle.
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    LazyColumn(Modifier.fillMaxHeight().widthIn(max = 840.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item(key = "top") {
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Wordmark(Modifier.weight(1f))
+                HomeMenu(
+                    onMerge = { mergePicker.launch(arrayOf("application/pdf")) },
+                    onClearRecents = { scope.launch { container.recents.clear() } },
+                    onTour = onTour,
                 )
             }
         }
+        item(key = "search") {
+            SearchField(
+                query = query,
+                onQuery = { query = it },
+                placeholder = stringResource(R.string.home_search_all),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            )
+        }
+        if (query.isNotBlank()) {
+            item(key = "results") {
+                SearchResults(
+                    query = query.trim(),
+                    files = all.orEmpty(),
+                    onOpen = onOpen,
+                    onTool = onTool,
+                    onNew = onNew,
+                    onOpenFile = onOpenFile,
+                    onTab = onTab,
+                    onTour = onTour,
+                )
+            }
+            return@LazyColumn
+        }
+        item(key = "quick") {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                QuickAction(Icons.Outlined.DocumentScanner, stringResource(R.string.quick_scan), "quick_scan") { onTool(ToolId.SCAN) }
+                QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onTab(ShellTab.FILES) }
+                QuickAction(Icons.Outlined.FolderOpen, stringResource(R.string.action_open_file), "quick_open") { onOpenFile() }
+                QuickAction(Icons.Outlined.Build, stringResource(R.string.home_tools), "quick_tools") { onTab(ShellTab.TOOLS) }
+            }
+        }
+        if (openTabs.isNotEmpty()) {
+            item(key = "tabs") {
+                OpenTabsCard(
+                    openTabs.size,
+                    openTabs.joinToString(", ") { container.tabs.title(it.id) ?: it.uri?.lastPathSegment?.substringAfterLast('/') ?: untitled },
+                    onOpenTabs,
+                )
+            }
+        }
+        if (drafts.isNotEmpty()) {
+            item(key = "draftsHeader") { SectionHeader(stringResource(R.string.home_drafts)) }
+            items(drafts, key = { "d" + it.key }) { d ->
+                DraftLine(d, onOpen = { onOpenDraft(d.key) }, onDiscard = { container.drafts.delete(d.key) })
+            }
+        }
+        if (all == null) return@LazyColumn
+        if (all.isEmpty() && drafts.isEmpty()) {
+            item(key = "empty") { EmptyHome(onOpenFile = onOpenFile, onNew = { onNew(FileKind.DOCUMENT) }) }
+            return@LazyColumn
+        }
+        val pinned = all.filter { it.pinned }
+        val others = all.filterNot { it.pinned }
+        if (pinned.isNotEmpty()) {
+            item(key = "pinnedHeader") { SectionHeader(stringResource(R.string.home_pinned)) }
+            items(pinned.chunked(pinnedColumns), key = { "p" + it.first().uri }) { row ->
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { f -> PinnedCard(container, f, onOpen, Modifier.weight(1f)) }
+                    repeat(pinnedColumns - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        if (others.isNotEmpty()) {
+            item(key = "recentHeader") {
+                SectionHeader(stringResource(R.string.home_recent)) {
+                    TextButton(onClick = { onTab(ShellTab.FILES) }, modifier = Modifier.heightIn(min = 32.dp).testTag("home_all_files")) {
+                        Text(stringResource(R.string.home_all_files), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+            items(others.take(RecentOnHome), key = { "r" + it.uri }) { f -> FileLine(container, f, onOpen) }
+        }
     }
+    }
+}
 
-    if (showNewSheet) {
-        NewFileSheet(
-            onDismiss = { showNewSheet = false },
-            onPick = { showNewSheet = false; onNew(it) },
-        )
+/** How many unpinned recent files Home lists; the rest are on the Files tab. */
+private const val RecentOnHome = 15
+
+@Composable
+private fun HomeMenu(onMerge: () -> Unit, onClearRecents: () -> Unit, onTour: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("home_menu")) {
+            Icon(Icons.Rounded.MoreHoriz, contentDescription = stringResource(R.string.action_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.pdf_merge)) }, onClick = { open = false; onMerge() })
+            DropdownMenuItem(text = { Text(stringResource(R.string.home_clear_recents)) }, onClick = { open = false; onClearRecents() })
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.settings_show_tour)) },
+                onClick = { open = false; onTour() },
+                modifier = Modifier.testTag("menu_tour"),
+            )
+        }
+    }
+}
+
+/** The rounded search field of Home, Files and Tools. */
+@Composable
+fun SearchField(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, tag: String = "search_field") {
+    val focus = LocalFocusManager.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        modifier.fillMaxWidth().height(46.dp).outlinedField().padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Search, contentDescription = null, tint = muted, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQuery,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().testTag(tag),
+            )
+        }
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onQuery(""); focus.clearFocus() }) {
+                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.action_close), tint = muted)
+            }
+        } else {
+            Spacer(Modifier.width(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun QuickAction(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = cardColor(),
+        border = cardBorder(),
+        modifier = Modifier.heightIn(min = 40.dp).testTag(tag),
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
     }
 }
 
 @Composable
 private fun OpenTabsCard(count: Int, names: String, onClick: () -> Unit) {
-    CardGroup(Modifier.padding(bottom = 4.dp)) {
+    CardGroup(Modifier.padding(top = 14.dp)) {
         ListRow(
             title = stringResource(R.string.home_open_tabs, count),
             subtitle = names,
+            subtitleMaxLines = 1,
             leading = { IconTile(Icons.Outlined.Tab, selected = true) },
             trailing = {
                 Icon(
@@ -294,122 +422,54 @@ private fun OpenTabsCard(count: Int, names: String, onClick: () -> Unit) {
     }
 }
 
+/** The file type as a short coloured word, as in the dense lists: the file's own extension when it has one. */
 @Composable
-private fun RecentList(
-    container: AppContainer,
-    recents: List<RecentFile>?,
-    drafts: List<Draft>,
-    filter: Filter,
-    onFilter: (Filter) -> Unit,
-    query: String,
-    grid: Boolean,
-    onToggleGrid: () -> Unit,
-    onOpen: (Uri) -> Unit,
-    onOpenDraft: (String) -> Unit,
-    onOpenFile: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val all = recents ?: run {
-        Box(Modifier.fillMaxSize())
-        return
-    }
-    val filtered = all.filter { f ->
-        (filter.kinds == null || f.kind in filter.kinds) &&
-            (query.isBlank() || f.name.contains(query.trim(), ignoreCase = true))
-    }
-    val pinned = filtered.filter { it.pinned }
-    val others = filtered.filterNot { it.pinned }
-    val header: @Composable () -> Unit = { FilterRow(filter, onFilter, grid, onToggleGrid) }
-
-    if (grid) {
-        RecentGrid(container = container, files = pinned + others, header = header, onOpen = onOpen)
-        return
-    }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 112.dp),
-    ) {
-        item { header() }
-        if (all.isEmpty()) {
-            item { EmptyState(onOpenFile = onOpenFile) }
-        } else if (filtered.isEmpty()) {
-            item {
-                Text(
-                    stringResource(R.string.home_no_matches),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
-                )
-            }
-        }
-        if (drafts.isNotEmpty() && query.isBlank()) {
-            item { SectionHeader(stringResource(R.string.home_drafts)) }
-            itemsIndexed(drafts, key = { _, d -> "d" + d.key }) { i, d ->
-                DraftRow(d, Modifier.cardSegment(i, drafts.size), onOpen = { onOpenDraft(d.key) }, onDiscard = { container.drafts.delete(d.key) })
-            }
-        }
-        if (pinned.isNotEmpty()) {
-            item { SectionHeader(stringResource(R.string.home_pinned)) }
-            itemsIndexed(pinned, key = { _, f -> "p" + f.uri }) { i, f ->
-                FileRow(
-                    f, Modifier.cardSegment(i, pinned.size), onOpen,
-                    onPin = { scope.launch { container.recents.setPinned(f.uri, !f.pinned) } },
-                    onRemove = { scope.launch { container.recents.remove(f.uri) } },
-                )
-            }
-        }
-        if (others.isNotEmpty()) {
-            item { SectionHeader(stringResource(R.string.home_recent)) }
-            itemsIndexed(others, key = { _, f -> "r" + f.uri }) { i, f ->
-                FileRow(
-                    f, Modifier.cardSegment(i, others.size), onOpen,
-                    onPin = { scope.launch { container.recents.setPinned(f.uri, !f.pinned) } },
-                    onRemove = { scope.launch { container.recents.remove(f.uri) } },
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    TopAppBar(
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-        title = {
-            TextField(
-                value = query,
-                onValueChange = onQuery,
-                placeholder = { Text(stringResource(R.string.home_search_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-            )
-        },
-        navigationIcon = {
-            IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_close)) }
-        },
+fun KindLabel(kind: FileKind, modifier: Modifier = Modifier, name: String? = null) {
+    val ext = name?.substringAfterLast('.', "")?.uppercase()?.takeIf { it.length in 2..4 && it.all(Char::isLetterOrDigit) }
+    Text(
+        ext ?: kind.badgeLabel(),
+        color = LocalKindColors.current.of(kind),
+        fontFamily = SpaceGrotesk,
+        fontWeight = FontWeight.Bold,
+        fontSize = 11.sp,
+        letterSpacing = 0.3.sp,
+        maxLines = 1,
+        modifier = modifier,
     )
 }
 
+/** Pin, share, rename and remove for a known file; [content] gets the call that opens the menu. */
 @Composable
-private fun FileRow(file: RecentFile, modifier: Modifier, onOpen: (Uri) -> Unit, onPin: () -> Unit, onRemove: () -> Unit) {
+fun FileMenuHost(container: AppContainer, file: RecentFile, content: @Composable (openMenu: () -> Unit, actions: List<CustomAccessibilityAction>) -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    val container = (context.applicationContext as com.office.app.OfficeApp).container
-    val scope = rememberCoroutineScope()
+    val pinLabel = stringResource(if (file.pinned) R.string.action_unpin else R.string.action_pin)
+    val shareLabel = stringResource(R.string.action_share)
+    val renameLabel = stringResource(R.string.action_rename)
+    val removeLabel = stringResource(R.string.action_remove_from_list)
+    val pin = { scope.launch { container.recents.setPinned(file.uri, !file.pinned) }; Unit }
+    val share = { shareUri(context, file.uri, file.kind.primaryMime, shareLabel) }
+    val remove = { scope.launch { container.recents.remove(file.uri) }; Unit }
+    val actions = listOf(
+        CustomAccessibilityAction(pinLabel) { pin(); true },
+        CustomAccessibilityAction(shareLabel) { share(); true },
+        CustomAccessibilityAction(renameLabel) { renaming = true; true },
+        CustomAccessibilityAction(removeLabel) { remove(); true },
+    )
+    Box {
+        content({ menu = true }, actions)
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            DropdownMenuItem(text = { Text(pinLabel) }, onClick = { menu = false; pin() })
+            DropdownMenuItem(text = { Text(shareLabel) }, onClick = { menu = false; share() })
+            DropdownMenuItem(text = { Text(renameLabel) }, onClick = { menu = false; renaming = true })
+            DropdownMenuItem(text = { Text(removeLabel) }, onClick = { menu = false; remove() })
+        }
+    }
     if (renaming) {
         com.office.app.ui.folders.NameDialog(
-            title = stringResource(R.string.action_rename),
+            title = renameLabel,
             initial = file.name,
             onDismiss = { renaming = false },
             onConfirm = { name ->
@@ -425,64 +485,127 @@ private fun FileRow(file: RecentFile, modifier: Modifier, onOpen: (Uri) -> Unit,
             },
         )
     }
-    val meta = listOf(formatRelative(file.lastOpened), formatSize(context, file.size)).filter { it.isNotEmpty() }
-    ListRow(
-        title = file.name,
-        subtitle = meta.joinToString("  ·  "),
-        modifier = modifier,
-        leading = { KindBadge(file.kind) },
-        onClick = { onOpen(file.uri) },
-        onLongClick = { menu = true },
-        trailing = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (file.pinned) {
-                    Icon(
-                        Icons.Rounded.PushPin,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(if (file.pinned) R.string.action_unpin else R.string.action_pin)) },
-                            onClick = { menu = false; onPin() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_share)) },
-                            onClick = {
-                                menu = false
-                                shareUri(context, file.uri, file.kind.primaryMime, context.getString(R.string.action_share))
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_rename)) },
-                            onClick = { menu = false; renaming = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_remove_from_list)) },
-                            onClick = { menu = false; onRemove() },
-                        )
-                    }
-                }
+}
+
+/** One dense row of Home's recent list: type, name, time. Long press opens the file menu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileLine(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    FileMenuHost(container, file) { openMenu, actions ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = { onOpen(file.uri) }, onLongClick = openMenu)
+                .semantics { customActions = actions }
+                .padding(horizontal = 16.dp)
+                .heightIn(min = 52.dp)
+                .rowDivider(divider)
+                .padding(start = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KindLabel(file.kind, Modifier.width(44.dp), name = file.name)
+            Text(
+                file.name,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                formatRelative(file.lastOpened),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+            IconButton(onClick = openMenu, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
-        },
-    )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PinnedCard(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit, modifier: Modifier) {
+    val context = LocalContext.current
+    val meta = listOf(formatRelative(file.lastOpened), formatSize(context, file.size)).filter { it.isNotEmpty() }.joinToString(" · ")
+    Box(modifier) {
+        FileMenuHost(container, file) { openMenu, actions ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .outlinedField(14)
+                    .combinedClickable(onClick = { onOpen(file.uri) }, onLongClick = openMenu)
+                    .semantics { customActions = actions }
+                    .padding(12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KindLabel(file.kind, Modifier.weight(1f), name = file.name)
+                    Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(file.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
+                Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
 }
 
 @Composable
-private fun EmptyState(onOpenFile: () -> Unit) {
+private fun DraftLine(draft: Draft, onOpen: () -> Unit, onDiscard: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickableCompat(onOpen) { menu = true }
+            .padding(horizontal = 16.dp)
+            .heightIn(min = 56.dp)
+            .rowDivider(divider)
+            .padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KindLabel(draft.kind, Modifier.width(44.dp), name = draft.name)
+        Column(Modifier.weight(1f)) {
+            Text(draft.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(R.string.draft_unsaved, formatRelative(draft.savedAt)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.draft_discard)) }, onClick = { menu = false; onDiscard() })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableCompat(onClick: () -> Unit, onLongClick: () -> Unit) =
+    this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+
+@Composable
+private fun EmptyHome(onOpenFile: () -> Unit, onNew: () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 56.dp),
+        Modifier
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp)
+            .fillMaxWidth()
+            .outlinedField(CardRadius.value.toInt())
+            .padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconTile(Icons.AutoMirrored.Outlined.InsertDriveFile, size = 64.dp, selected = true)
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineSmall)
+        IconTile(Icons.AutoMirrored.Outlined.InsertDriveFile, size = 56.dp, selected = true)
+        Spacer(Modifier.height(18.dp))
+        Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Spacer(Modifier.height(6.dp))
         Text(
             stringResource(R.string.home_empty_body),
@@ -491,13 +614,106 @@ private fun EmptyState(onOpenFile: () -> Unit) {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(20.dp))
-        OutlinedButton(onClick = onOpenFile, shape = CircleShape) { Text(stringResource(R.string.action_open_file)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryPillButton(text = stringResource(R.string.action_open_file), icon = Icons.Outlined.FolderOpen, onClick = onOpenFile)
+            OutlinedButton(onClick = onNew, shape = RoundedCornerShape(14.dp), modifier = Modifier.heightIn(min = 50.dp)) {
+                Text(stringResource(R.string.action_new))
+            }
+        }
     }
 }
 
+/** Files, tools and actions whose names contain the query. */
+@Composable
+private fun SearchResults(
+    query: String,
+    files: List<RecentFile>,
+    onOpen: (Uri) -> Unit,
+    onTool: (ToolId) -> Unit,
+    onNew: (FileKind) -> Unit,
+    onOpenFile: () -> Unit,
+    onTab: (ShellTab) -> Unit,
+    onTour: () -> Unit,
+) {
+    val context = LocalContext.current
+    fun String.hit() = contains(query, ignoreCase = true)
+    val fileHits = files.filter { it.name.hit() }.take(20)
+    val toolHits = ToolId.entries.filter { context.getString(it.title).hit() || context.getString(it.desc).hit() }
+    val newTitle = stringResource(R.string.new_title)
+    val creates = listOf(
+        FileKind.DOCUMENT to R.string.new_document,
+        FileKind.SPREADSHEET to R.string.new_sheet,
+        FileKind.PRESENTATION to R.string.new_presentation,
+        FileKind.MARKDOWN to R.string.new_note,
+        FileKind.TEXT to R.string.new_text,
+        FileKind.CSV to R.string.new_csv,
+    ).filter { (_, s) -> context.getString(s).hit() || newTitle.hit() }
+    data class Action(val title: String, val icon: ImageVector, val run: () -> Unit)
+    val actions = listOf(
+        Action(context.getString(R.string.action_open_file), Icons.Outlined.FolderOpen, onOpenFile),
+        Action(context.getString(R.string.settings_title), Icons.Outlined.Settings) { onTab(ShellTab.SETTINGS) },
+        Action(context.getString(R.string.settings_show_tour), Icons.Outlined.TipsAndUpdates, onTour),
+    ).filter { it.title.hit() }
+
+    Column(Modifier.padding(top = 4.dp).testTag("search_results")) {
+        if (fileHits.isEmpty() && toolHits.isEmpty() && creates.isEmpty() && actions.isEmpty()) {
+            Text(
+                stringResource(R.string.home_no_matches),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 24.dp),
+            )
+            return@Column
+        }
+        if (fileHits.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.home_title))
+            CardGroup {
+                fileHits.forEachIndexed { i, f ->
+                    if (i > 0) CardDivider()
+                    ListRow(
+                        title = f.name,
+                        subtitle = formatRelative(f.lastOpened),
+                        leading = { KindBadge(f.kind, size = 36.dp) },
+                        onClick = { onOpen(f.uri) },
+                    )
+                }
+            }
+        }
+        if (toolHits.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.home_tools))
+            CardGroup {
+                toolHits.forEachIndexed { i, t ->
+                    if (i > 0) CardDivider()
+                    ListRow(
+                        title = stringResource(t.title),
+                        subtitle = stringResource(t.desc),
+                        leading = { IconTile(t.icon) },
+                        onClick = { onTool(t) },
+                        modifier = Modifier.testTag("search_tool_${t.name}"),
+                    )
+                }
+            }
+        }
+        if (creates.isNotEmpty() || actions.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.search_section_actions))
+            CardGroup {
+                creates.forEachIndexed { i, (kind, s) ->
+                    if (i > 0) CardDivider()
+                    ListRow(title = stringResource(s), subtitle = newTitle, leading = { KindBadge(kind, size = 36.dp) }, onClick = { onNew(kind) })
+                }
+                actions.forEachIndexed { i, a ->
+                    if (i > 0 || creates.isNotEmpty()) CardDivider()
+                    ListRow(title = a.title, leading = { IconTile(a.icon) }, onClick = a.run)
+                }
+            }
+        }
+    }
+}
+
+/** The create sheet behind the + button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewFileSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit) {
+private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onScan: () -> Unit, onOpenFile: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -508,203 +724,71 @@ private fun NewFileSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit) {
             Text(
                 stringResource(R.string.new_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp),
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             )
-            CardGroup {
-                NewRow(FileKind.DOCUMENT, R.string.new_document, R.string.new_document_desc, onPick)
-                CardDivider()
-                NewRow(FileKind.SPREADSHEET, R.string.new_sheet, R.string.new_sheet_desc, onPick)
-                CardDivider()
-                NewRow(FileKind.CSV, R.string.new_csv, R.string.new_csv_desc, onPick)
-                CardDivider()
-                NewRow(FileKind.PRESENTATION, R.string.new_presentation, R.string.new_presentation_desc, onPick)
+            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CreateTile(FileKind.DOCUMENT, R.string.new_document, R.string.new_document_desc, onPick, Modifier.weight(1f))
+                CreateTile(FileKind.SPREADSHEET, R.string.new_sheet, R.string.new_sheet_desc, onPick, Modifier.weight(1f))
+                CreateTile(FileKind.PRESENTATION, R.string.new_presentation, R.string.new_presentation_desc, onPick, Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             CardGroup {
-                NewRow(FileKind.MARKDOWN, R.string.new_note, R.string.new_note_desc, onPick)
+                CreateRow(FileKind.MARKDOWN, R.string.new_note, R.string.new_note_desc, onPick)
                 CardDivider()
-                NewRow(FileKind.TEXT, R.string.new_text, R.string.new_text_desc, onPick)
+                CreateRow(FileKind.TEXT, R.string.new_text, R.string.new_text_desc, onPick)
+                CardDivider()
+                CreateRow(FileKind.CSV, R.string.new_csv, R.string.new_csv_desc, onPick)
+            }
+            Spacer(Modifier.height(12.dp))
+            CardGroup {
+                ListRow(
+                    title = stringResource(R.string.tool_scan),
+                    subtitle = stringResource(R.string.tool_scan_desc),
+                    leading = { IconTile(Icons.Outlined.DocumentScanner) },
+                    onClick = onScan,
+                    modifier = Modifier.testTag("create_scan"),
+                )
+                CardDivider()
+                ListRow(
+                    title = stringResource(R.string.action_open_file),
+                    leading = { IconTile(Icons.Outlined.FolderOpen) },
+                    onClick = onOpenFile,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun NewRow(kind: FileKind, title: Int, desc: Int, onPick: (FileKind) -> Unit) {
-    ListRow(
-        title = stringResource(title),
-        subtitle = stringResource(desc),
-        leading = { KindBadge(kind) },
-        onClick = { onPick(kind) },
-    )
-}
-
-@Composable
-private fun DraftRow(draft: Draft, modifier: Modifier, onOpen: () -> Unit, onDiscard: () -> Unit) {
-    var menu by remember { mutableStateOf(false) }
-    ListRow(
-        title = draft.name,
-        subtitle = stringResource(R.string.draft_unsaved, formatRelative(draft.savedAt)),
-        subtitleColor = MaterialTheme.colorScheme.primary,
-        modifier = modifier,
-        leading = { KindBadge(draft.kind) },
-        onClick = onOpen,
-        trailing = {
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.draft_discard)) }, onClick = { menu = false; onDiscard() })
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun FoldersTab(container: AppContainer, onOpenFolder: (Uri, String) -> Unit, onAdd: () -> Unit) {
-    val folders by container.folders.folders.collectAsStateWithLifecycle(initialValue = emptyList())
-    val scope = rememberCoroutineScope()
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 112.dp)) {
-        if (folders.isEmpty()) {
-            item {
-                Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    IconTile(Icons.Outlined.FolderOpen, size = 64.dp, selected = true)
-                    Spacer(Modifier.height(20.dp))
-                    Text(stringResource(R.string.folders_empty_title), style = MaterialTheme.typography.headlineSmall)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        stringResource(R.string.folders_empty_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        } else {
-            item { SectionHeader(stringResource(R.string.home_folders)) }
-        }
-        itemsIndexed(folders, key = { _, u -> u.toString() }) { i, uri ->
-            val name = remember(uri) { container.folders.displayName(uri) }
-            var menu by remember { mutableStateOf(false) }
-            ListRow(
-                title = name,
-                modifier = Modifier.cardSegment(i, folders.size),
-                leading = { IconTile(Icons.Outlined.Folder) },
-                onClick = { onOpenFolder(uri, name) },
-                trailing = {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Rounded.MoreVert, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_remove_from_list)) },
-                                onClick = { menu = false; scope.launch { container.folders.remove(uri) } },
-                            )
-                        }
-                    }
-                },
-            )
-        }
-        item {
-            Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
-                PrimaryPillButton(text = stringResource(R.string.folders_add), icon = Icons.Rounded.CreateNewFolder, onClick = onAdd)
-            }
-        }
-    }
-}
-
-@Composable
-private fun FilterRow(filter: Filter, onFilter: (Filter) -> Unit, grid: Boolean, onToggleGrid: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        LazyRow(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(Filter.entries.toList()) { f ->
-                PillChip(label = stringResource(f.label), selected = filter == f, onClick = { onFilter(f) })
-            }
-        }
-        IconButton(onClick = onToggleGrid, modifier = Modifier.padding(end = 8.dp)) {
-            Icon(
-                if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
-                contentDescription = stringResource(if (grid) R.string.home_list_view else R.string.home_grid_view),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-@Composable
-private fun RecentGrid(container: AppContainer, files: List<RecentFile>, header: @Composable () -> Unit, onOpen: (Uri) -> Unit) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(150.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 112.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            // The filter row spans the full width, past the grid's side padding.
-            Box(
-                Modifier.layout { m, c ->
-                    val p = 16.dp.roundToPx()
-                    val placeable = m.measure(c.copy(minWidth = c.minWidth + 2 * p, maxWidth = c.maxWidth + 2 * p))
-                    layout(c.maxWidth, placeable.height) { placeable.place(-p, 0) }
-                },
-            ) { header() }
-        }
-        gridItems(files, key = { "g" + it.uri }) { f -> ThumbCard(container, f, onOpen) }
-    }
-}
-
-@Composable
-private fun ThumbCard(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
-    val thumb by produceState<android.graphics.Bitmap?>(null, file.uri, file.lastOpened) { value = container.thumbnails.get(file) }
+private fun CreateTile(kind: FileKind, title: Int, desc: Int, onPick: (FileKind) -> Unit, modifier: Modifier) {
     Surface(
-        onClick = { onOpen(file.uri) },
+        onClick = { onPick(kind) },
         shape = RoundedCornerShape(CardRadius),
         color = cardColor(),
         border = cardBorder(),
+        modifier = modifier,
     ) {
-        Column(Modifier.padding(8.dp)) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(0.8f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) {
-                val t = thumb
-                if (t != null) {
-                    // Slides are landscape: show them whole instead of cropping the sides off.
-                    val landscape = t.width > t.height
-                    Image(
-                        t.asImageBitmap(),
-                        contentDescription = null,
-                        contentScale = if (landscape) ContentScale.Fit else ContentScale.Crop,
-                        alignment = if (landscape) Alignment.Center else Alignment.TopCenter,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    KindBadge(file.kind, size = 48.dp)
-                }
-                if (file.pinned) {
-                    Icon(Icons.Rounded.PushPin, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
-                }
-            }
-            Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                KindBadge(file.kind, size = 22.dp)
-                Spacer(Modifier.width(8.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(file.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(formatRelative(file.lastOpened), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-            }
+        Column(Modifier.padding(12.dp)) {
+            KindBadge(kind, size = 40.dp)
+            Spacer(Modifier.height(10.dp))
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                stringResource(desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
+}
+
+@Composable
+private fun CreateRow(kind: FileKind, title: Int, desc: Int, onPick: (FileKind) -> Unit) {
+    ListRow(
+        title = stringResource(title),
+        subtitle = stringResource(desc),
+        leading = { KindBadge(kind, size = 36.dp) },
+        onClick = { onPick(kind) },
+    )
 }

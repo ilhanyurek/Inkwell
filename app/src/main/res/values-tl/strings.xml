@@ -469,6 +469,16 @@
     <string name="error_access_permission">Ang mga file na binuksan mula sa ibang app (Files, WhatsApp, Downloads at iba pa) ay ibinabahagi sa Inkwell nang sandali lang. Piliin muli ang file at mananatili ang access ng Inkwell.</string>
     <string name="error_access_missing">Maaaring nailipat, napalitan ang pangalan o nabura ang file. Piliin itong muli o alisin sa listahan.</string>
     <string name="action_choose_file_again">Piliin ang file</string>
+    <string name="nav_home">Home</string>
+    <string name="home_search_all">Maghanap ng file, tool at aksyon</string>
+    <string name="quick_scan">I-scan</string>
+    <string name="quick_find_files">Maghanap ng file</string>
+    <string name="home_all_files">Lahat ng file</string>
+    <string name="search_section_actions">Mga aksyon</string>
+    <string name="tools_search_hint">Maghanap ng tool</string>
+    <string name="files_col_name">Pangalan</string>
+    <string name="files_col_size">Laki</string>
+    <string name="files_col_date">Petsa</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

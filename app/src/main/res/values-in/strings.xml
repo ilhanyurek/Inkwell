@@ -469,6 +469,16 @@
     <string name="error_access_permission">File yang dibuka dari aplikasi lain (Files, WhatsApp, Download, dan lainnya) hanya dibagikan ke Inkwell sebentar. Pilih file sekali lagi dan Inkwell akan tetap punya akses.</string>
     <string name="error_access_missing">File mungkin telah dipindahkan, diganti namanya, atau dihapus. Pilih lagi atau hapus dari daftar.</string>
     <string name="action_choose_file_again">Pilih file</string>
+    <string name="nav_home">Beranda</string>
+    <string name="home_search_all">Cari file, alat, dan tindakan</string>
+    <string name="quick_scan">Pindai</string>
+    <string name="quick_find_files">Cari file</string>
+    <string name="home_all_files">Semua file</string>
+    <string name="search_section_actions">Tindakan</string>
+    <string name="tools_search_hint">Cari alat</string>
+    <string name="files_col_name">Nama</string>
+    <string name="files_col_size">Ukuran</string>
+    <string name="files_col_date">Tanggal</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

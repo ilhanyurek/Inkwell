@@ -469,6 +469,16 @@
     <string name="error_access_permission">दुसऱ्या ॲपमधून (Files, WhatsApp, डाउनलोड इ.) उघडलेल्या फाइल्स Inkwell सोबत थोड्या काळासाठीच शेअर होतात. फाइल पुन्हा एकदा निवडा, मग Inkwell तिचा प्रवेश कायम ठेवेल.</string>
     <string name="error_access_missing">फाइल हलवली, तिचे नाव बदलले किंवा हटवली गेली असू शकते. ती पुन्हा निवडा किंवा यादीतून काढा.</string>
     <string name="action_choose_file_again">फाइल निवडा</string>
+    <string name="nav_home">होम</string>
+    <string name="home_search_all">फाइल, साधने आणि कृती शोधा</string>
+    <string name="quick_scan">स्कॅन</string>
+    <string name="quick_find_files">फाइल शोधा</string>
+    <string name="home_all_files">सर्व फाइल</string>
+    <string name="search_section_actions">कृती</string>
+    <string name="tools_search_hint">साधने शोधा</string>
+    <string name="files_col_name">नाव</string>
+    <string name="files_col_size">आकार</string>
+    <string name="files_col_date">तारीख</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

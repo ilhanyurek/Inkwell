@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.map
 enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
 
 data class Settings(
-    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val theme: ThemeMode = ThemeMode.DARK,
     val dynamicColor: Boolean = false,
     /** Multiplier applied to editor text, 0.8–1.6. */
     val editorTextScale: Float = 1f,
@@ -39,7 +39,7 @@ class SettingsStore(private val context: Context) {
 
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
-            theme = p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.SYSTEM,
+            theme = p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK,
             dynamicColor = p[dynamicKey] ?: false,
             editorTextScale = p[scaleKey] ?: 1f,
             autoSaveToFile = p[autoSaveKey] ?: false,

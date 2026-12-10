@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -74,10 +73,7 @@ class StoreScreenshotsTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             rule.waitForText(str(R.string.home_title))
             clearDrafts()
-            rule.onNodeWithContentDescription(str(R.string.home_grid_view)).performClick()
             rule.waitForText("Quarterly Report.docx")
-            // Thumbnails are rendered in the background.
-            Thread.sleep(4_000)
             rule.waitForIdle()
             rule.screenshot("store_1_home")
 
@@ -85,9 +81,7 @@ class StoreScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("tool_MERGE")).fetchSemanticsNodes().isNotEmpty() }
             rule.screenshot("store_7_tools")
 
-            // File cards have their own "more" buttons; the app bar's comes first.
-            rule.onAllNodesWithContentDescription(str(R.string.action_more))[0].performClick()
-            rule.onNodeWithText(str(R.string.settings_title)).performClick()
+            rule.onNodeWithTag("tab_settings").performClick()
             rule.waitForText(str(R.string.settings_appearance).uppercase())
             rule.screenshot("store_6_settings")
         }

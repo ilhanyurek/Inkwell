@@ -469,6 +469,16 @@
     <string name="error_access_permission">فایل‌هایی که از برنامهٔ دیگری (Files، WhatsApp، بارگیری‌ها و…) باز می‌شوند فقط برای مدت کوتاهی با Inkwell هم‌رسانی می‌شوند. فایل را یک بار دیگر انتخاب کنید تا Inkwell دسترسی را نگه دارد.</string>
     <string name="error_access_missing">ممکن است فایل جابه‌جا، تغییر نام یا حذف شده باشد. دوباره انتخابش کنید یا از فهرست حذفش کنید.</string>
     <string name="action_choose_file_again">انتخاب فایل</string>
+    <string name="nav_home">خانه</string>
+    <string name="home_search_all">جستجوی فایل‌ها، ابزارها و کارها</string>
+    <string name="quick_scan">اسکن</string>
+    <string name="quick_find_files">یافتن فایل‌ها</string>
+    <string name="home_all_files">همه فایل‌ها</string>
+    <string name="search_section_actions">کارها</string>
+    <string name="tools_search_hint">جستجوی ابزارها</string>
+    <string name="files_col_name">نام</string>
+    <string name="files_col_size">اندازه</string>
+    <string name="files_col_date">تاریخ</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

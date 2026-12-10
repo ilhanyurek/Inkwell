@@ -1,0 +1,434 @@
+package com.office.app.ui.home
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.office.app.AppContainer
+import com.office.app.R
+import com.office.app.data.RecentFile
+import com.office.app.ui.common.KindBadge
+import com.office.app.ui.common.formatRelative
+import com.office.app.ui.common.formatSize
+import com.office.app.ui.design.CardRadius
+import com.office.app.ui.design.SectionHeader
+import com.office.app.ui.design.cardBorder
+import com.office.app.ui.design.cardColor
+import com.office.app.ui.theme.LocalKindColors
+import com.office.core.FileKind
+import kotlinx.coroutines.launch
+import java.io.File
+
+/** The type tabs of the Files tab. */
+enum class FilesFilter(val label: Int, val kinds: Set<FileKind>?) {
+    ALL(R.string.filter_all, null),
+    PDF(R.string.filter_pdf, setOf(FileKind.PDF)),
+    DOCS(R.string.filter_documents, setOf(FileKind.DOCUMENT, FileKind.TEXT, FileKind.MARKDOWN)),
+    SHEETS(R.string.filter_sheets, setOf(FileKind.SPREADSHEET, FileKind.CSV)),
+    SLIDES(R.string.filter_slides, setOf(FileKind.PRESENTATION)),
+}
+
+/** Every file the app knows, by type, with the user's folders above them. */
+@Composable
+fun FilesTab(container: AppContainer, onOpen: (Uri) -> Unit, onOpenFolder: (Uri, String) -> Unit, onOpenFile: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var filter by rememberSaveable { mutableStateOf(FilesFilter.ALL) }
+    var grid by rememberSaveable { mutableStateOf(false) }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
+    val folders by container.folders.folders.collectAsStateWithLifecycle(initialValue = emptyList())
+    val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree != null) scope.launch { container.folders.add(tree) }
+    }
+
+    val files = recents.orEmpty()
+        .filter { f -> (filter.kinds == null || f.kind in filter.kinds!!) && (query.isBlank() || f.name.contains(query.trim(), ignoreCase = true)) }
+        .sortedWith(compareByDescending<RecentFile> { it.pinned }.thenByDescending { it.lastOpened })
+
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+            IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
+                Icon(if (searching) Icons.Rounded.SearchOff else Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search))
+            }
+            IconButton(onClick = { grid = !grid }) {
+                Icon(
+                    if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
+                    contentDescription = stringResource(if (grid) R.string.home_list_view else R.string.home_grid_view),
+                )
+            }
+        }
+        if (searching) {
+            SearchField(
+                query = query,
+                onQuery = { query = it },
+                placeholder = stringResource(R.string.home_search_hint),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
+                tag = "files_search",
+            )
+        }
+        UnderlineTabs(
+            labels = FilesFilter.entries.map { stringResource(it.label) },
+            selected = filter.ordinal,
+            onSelect = { filter = FilesFilter.entries[it] },
+            tags = FilesFilter.entries.map { "files_filter_${it.name.lowercase()}" },
+        )
+        if (grid) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(150.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(files, key = { "g" + it.uri }) { f -> ThumbCard(container, f, onOpen) }
+            }
+            if (files.isEmpty()) NoFiles(query.isNotBlank() || filter != FilesFilter.ALL)
+            return@Column
+        }
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (filter == FilesFilter.ALL && query.isBlank()) {
+                item(key = "foldersHeader") {
+                    SectionHeader(stringResource(R.string.home_folders)) {
+                        TextButton(onClick = { treeLauncher.launch(null) }, modifier = Modifier.heightIn(min = 32.dp).testTag("folders_add")) {
+                            Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.folders_add), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
+                if (folders.isEmpty()) {
+                    item(key = "foldersEmpty") {
+                        Text(
+                            stringResource(R.string.folders_empty_body),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                items(folders, key = { "f$it" }) { uri ->
+                    FolderLine(container, uri, onOpenFolder)
+                }
+            }
+            item(key = "columns") { ColumnHeader() }
+            if (recents != null && files.isEmpty()) {
+                item(key = "none") { NoFiles(query.isNotBlank() || filter != FilesFilter.ALL) }
+            }
+            items(files, key = { "r" + it.uri }) { f -> DenseFileRow(container, f, onOpen) }
+        }
+    }
+}
+
+/** Text tabs with an accent underline under the chosen one. */
+@Composable
+fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, tags: List<String> = emptyList()) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    val accent = MaterialTheme.colorScheme.primary
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .drawBehind { drawLine(line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx()) }
+            .horizontalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        labels.forEachIndexed { i, label ->
+            val isSel = i == selected
+            Box(
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+                    .selectable(selected = isSel, role = Role.Tab, onClick = { onSelect(i) })
+                    .then(tags.getOrNull(i)?.let { Modifier.testTag(it) } ?: Modifier)
+                    .drawBehind {
+                        if (isSel) {
+                            val y = size.height - 1.dp.toPx()
+                            drawLine(accent, Offset(4.dp.toPx(), y), Offset(size.width - 4.dp.toPx(), y), 2.dp.toPx())
+                        }
+                    }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnHeader() {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)) {
+        Text(stringResource(R.string.files_col_name), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.files_col_size), style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 60.dp))
+        Text(stringResource(R.string.files_col_date), style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 56.dp))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
+    val context = LocalContext.current
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    val color = LocalKindColors.current.of(file.kind)
+    val location = remember(file.uri) { fileLocation(context, file.uri) }
+    FileMenuHost(container, file) { openMenu, actions ->
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = { onOpen(file.uri) }, onLongClick = openMenu)
+                .semantics { customActions = actions }
+                .padding(horizontal = 20.dp)
+                .heightIn(min = 52.dp)
+                .rowDivider(divider)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(width = 6.dp, height = 28.dp).background(color, RoundedCornerShape(3.dp)))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        file.name,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (file.pinned) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(12.dp))
+                    }
+                }
+                if (location.isNotEmpty()) {
+                    Text(location, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Text(
+                formatSize(context, file.size),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 60.dp),
+            )
+            Text(
+                shortDate(context, file.lastOpened),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                modifier = Modifier.widthIn(min = 56.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FolderLine(container: AppContainer, uri: Uri, onOpenFolder: (Uri, String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val name = remember(uri) { container.folders.displayName(uri) }
+    var menu by remember { mutableStateOf(false) }
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .combinedClickableFolder(onClick = { onOpenFolder(uri, name) }, onLongClick = { menu = true })
+            .padding(start = 20.dp, end = 8.dp)
+            .heightIn(min = 52.dp)
+            .rowDivider(divider),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_remove_from_list)) },
+                    onClick = { menu = false; scope.launch { container.folders.remove(uri) } },
+                )
+            }
+        }
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.combinedClickableFolder(onClick: () -> Unit, onLongClick: () -> Unit) =
+    this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+
+@Composable
+private fun NoFiles(filtered: Boolean) {
+    Text(
+        stringResource(if (filtered) R.string.home_no_matches else R.string.home_empty_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 28.dp),
+    )
+}
+
+@Composable
+private fun ThumbCard(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
+    val thumb by produceState<android.graphics.Bitmap?>(null, file.uri, file.lastOpened) { value = container.thumbnails.get(file) }
+    Surface(
+        onClick = { onOpen(file.uri) },
+        shape = RoundedCornerShape(CardRadius),
+        color = cardColor(),
+        border = cardBorder(),
+    ) {
+        Column(Modifier.padding(8.dp)) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(0.8f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                val t = thumb
+                if (t != null) {
+                    // Slides are landscape: show them whole instead of cropping the sides off.
+                    val landscape = t.width > t.height
+                    Image(
+                        t.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = if (landscape) ContentScale.Fit else ContentScale.Crop,
+                        alignment = if (landscape) Alignment.Center else Alignment.TopCenter,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    KindBadge(file.kind, size = 48.dp)
+                }
+                if (file.pinned) {
+                    Icon(Icons.Rounded.PushPin, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(16.dp))
+                }
+            }
+            Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                KindLabel(file.kind, Modifier.width(40.dp), name = file.name)
+                Column(Modifier.weight(1f)) {
+                    Text(file.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(formatRelative(file.lastOpened), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Time today, otherwise the date without the year (with it for older years). */
+fun shortDate(context: Context, time: Long): String {
+    val now = System.currentTimeMillis()
+    val flags = when {
+        DateUtils.isToday(time) -> DateUtils.FORMAT_SHOW_TIME
+        now - time < 300L * DateUtils.DAY_IN_MILLIS -> DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or DateUtils.FORMAT_ABBREV_MONTH
+        else -> DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NUMERIC_DATE
+    }
+    return DateUtils.formatDateTime(context, time, flags)
+}
+
+/** Where a file lives, for the second line of a file row: its folder, or the app that provides it. */
+fun fileLocation(context: Context, uri: Uri): String = runCatching {
+    when (uri.scheme) {
+        "file" -> uri.path?.let { File(it).parentFile?.name }.orEmpty()
+        "content" -> {
+            val authority = uri.authority.orEmpty()
+            if (authority == "com.android.externalstorage.documents" && DocumentsContract.isDocumentUri(context, uri)) {
+                // "primary:Download/Invoices/x.pdf" -> "Download/Invoices"
+                DocumentsContract.getDocumentId(uri).substringAfter(':').substringBeforeLast('/', "")
+            } else {
+                val pm = context.packageManager
+                pm.resolveContentProvider(authority, 0)?.loadLabel(pm)?.toString().orEmpty()
+            }
+        }
+        else -> ""
+    }
+}.getOrDefault("")

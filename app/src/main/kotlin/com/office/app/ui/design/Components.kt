@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,7 @@ import com.office.app.R
 import com.office.app.ui.theme.LocalAppearance
 
 /** Corner radius of card groups. */
-val CardRadius = 20.dp
+val CardRadius = 14.dp
 
 /** The colour cards are drawn in. */
 @Composable
@@ -96,7 +97,7 @@ fun PageTitleBar(
             .fillMaxWidth()
             .statusBarsPadding()
             .heightIn(min = 64.dp)
-            .padding(start = if (onBack == null) 24.dp else 6.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = if (onBack == null) 20.dp else 6.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) BackChevron(onBack)
@@ -111,7 +112,7 @@ fun PageTitleBar(
     }
 }
 
-/** A screen with a big title bar on the light grey page. */
+/** A screen with a big title bar on the page colour. */
 @Composable
 fun PageScaffold(
     title: String,
@@ -140,7 +141,7 @@ fun PageScaffold(
 fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) {
     val locale = LocalConfiguration.current.locales[0]
     Row(
-        modifier.fillMaxWidth().padding(start = 32.dp, end = 20.dp, top = 22.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -153,7 +154,7 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier, trailing: (@Compo
     }
 }
 
-/** A white rounded card holding rows; put [CardDivider] between rows. */
+/** An outlined rounded card holding rows; put [CardDivider] between rows. */
 @Composable
 fun CardGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
@@ -230,9 +231,9 @@ fun IconTile(
     size: Dp = 36.dp,
 ) {
     val bg = container ?: if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    val fg = tint ?: if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val fg = tint ?: if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
     Box(
-        modifier.size(size).background(bg, RoundedCornerShape(size * 0.3f)),
+        modifier.size(size).background(bg, RoundedCornerShape(size * 0.28f)),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(size * 0.56f))
@@ -263,8 +264,8 @@ fun ListRow(
         modifier
             .fillMaxWidth()
             .then(click)
-            .defaultMinSize(minHeight = 56.dp)
-            .padding(start = 16.dp, end = if (trailing != null) 8.dp else 16.dp, top = 10.dp, bottom = 10.dp),
+            .defaultMinSize(minHeight = 52.dp)
+            .padding(start = 16.dp, end = if (trailing != null) 8.dp else 16.dp, top = 9.dp, bottom = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
@@ -274,7 +275,7 @@ fun ListRow(
         Column(Modifier.weight(1f)) {
             Text(
                 title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = (titleColor ?: MaterialTheme.colorScheme.onSurface).copy(alpha = if (enabled) 1f else 0.38f),
                 maxLines = titleMaxLines,
                 overflow = TextOverflow.Ellipsis,
@@ -351,7 +352,7 @@ fun ChoiceRow(
     )
 }
 
-/** A pill-shaped segmented control; the chosen segment is filled with the accent. */
+/** A segmented control; the chosen segment is filled with the accent. */
 @Composable
 fun SegmentedPills(
     options: List<String>,
@@ -362,11 +363,11 @@ fun SegmentedPills(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = CircleShape,
+        shape = RoundedCornerShape(12.dp),
         color = cardColor(),
         border = cardBorder(),
     ) {
-        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             options.forEachIndexed { i, label ->
                 val isSel = i == selected
                 val bg by animateColorAsState(if (isSel) MaterialTheme.colorScheme.primary else Color.Transparent, label = "seg")
@@ -377,8 +378,8 @@ fun SegmentedPills(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(40.dp)
-                        .clip(CircleShape)
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(bg)
                         .selectable(selected = isSel, role = Role.Tab, onClick = { onSelect(i) })
                         .then(testTags.getOrNull(i)?.let { Modifier.testTag(it) } ?: Modifier),
@@ -391,7 +392,7 @@ fun SegmentedPills(
     }
 }
 
-/** An outlined pill chip; filled with the accent when selected. */
+/** An outlined chip; filled with the accent when selected. */
 @Composable
 fun PillChip(
     label: String,
@@ -400,18 +401,18 @@ fun PillChip(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
 ) {
-    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, label = "chip")
+    val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else cardColor(), label = "chip")
     val fg = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
     Surface(
         selected = selected,
         onClick = onClick,
         modifier = modifier.heightIn(min = 36.dp),
-        shape = CircleShape,
+        shape = RoundedCornerShape(10.dp),
         color = bg,
-        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -423,7 +424,7 @@ fun PillChip(
     }
 }
 
-/** The main call to action: a filled accent pill. */
+/** The main call to action: a filled accent button. */
 @Composable
 fun PrimaryPillButton(
     text: String,
@@ -435,11 +436,11 @@ fun PrimaryPillButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.heightIn(min = 52.dp),
-        shape = CircleShape,
-        contentPadding = PaddingValues(start = if (icon != null) 18.dp else 24.dp, end = 24.dp),
+        modifier = modifier.heightIn(min = 50.dp),
+        shape = RoundedCornerShape(14.dp),
+        contentPadding = PaddingValues(start = if (icon != null) 16.dp else 22.dp, end = 22.dp),
         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp, pressedElevation = 4.dp),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -455,13 +456,13 @@ fun PrimaryPillButton(
  */
 @Composable
 fun FloatingBar(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val black = LocalAppearance.current.black
+    val dark = LocalAppearance.current.dark
     Surface(
         modifier = modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = cardBorder(),
-        shadowElevation = if (black) 0.dp else 3.dp,
+        shadowElevation = if (dark) 0.dp else 2.dp,
         content = content,
     )
 }

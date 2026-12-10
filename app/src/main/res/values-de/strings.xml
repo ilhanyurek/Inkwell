@@ -469,6 +469,16 @@
     <string name="error_access_permission">Dateien, die aus einer anderen App (Dateien, WhatsApp, Downloads usw.) geöffnet wurden, teilt Android nur kurz mit Inkwell. Wählen Sie die Datei noch einmal aus, dann behält Inkwell den Zugriff.</string>
     <string name="error_access_missing">Die Datei wurde vielleicht verschoben, umbenannt oder gelöscht. Wählen Sie sie erneut aus oder entfernen Sie sie aus der Liste.</string>
     <string name="action_choose_file_again">Datei auswählen</string>
+    <string name="nav_home">Start</string>
+    <string name="home_search_all">Dateien, Werkzeuge und Aktionen suchen</string>
+    <string name="quick_scan">Scannen</string>
+    <string name="quick_find_files">Dateien finden</string>
+    <string name="home_all_files">Alle Dateien</string>
+    <string name="search_section_actions">Aktionen</string>
+    <string name="tools_search_hint">Werkzeuge suchen</string>
+    <string name="files_col_name">Name</string>
+    <string name="files_col_size">Größe</string>
+    <string name="files_col_date">Datum</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

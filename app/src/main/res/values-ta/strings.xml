@@ -469,6 +469,16 @@
     <string name="error_access_permission">வேறொரு ஆப்பிலிருந்து (Files, WhatsApp, பதிவிறக்கங்கள் போன்றவை) திறந்த கோப்புகள் Inkwell உடன் சிறிது நேரம் மட்டுமே பகிரப்படும். கோப்பை இன்னொரு முறை தேர்ந்தெடுங்கள்; Inkwell அணுகலைத் தக்கவைக்கும்.</string>
     <string name="error_access_missing">கோப்பு நகர்த்தப்பட்டிருக்கலாம், பெயர் மாற்றப்பட்டிருக்கலாம் அல்லது நீக்கப்பட்டிருக்கலாம். மீண்டும் தேர்ந்தெடுங்கள் அல்லது பட்டியலிலிருந்து அகற்றுங்கள்.</string>
     <string name="action_choose_file_again">கோப்பைத் தேர்ந்தெடு</string>
+    <string name="nav_home">முகப்பு</string>
+    <string name="home_search_all">கோப்புகள், கருவிகள், செயல்களைத் தேடு</string>
+    <string name="quick_scan">ஸ்கேன்</string>
+    <string name="quick_find_files">கோப்புகளைக் கண்டுபிடி</string>
+    <string name="home_all_files">எல்லா கோப்புகளும்</string>
+    <string name="search_section_actions">செயல்கள்</string>
+    <string name="tools_search_hint">கருவிகளைத் தேடு</string>
+    <string name="files_col_name">பெயர்</string>
+    <string name="files_col_size">அளவு</string>
+    <string name="files_col_date">தேதி</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

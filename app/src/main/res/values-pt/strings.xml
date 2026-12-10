@@ -469,6 +469,16 @@
     <string name="error_access_permission">Arquivos abertos por outro app (Arquivos, WhatsApp, Downloads e outros) são compartilhados com o Inkwell só por pouco tempo. Escolha o arquivo mais uma vez e o Inkwell manterá o acesso.</string>
     <string name="error_access_missing">O arquivo pode ter sido movido, renomeado ou excluído. Escolha-o de novo ou remova-o da lista.</string>
     <string name="action_choose_file_again">Escolher o arquivo</string>
+    <string name="nav_home">Início</string>
+    <string name="home_search_all">Pesquisar arquivos, ferramentas e ações</string>
+    <string name="quick_scan">Digitalizar</string>
+    <string name="quick_find_files">Encontrar arquivos</string>
+    <string name="home_all_files">Todos os arquivos</string>
+    <string name="search_section_actions">Ações</string>
+    <string name="tools_search_hint">Pesquisar ferramentas</string>
+    <string name="files_col_name">Nome</string>
+    <string name="files_col_size">Tamanho</string>
+    <string name="files_col_date">Data</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

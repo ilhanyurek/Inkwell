@@ -469,6 +469,16 @@
     <string name="error_access_permission">کسی دوسری ایپ (Files، WhatsApp، ڈاؤن لوڈز وغیرہ) سے کھولی گئی فائلیں Inkwell کے ساتھ تھوڑی دیر کے لیے ہی شیئر ہوتی ہیں۔ فائل ایک بار پھر منتخب کریں، اس بار Inkwell رسائی برقرار رکھے گا۔</string>
     <string name="error_access_missing">ہو سکتا ہے فائل منتقل، نام تبدیل یا حذف کر دی گئی ہو۔ اسے دوبارہ منتخب کریں یا فہرست سے ہٹا دیں۔</string>
     <string name="action_choose_file_again">فائل منتخب کریں</string>
+    <string name="nav_home">ہوم</string>
+    <string name="home_search_all">فائلیں، ٹولز اور کام تلاش کریں</string>
+    <string name="quick_scan">اسکین</string>
+    <string name="quick_find_files">فائلیں تلاش کریں</string>
+    <string name="home_all_files">تمام فائلیں</string>
+    <string name="search_section_actions">کام</string>
+    <string name="tools_search_hint">ٹولز تلاش کریں</string>
+    <string name="files_col_name">نام</string>
+    <string name="files_col_size">سائز</string>
+    <string name="files_col_date">تاریخ</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

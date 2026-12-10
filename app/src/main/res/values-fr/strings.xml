@@ -469,6 +469,16 @@
     <string name="error_access_permission">Les fichiers ouverts depuis une autre app (Fichiers, WhatsApp, Téléchargements…) ne sont partagés avec Inkwell que peu de temps. Choisissez le fichier une fois de plus et Inkwell en gardera l\'accès.</string>
     <string name="error_access_missing">Le fichier a peut-être été déplacé, renommé ou supprimé. Choisissez-le à nouveau ou retirez-le de la liste.</string>
     <string name="action_choose_file_again">Choisir le fichier</string>
+    <string name="nav_home">Accueil</string>
+    <string name="home_search_all">Rechercher fichiers, outils et actions</string>
+    <string name="quick_scan">Numériser</string>
+    <string name="quick_find_files">Trouver des fichiers</string>
+    <string name="home_all_files">Tous les fichiers</string>
+    <string name="search_section_actions">Actions</string>
+    <string name="tools_search_hint">Rechercher un outil</string>
+    <string name="files_col_name">Nom</string>
+    <string name="files_col_size">Taille</string>
+    <string name="files_col_date">Date</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

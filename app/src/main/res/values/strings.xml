@@ -450,7 +450,7 @@
     <string name="tabs_close_saved">Close all saved files</string>
     <string name="tabs_home">Home</string>
     <string name="tabs_unsaved">Unsaved changes</string>
-    <string name="settings_font_license" translatable="false">Figtree typeface, SIL Open Font License 1.1</string>
+    <string name="settings_font_license" translatable="false">Inter, Space Grotesk and Figtree typefaces, SIL Open Font License 1.1</string>
     <string name="settings_keep_files_open">Keep several files open</string>
     <string name="settings_keep_files_open_desc">Back goes Home and files stay open; the number in the top bar lists them. When off, one file is open at a time and Back closes it.</string>
     <string name="pdf_tool_edit_text">Edit text</string>
@@ -493,4 +493,14 @@
     <string name="error_access_permission">Files opened from another app (Files, WhatsApp, Downloads and others) are shared with Inkwell only for a short time. Choose the file once more and Inkwell will keep access to it.</string>
     <string name="error_access_missing">The file may have been moved, renamed or deleted. Choose it again or remove it from the list.</string>
     <string name="action_choose_file_again">Choose the file</string>
+    <string name="nav_home">Home</string>
+    <string name="home_search_all">Search files, tools and actions</string>
+    <string name="quick_scan">Scan</string>
+    <string name="quick_find_files">Find files</string>
+    <string name="home_all_files">All files</string>
+    <string name="search_section_actions">Actions</string>
+    <string name="tools_search_hint">Search tools</string>
+    <string name="files_col_name">Name</string>
+    <string name="files_col_size">Size</string>
+    <string name="files_col_date">Date</string>
 </resources>

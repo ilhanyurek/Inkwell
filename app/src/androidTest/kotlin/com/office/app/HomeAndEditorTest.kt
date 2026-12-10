@@ -85,8 +85,8 @@ class HomeAndEditorTest {
 
     @Test
     fun settingsOpen() {
-        rule.onNodeWithContentDescription(str(R.string.action_more)).performClick()
-        rule.onNodeWithText(str(R.string.settings_title)).performClick()
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("tab_settings")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("tab_settings").performClick()
         rule.waitForText(str(R.string.settings_appearance).uppercase())
         rule.screenshot("04_settings")
     }

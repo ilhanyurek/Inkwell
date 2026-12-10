@@ -1,11 +1,33 @@
 package com.office.app.ui.tools
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.office.app.ui.design.cardBorder
+import com.office.app.ui.design.cardColor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.Notes
@@ -45,9 +67,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.office.app.R
 import com.office.app.ui.design.IconTile
-import com.office.app.ui.design.ListRow
-import com.office.app.ui.design.SectionHeader
-import com.office.app.ui.design.cardSegment
 
 enum class ToolCategory(val title: Int) {
     ORGANIZE(R.string.tools_cat_organize),
@@ -104,30 +123,85 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
 
 @Composable
 fun ToolsTab(onTool: (ToolId) -> Unit) {
-    LazyColumn(
+    val context = LocalContext.current
+    var query by rememberSaveable { mutableStateOf("") }
+    val q = query.trim()
+    val shown = ToolId.entries.filter {
+        q.isEmpty() || context.getString(it.title).contains(q, ignoreCase = true) || context.getString(it.desc).contains(q, ignoreCase = true)
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 84.dp),
         modifier = Modifier.fillMaxSize().testTag("tools_grid"),
-        contentPadding = PaddingValues(bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        for (cat in ToolCategory.entries) {
-            val tools = ToolId.entries.filter { it.category == cat }
-            item(key = "h_$cat") { SectionHeader(stringResource(cat.title)) }
-            itemsIndexed(tools, key = { _, t -> t.name }) { i, tool ->
-                ListRow(
-                    title = stringResource(tool.title),
-                    subtitle = stringResource(tool.desc),
-                    leading = { IconTile(tool.icon, tint = MaterialTheme.colorScheme.primary, container = MaterialTheme.colorScheme.primaryContainer) },
-                    trailing = {
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    },
-                    onClick = { onTool(tool) },
-                    modifier = Modifier.cardSegment(i, tools.size).testTag("tool_${tool.name}"),
+        item(span = { GridItemSpan(maxLineSpan) }, key = "title") {
+            Column(Modifier.statusBarsPadding().padding(top = 10.dp)) {
+                Text(
+                    stringResource(R.string.home_tools),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 8.dp),
+                )
+                com.office.app.ui.home.SearchField(
+                    query = query,
+                    onQuery = { query = it },
+                    placeholder = stringResource(R.string.tools_search_hint),
+                    tag = "tools_search",
                 )
             }
+        }
+        if (shown.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "none") {
+                Text(
+                    stringResource(R.string.home_no_matches),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp),
+                )
+            }
+        }
+        for (cat in ToolCategory.entries) {
+            val tools = shown.filter { it.category == cat }
+            if (tools.isEmpty()) continue
+            item(span = { GridItemSpan(maxLineSpan) }, key = "h_$cat") {
+                Text(
+                    stringResource(cat.title),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 2.dp),
+                )
+            }
+            items(tools, key = { it.name }) { tool -> ToolTile(tool, onClick = { onTool(tool) }) }
+        }
+    }
+}
+
+/** One tool of the grid: its icon in a tile over a short name. */
+@Composable
+private fun ToolTile(tool: ToolId, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        color = cardColor(),
+        border = cardBorder(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 92.dp)
+            .testTag("tool_${tool.name}"),
+    ) {
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconTile(tool.icon, size = 38.dp)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(tool.title),
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp),
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

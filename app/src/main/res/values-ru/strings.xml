@@ -469,6 +469,16 @@
     <string name="error_access_permission">Файлы, открытые из другого приложения («Файлы», WhatsApp, «Загрузки» и других), доступны Inkwell лишь недолго. Выберите файл ещё раз, и Inkwell сохранит доступ к нему.</string>
     <string name="error_access_missing">Возможно, файл перемещён, переименован или удалён. Выберите его снова или уберите из списка.</string>
     <string name="action_choose_file_again">Выбрать файл</string>
+    <string name="nav_home">Главная</string>
+    <string name="home_search_all">Поиск файлов, инструментов и действий</string>
+    <string name="quick_scan">Сканировать</string>
+    <string name="quick_find_files">Найти файлы</string>
+    <string name="home_all_files">Все файлы</string>
+    <string name="search_section_actions">Действия</string>
+    <string name="tools_search_hint">Поиск инструментов</string>
+    <string name="files_col_name">Имя</string>
+    <string name="files_col_size">Размер</string>
+    <string name="files_col_date">Дата</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

@@ -8,9 +8,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -99,13 +97,20 @@ class ScreensPreview {
             rule.waitForTag("new_button")
             rule.waitForText("Quarterly Report")
             shot("${prefix}_1_home")
+            rule.onNodeWithTag("tab_files").performClick()
+            rule.waitForTag("files_filter_all")
+            shot("${prefix}_2_files")
             rule.onNodeWithTag("tab_tools").performClick()
             rule.waitForTag("tool_SPLIT")
             shot("${prefix}_2_tools")
-            rule.onAllNodesWithContentDescription(app.getString(R.string.action_more))[0].performClick()
-            rule.onNodeWithText(app.getString(R.string.settings_title)).performClick()
+            rule.onNodeWithTag("tab_settings").performClick()
             rule.waitForTag("theme_system")
             shot("${prefix}_3_settings")
+            rule.onNodeWithTag("tab_home").performClick()
+            rule.onNodeWithTag("new_button").performClick()
+            rule.waitForText(app.getString(R.string.new_presentation_desc))
+            Thread.sleep(400)
+            shot("${prefix}_3_create")
         }
     }
 
@@ -153,6 +158,19 @@ class ScreensPreview {
     @Test fun light() { seed(ThemeMode.LIGHT); homeScreens("light"); documentScreens("light"); headerLogo("light") }
 
     @Test fun dark() { seed(ThemeMode.DARK); homeScreens("dark"); documentScreens("dark") }
+
+    /** A landscape tablet: the side rail on Home, and the open files beside the document. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
+    fun tablet() {
+        seed(ThemeMode.DARK)
+        ActivityScenario.launch(MainActivity::class.java).also { scenario = it }.use {
+            rule.waitForTag("new_button")
+            rule.waitForText("Quarterly Report")
+            shot("tablet_1_home")
+        }
+        documentScreens("tablet")
+    }
 
     @Test fun black() { seed(ThemeMode.BLACK); homeScreens("black"); documentScreens("black"); headerLogo("black") }
 }

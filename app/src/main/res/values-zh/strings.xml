@@ -469,6 +469,16 @@
     <string name="error_access_permission">从其他应用（文件、WhatsApp、下载等）打开的文件只会短时间共享给 Inkwell。请再选择一次该文件，Inkwell 将保留访问权限。</string>
     <string name="error_access_missing">该文件可能已被移动、重命名或删除。请重新选择，或将其从列表中移除。</string>
     <string name="action_choose_file_again">选择文件</string>
+    <string name="nav_home">首页</string>
+    <string name="home_search_all">搜索文件、工具和操作</string>
+    <string name="quick_scan">扫描</string>
+    <string name="quick_find_files">查找文件</string>
+    <string name="home_all_files">所有文件</string>
+    <string name="search_section_actions">操作</string>
+    <string name="tools_search_hint">搜索工具</string>
+    <string name="files_col_name">名称</string>
+    <string name="files_col_size">大小</string>
+    <string name="files_col_date">日期</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

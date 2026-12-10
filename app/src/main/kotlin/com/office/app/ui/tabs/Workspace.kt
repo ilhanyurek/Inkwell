@@ -22,6 +22,10 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.platform.LocalConfiguration
 import com.office.app.AppContainer
 import com.office.app.data.Settings
 import com.office.app.ui.EditorHost
@@ -52,8 +56,10 @@ fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Un
     val actions = remember(tabs) { WorkspaceActions(tabs, onHome = { home() }, onOverview = { overview = true }) }
     // Keeps each file's scroll positions and other saved UI state while another one is shown.
     val saveable = rememberSaveableStateHolder()
-    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
-        key(selected.id) {
+    val wide = keepOpen && LocalConfiguration.current.screenWidthDp >= WorkspacePaneMinWidthDp
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { Row {
+        if (wide) WorkspacePane(container, onHome = { home() }, onOpenFile = { openFile.launch(FileKind.openableMimeTypes + "*/*") })
+        Box(Modifier.weight(1f).fillMaxHeight()) { key(selected.id) {
             val owner = remember(selected.id) { StoreOwner(tabs.viewModelStore(selected.id)) }
             saveable.SaveableStateProvider(selected.id) {
                 CompositionLocalProvider(LocalViewModelStoreOwner provides owner, LocalWorkspace provides actions.takeIf { keepOpen }) {
@@ -74,8 +80,8 @@ fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Un
                     }
                 }
             }
-        }
-    }
+        } }
+    } }
     if (overview) {
         TabOverview(
             container,

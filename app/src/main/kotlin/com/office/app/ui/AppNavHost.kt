@@ -51,7 +51,7 @@ fun AppNavHost(
 ) {
     val nav = rememberNavController()
     // Home tab asked for by a launcher shortcut; HomeScreen consumes it.
-    var requestedHomeTab by remember { mutableStateOf<Int?>(null) }
+    var requestedHomeTab by remember { mutableStateOf<com.office.app.ui.home.ShellTab?>(null) }
 
     LaunchedEffect(incomingShortcut) {
         when (incomingShortcut) {
@@ -63,7 +63,7 @@ fun AppNavHost(
             "tools" -> {
                 // Open files stay open (they live with the open-files list), so Home can be shown directly.
                 nav.popBackStack(Routes.HOME, inclusive = false)
-                requestedHomeTab = 2
+                requestedHomeTab = com.office.app.ui.home.ShellTab.TOOLS
             }
         }
         onShortcutConsumed()
@@ -94,7 +94,6 @@ fun AppNavHost(
                 container = container,
                 onOpen = { nav.navigate(Routes.open(it)) },
                 onNew = { nav.navigate(Routes.new(it)) },
-                onSettings = { nav.navigate(Routes.settings()) },
                 onTour = { nav.navigate(Routes.WELCOME) },
                 onOpenDraft = { nav.navigate(Routes.draft(it)) },
                 onOpenFolder = { uri, name -> nav.navigate(Routes.folder(uri, name)) },

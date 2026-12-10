@@ -469,6 +469,16 @@
     <string name="error_access_permission">Tệp mở từ ứng dụng khác (Files, WhatsApp, Tải xuống…) chỉ được chia sẻ với Inkwell trong thời gian ngắn. Hãy chọn lại tệp một lần nữa để Inkwell giữ quyền truy cập.</string>
     <string name="error_access_missing">Tệp có thể đã bị di chuyển, đổi tên hoặc xóa. Hãy chọn lại hoặc xóa khỏi danh sách.</string>
     <string name="action_choose_file_again">Chọn tệp</string>
+    <string name="nav_home">Trang chủ</string>
+    <string name="home_search_all">Tìm tệp, công cụ và thao tác</string>
+    <string name="quick_scan">Quét</string>
+    <string name="quick_find_files">Tìm tệp</string>
+    <string name="home_all_files">Tất cả tệp</string>
+    <string name="search_section_actions">Thao tác</string>
+    <string name="tools_search_hint">Tìm công cụ</string>
+    <string name="files_col_name">Tên</string>
+    <string name="files_col_size">Kích thước</string>
+    <string name="files_col_date">Ngày</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

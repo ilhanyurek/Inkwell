@@ -469,6 +469,16 @@
     <string name="error_access_permission">వేరే యాప్ (Files, WhatsApp, డౌన్‌లోడ్‌లు మొదలైనవి) నుండి తెరిచిన ఫైల్‌లు Inkwell తో కొద్దిసేపు మాత్రమే షేర్ అవుతాయి. ఫైల్‌ను మరోసారి ఎంచుకోండి, అప్పుడు Inkwell యాక్సెస్‌ను ఉంచుకుంటుంది.</string>
     <string name="error_access_missing">ఫైల్ తరలించబడి, పేరు మార్చబడి లేదా తొలగించబడి ఉండవచ్చు. దాన్ని మళ్లీ ఎంచుకోండి లేదా జాబితా నుండి తీసివేయండి.</string>
     <string name="action_choose_file_again">ఫైల్‌ను ఎంచుకోండి</string>
+    <string name="nav_home">హోమ్</string>
+    <string name="home_search_all">ఫైల్‌లు, టూల్స్, చర్యలను సెర్చ్ చేయండి</string>
+    <string name="quick_scan">స్కాన్</string>
+    <string name="quick_find_files">ఫైల్‌లను కనుగొనండి</string>
+    <string name="home_all_files">అన్ని ఫైల్‌లు</string>
+    <string name="search_section_actions">చర్యలు</string>
+    <string name="tools_search_hint">టూల్స్ సెర్చ్ చేయండి</string>
+    <string name="files_col_name">పేరు</string>
+    <string name="files_col_size">సైజ్</string>
+    <string name="files_col_date">తేదీ</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

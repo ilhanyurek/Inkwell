@@ -469,6 +469,16 @@
     <string name="error_access_permission">অন্য অ্যাপ (Files, WhatsApp, ডাউনলোড ইত্যাদি) থেকে খোলা ফাইল Inkwell-এর সাথে অল্প সময়ের জন্য শেয়ার হয়। ফাইলটি আরেকবার বেছে নিন, তাহলে Inkwell অ্যাক্সেস রেখে দেবে।</string>
     <string name="error_access_missing">ফাইলটি হয়তো সরানো, নাম বদলানো বা মুছে ফেলা হয়েছে। আবার বেছে নিন বা তালিকা থেকে সরান।</string>
     <string name="action_choose_file_again">ফাইল বেছে নিন</string>
+    <string name="nav_home">হোম</string>
+    <string name="home_search_all">ফাইল, টুল ও কাজ খুঁজুন</string>
+    <string name="quick_scan">স্ক্যান</string>
+    <string name="quick_find_files">ফাইল খুঁজুন</string>
+    <string name="home_all_files">সব ফাইল</string>
+    <string name="search_section_actions">কাজ</string>
+    <string name="tools_search_hint">টুল খুঁজুন</string>
+    <string name="files_col_name">নাম</string>
+    <string name="files_col_size">আকার</string>
+    <string name="files_col_date">তারিখ</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>
