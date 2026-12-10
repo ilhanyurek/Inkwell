@@ -82,7 +82,7 @@ class StoreScreenshotsTest {
             rule.screenshot("store_7_tools")
 
             rule.onNodeWithTag("tab_settings").performClick()
-            rule.waitForText(str(R.string.settings_appearance).uppercase())
+            rule.waitForText(str(R.string.settings_appearance))
             rule.screenshot("store_6_settings")
         }
     }
