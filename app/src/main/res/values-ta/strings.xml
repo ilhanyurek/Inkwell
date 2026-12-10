@@ -743,6 +743,10 @@
     <string name="private_move_failed">நகலெடுக்கப்பட்டது. சில அசல்களை நீக்க முடியவில்லை.</string>
     <string name="private_delete_title">இந்தக் கோப்பை நீக்கவா?</string>
     <string name="private_delete_body">இது இங்கே மட்டுமே உள்ளதால் நிரந்தரமாக நீங்கும்.</string>
+    <string name="widget_desc">சமீபத்திய கோப்புகள், ஸ்கேன், புதிய ஆவணங்கள்</string>
+    <string name="widget_scan">ஸ்கேன்</string>
+    <string name="widget_hidden">ஆப் பூட்டு இயக்கத்தில் இருக்கும்போது சமீபத்திய கோப்புகள் மறைக்கப்படும்.</string>
+    <string name="widget_empty">நீங்கள் திறக்கும் கோப்புகள் இங்கே தோன்றும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

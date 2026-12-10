@@ -743,6 +743,10 @@
     <string name="private_move_failed">कॉपी झाले. काही मूळ फाइल्स काढता आल्या नाहीत.</string>
     <string name="private_delete_title">ही फाइल हटवायची?</string>
     <string name="private_delete_body">ती फक्त इथेच साठवली आहे, त्यामुळे कायमची जाईल.</string>
+    <string name="widget_desc">अलीकडील फाइल्स, स्कॅन आणि नवीन दस्तऐवज</string>
+    <string name="widget_scan">स्कॅन</string>
+    <string name="widget_hidden">ॲप लॉक चालू असताना अलीकडील फाइल्स लपवल्या जातात.</string>
+    <string name="widget_empty">तुम्ही उघडलेल्या फाइल्स इथे दिसतील.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

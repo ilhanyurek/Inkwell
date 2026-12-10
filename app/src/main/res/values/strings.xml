@@ -771,4 +771,9 @@
     <string name="private_move_failed">Copied. Some originals could not be removed.</string>
     <string name="private_delete_title">Delete this file?</string>
     <string name="private_delete_body">It is only stored here, so it will be gone for good.</string>
+    <string name="widget_name">Inkwell</string>
+    <string name="widget_desc">Recent files, scan and new documents</string>
+    <string name="widget_scan">Scan</string>
+    <string name="widget_hidden">Recent files are hidden while the app lock is on.</string>
+    <string name="widget_empty">Files you open appear here.</string>
 </resources>

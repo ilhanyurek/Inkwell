@@ -743,6 +743,10 @@
     <string name="private_move_failed">Copiado. Algunos originales no se pudieron quitar.</string>
     <string name="private_delete_title">¿Eliminar este archivo?</string>
     <string name="private_delete_body">Solo está guardado aquí, así que se perderá para siempre.</string>
+    <string name="widget_desc">Archivos recientes, escanear y documentos nuevos</string>
+    <string name="widget_scan">Escanear</string>
+    <string name="widget_hidden">Los archivos recientes se ocultan mientras el bloqueo está activado.</string>
+    <string name="widget_empty">Los archivos que abras aparecerán aquí.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

@@ -743,6 +743,10 @@
     <string name="private_move_failed">Скопировано. Некоторые оригиналы не удалось удалить.</string>
     <string name="private_delete_title">Удалить этот файл?</string>
     <string name="private_delete_body">Он хранится только здесь и будет удалён навсегда.</string>
+    <string name="widget_desc">Недавние файлы, сканирование и новые документы</string>
+    <string name="widget_scan">Сканировать</string>
+    <string name="widget_hidden">Недавние файлы скрыты, пока включена блокировка.</string>
+    <string name="widget_empty">Здесь появятся открытые вами файлы.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

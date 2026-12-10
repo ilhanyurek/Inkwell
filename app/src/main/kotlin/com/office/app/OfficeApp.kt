@@ -1,5 +1,8 @@
 package com.office.app
 
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import android.app.Application
 import com.office.app.data.FileRepository
 import com.office.app.data.RecentFilesStore
@@ -50,6 +53,13 @@ class AppContainer(app: Application) {
         folders.onPathsChanged = { deviceDocs.notifyChanged(*it.toTypedArray()) }
         // One file at a time unless the user keeps several open. Then the files open when the app was last
         // closed are not brought back.
+        // The home-screen widget follows the recent files and the app lock.
+        appScope.launch {
+            combine(recents.files, lock.version) { files, _ -> files.take(4).map { it.uri to it.name } to lock.enabled }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { com.office.app.widget.InkwellWidget.refresh(app) }
+        }
         appScope.launch {
             var first = true
             settings.settings.collect {

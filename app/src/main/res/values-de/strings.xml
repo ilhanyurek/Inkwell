@@ -743,6 +743,10 @@
     <string name="private_move_failed">Kopiert. Einige Originale konnten nicht entfernt werden.</string>
     <string name="private_delete_title">Diese Datei löschen?</string>
     <string name="private_delete_body">Sie liegt nur hier und ist danach endgültig weg.</string>
+    <string name="widget_desc">Letzte Dateien, Scannen und neue Dokumente</string>
+    <string name="widget_scan">Scannen</string>
+    <string name="widget_hidden">Letzte Dateien sind ausgeblendet, solange die App-Sperre an ist.</string>
+    <string name="widget_empty">Geöffnete Dateien erscheinen hier.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

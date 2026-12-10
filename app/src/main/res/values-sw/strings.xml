@@ -743,6 +743,10 @@
     <string name="private_move_failed">Zimenakiliwa. Baadhi ya faili asili hazikuweza kuondolewa.</string>
     <string name="private_delete_title">Futa faili hii?</string>
     <string name="private_delete_body">Imehifadhiwa hapa tu, kwa hiyo itapotea kabisa.</string>
+    <string name="widget_desc">Faili za karibuni, kuchanganua na hati mpya</string>
+    <string name="widget_scan">Changanua</string>
+    <string name="widget_hidden">Faili za karibuni zimefichwa wakati kufuli ya programu imewashwa.</string>
+    <string name="widget_empty">Faili unazofungua zitaonekana hapa.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

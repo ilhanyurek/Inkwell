@@ -770,4 +770,9 @@
     <string name="private_move_failed">Kopyalandı. Bazı asıl dosyalar kaldırılamadı.</string>
     <string name="private_delete_title">Bu dosya silinsin mi?</string>
     <string name="private_delete_body">Yalnızca burada saklandığı için kalıcı olarak silinir.</string>
+    <string name="widget_name">Inkwell</string>
+    <string name="widget_desc">Son dosyalar, tarama ve yeni belgeler</string>
+    <string name="widget_scan">Tara</string>
+    <string name="widget_hidden">Uygulama kilidi açıkken son dosyalar gizlenir.</string>
+    <string name="widget_empty">Açtığınız dosyalar burada görünür.</string>
 </resources>

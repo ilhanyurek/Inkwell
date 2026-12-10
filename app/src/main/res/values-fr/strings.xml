@@ -743,6 +743,10 @@
     <string name="private_move_failed">Copié. Certains originaux n\'ont pas pu être supprimés.</string>
     <string name="private_delete_title">Supprimer ce fichier ?</string>
     <string name="private_delete_body">Il n\'est stocké qu\'ici, il sera donc définitivement perdu.</string>
+    <string name="widget_desc">Fichiers récents, numérisation et nouveaux documents</string>
+    <string name="widget_scan">Numériser</string>
+    <string name="widget_hidden">Les fichiers récents sont masqués tant que le verrouillage est activé.</string>
+    <string name="widget_empty">Les fichiers que vous ouvrez apparaissent ici.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

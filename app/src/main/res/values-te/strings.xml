@@ -743,6 +743,10 @@
     <string name="private_move_failed">కాపీ అయింది. కొన్ని అసలు ఫైల్స్‌ను తీసివేయలేకపోయాం.</string>
     <string name="private_delete_title">ఈ ఫైల్‌ను తొలగించాలా?</string>
     <string name="private_delete_body">ఇది ఇక్కడ మాత్రమే ఉంది, కాబట్టి శాశ్వతంగా పోతుంది.</string>
+    <string name="widget_desc">ఇటీవలి ఫైల్స్, స్కాన్, కొత్త డాక్యుమెంట్లు</string>
+    <string name="widget_scan">స్కాన్</string>
+    <string name="widget_hidden">యాప్ లాక్ ఆన్‌లో ఉన్నప్పుడు ఇటీవలి ఫైల్స్ దాచబడతాయి.</string>
+    <string name="widget_empty">మీరు తెరిచిన ఫైల్స్ ఇక్కడ కనిపిస్తాయి.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

@@ -743,6 +743,10 @@
     <string name="private_move_failed">Copiado. Alguns originais não puderam ser removidos.</string>
     <string name="private_delete_title">Excluir este arquivo?</string>
     <string name="private_delete_body">Ele só está guardado aqui, então será perdido de vez.</string>
+    <string name="widget_desc">Arquivos recentes, digitalizar e novos documentos</string>
+    <string name="widget_scan">Digitalizar</string>
+    <string name="widget_hidden">Os arquivos recentes ficam ocultos enquanto o bloqueio está ativado.</string>
+    <string name="widget_empty">Os arquivos que você abrir aparecem aqui.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

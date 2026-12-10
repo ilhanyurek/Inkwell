@@ -743,6 +743,10 @@
     <string name="private_move_failed">نُسخت. تعذّر حذف بعض الأصول.</string>
     <string name="private_delete_title">حذف هذا الملف؟</string>
     <string name="private_delete_body">محفوظ هنا فقط، لذا سيُحذف نهائيًا.</string>
+    <string name="widget_desc">الملفات الأخيرة والمسح والمستندات الجديدة</string>
+    <string name="widget_scan">مسح ضوئي</string>
+    <string name="widget_hidden">تُخفى الملفات الأخيرة ما دام قفل التطبيق مفعّلًا.</string>
+    <string name="widget_empty">تظهر هنا الملفات التي تفتحها.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

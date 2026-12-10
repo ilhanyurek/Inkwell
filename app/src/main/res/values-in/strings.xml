@@ -743,6 +743,10 @@
     <string name="private_move_failed">Tersalin. Beberapa file asli tidak dapat dihapus.</string>
     <string name="private_delete_title">Hapus file ini?</string>
     <string name="private_delete_body">File ini hanya disimpan di sini, jadi akan hilang selamanya.</string>
+    <string name="widget_desc">File terbaru, pindai, dan dokumen baru</string>
+    <string name="widget_scan">Pindai</string>
+    <string name="widget_hidden">File terbaru disembunyikan selama kunci aplikasi aktif.</string>
+    <string name="widget_empty">File yang Anda buka muncul di sini.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

@@ -743,6 +743,10 @@
     <string name="private_move_failed">コピーしました。一部の元ファイルは削除できませんでした。</string>
     <string name="private_delete_title">このファイルを削除しますか？</string>
     <string name="private_delete_body">ここにしか保存されていないため、完全に削除されます。</string>
+    <string name="widget_desc">最近のファイル、スキャン、新規作成</string>
+    <string name="widget_scan">スキャン</string>
+    <string name="widget_hidden">アプリのロックがオンの間、最近のファイルは表示されません。</string>
+    <string name="widget_empty">開いたファイルがここに表示されます。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

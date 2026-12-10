@@ -743,6 +743,10 @@
     <string name="private_move_failed">Nakopya. May ilang orihinal na hindi naalis.</string>
     <string name="private_delete_title">Burahin ang file na ito?</string>
     <string name="private_delete_body">Dito lang ito naka-save, kaya mawawala ito nang tuluyan.</string>
+    <string name="widget_desc">Mga kamakailang file, pag-scan at bagong dokumento</string>
+    <string name="widget_scan">I-scan</string>
+    <string name="widget_hidden">Nakatago ang mga kamakailang file habang naka-on ang lock ng app.</string>
+    <string name="widget_empty">Lalabas dito ang mga file na binuksan mo.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

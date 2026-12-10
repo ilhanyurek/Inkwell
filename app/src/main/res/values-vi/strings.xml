@@ -743,6 +743,10 @@
     <string name="private_move_failed">Đã sao chép. Không xóa được một số tệp gốc.</string>
     <string name="private_delete_title">Xóa tệp này?</string>
     <string name="private_delete_body">Tệp chỉ được lưu ở đây nên sẽ mất vĩnh viễn.</string>
+    <string name="widget_desc">Tệp gần đây, quét và tài liệu mới</string>
+    <string name="widget_scan">Quét</string>
+    <string name="widget_hidden">Tệp gần đây bị ẩn khi khóa ứng dụng đang bật.</string>
+    <string name="widget_empty">Các tệp bạn mở sẽ hiện ở đây.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

@@ -743,6 +743,10 @@
     <string name="private_move_failed">کاپی ہو گئیں۔ کچھ اصل فائلیں ہٹائی نہ جا سکیں۔</string>
     <string name="private_delete_title">یہ فائل حذف کریں؟</string>
     <string name="private_delete_body">یہ صرف یہیں محفوظ ہے، اس لیے ہمیشہ کے لیے ختم ہو جائے گی۔</string>
+    <string name="widget_desc">حالیہ فائلیں، اسکین اور نئی دستاویزات</string>
+    <string name="widget_scan">اسکین</string>
+    <string name="widget_hidden">ایپ لاک آن ہونے تک حالیہ فائلیں چھپی رہتی ہیں۔</string>
+    <string name="widget_empty">آپ کی کھولی گئی فائلیں یہاں دکھائی دیں گی۔</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

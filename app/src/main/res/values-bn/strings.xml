@@ -743,6 +743,10 @@
     <string name="private_move_failed">কপি হয়েছে। কিছু মূল ফাইল সরানো যায়নি।</string>
     <string name="private_delete_title">এই ফাইলটি মুছবেন?</string>
     <string name="private_delete_body">এটি শুধু এখানেই রাখা, তাই চিরতরে মুছে যাবে।</string>
+    <string name="widget_desc">সাম্প্রতিক ফাইল, স্ক্যান ও নতুন ডকুমেন্ট</string>
+    <string name="widget_scan">স্ক্যান</string>
+    <string name="widget_hidden">অ্যাপ লক চালু থাকলে সাম্প্রতিক ফাইল লুকানো থাকে।</string>
+    <string name="widget_empty">আপনার খোলা ফাইল এখানে দেখা যাবে।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

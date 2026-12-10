@@ -743,6 +743,10 @@
     <string name="private_move_failed">کپی شد. برخی فایل‌های اصلی حذف نشدند.</string>
     <string name="private_delete_title">این فایل حذف شود؟</string>
     <string name="private_delete_body">فقط اینجا ذخیره شده و برای همیشه از بین می‌رود.</string>
+    <string name="widget_desc">فایل‌های اخیر، اسکن و سند جدید</string>
+    <string name="widget_scan">اسکن</string>
+    <string name="widget_hidden">تا وقتی قفل برنامه روشن است، فایل‌های اخیر پنهان می‌مانند.</string>
+    <string name="widget_empty">فایل‌هایی که باز می‌کنید اینجا نمایش داده می‌شوند.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>
