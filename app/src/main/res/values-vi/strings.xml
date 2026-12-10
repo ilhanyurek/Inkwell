@@ -700,6 +700,10 @@
     <string name="book_display">Chữ và màu</string>
     <string name="book_text_size">Cỡ chữ</string>
     <string name="book_empty">Cuốn sách này không có nội dung để hiển thị.</string>
+    <string name="archive_empty">Tệp nén này trống.</string>
+    <string name="archive_unsupported">Inkwell không mở được loại tệp này. Hãy lưu một bản sao để mở bằng ứng dụng khác.</string>
+    <string name="archive_save_copy">Lưu bản sao</string>
+    <string name="archive_read_failed">Không đọc được tệp này. Có thể tệp được bảo vệ bằng mật khẩu.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

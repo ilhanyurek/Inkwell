@@ -84,7 +84,7 @@ fun TemplatesScreen(container: AppContainer, onBack: () -> Unit, onOpenDraft: (S
                 val bytes = withContext(Dispatchers.Default) { Templates.build(kind, AppTemplateWords(context.resources)) }
                 container.files.writeBytes(target, bytes)
             }
-                .onSuccess { onOpen(target) }
+                .onSuccess { withContext(Dispatchers.Main.immediate) { onOpen(target) } }
                 .onFailure { toast(context, context.getString(R.string.error_save_failed)) }
             busy = false
         }
@@ -106,7 +106,8 @@ fun TemplatesScreen(container: AppContainer, onBack: () -> Unit, onOpenDraft: (S
                 container.drafts.save(key, null, "$name.${kind.file.primaryExtension}", kind.file) { it.writeBytes(bytes) }
                 key
             }
-                .onSuccess(onOpenDraft)
+                // Navigation must happen on the main thread, whichever thread the save finished on.
+                .onSuccess { withContext(Dispatchers.Main.immediate) { onOpenDraft(it) } }
                 .onFailure { toast(context, context.getString(R.string.error_save_failed)) }
             busy = false
         }

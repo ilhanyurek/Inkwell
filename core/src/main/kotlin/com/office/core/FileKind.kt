@@ -29,6 +29,7 @@ enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
     CSV(listOf("csv", "tsv"), listOf("text/csv", "text/comma-separated-values", "text/tab-separated-values", "application/csv")),
     PDF(listOf("pdf"), listOf("application/pdf")),
     EBOOK(listOf("epub"), listOf("application/epub+zip")),
+    ARCHIVE(listOf("zip"), listOf("application/zip", "application/x-zip-compressed")),
     PRESENTATION(
         listOf("pptx", "ppsx", "potx", "odp"),
         listOf(

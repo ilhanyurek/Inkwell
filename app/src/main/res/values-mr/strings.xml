@@ -700,6 +700,10 @@
     <string name="book_display">मजकूर आणि रंग</string>
     <string name="book_text_size">मजकुराचा आकार</string>
     <string name="book_empty">या पुस्तकात दाखवण्यासाठी मजकूर नाही.</string>
+    <string name="archive_empty">हे आर्काइव्ह रिकामे आहे.</string>
+    <string name="archive_unsupported">Inkwell या प्रकारची फाइल उघडू शकत नाही. दुसऱ्या ॲपमध्ये उघडण्यासाठी तिची प्रत सेव्ह करा.</string>
+    <string name="archive_save_copy">प्रत सेव्ह करा</string>
+    <string name="archive_read_failed">ही फाइल वाचता आली नाही. ती पासवर्डने संरक्षित असू शकते.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

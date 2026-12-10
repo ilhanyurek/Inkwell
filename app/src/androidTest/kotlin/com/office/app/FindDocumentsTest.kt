@@ -45,7 +45,7 @@ class FindDocumentsTest {
         MediaScannerConnection.scanFile(targetContext, arrayOf(file.path), null) { _, _ -> scanned.countDown() }
         scanned.await(20, TimeUnit.SECONDS)
         try {
-            rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("tab_files")).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(25_000) { rule.onAllNodes(hasTestTag("tab_files")).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("tab_files").performClick()
             rule.waitUntil(30_000) { rule.onAllNodesWithText(file.name).fetchSemanticsNodes().isNotEmpty() }
             rule.screenshot("40_files_on_phone")

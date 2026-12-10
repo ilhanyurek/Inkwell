@@ -141,6 +141,7 @@ data class KindColors(val document: Color, val sheet: Color, val pdf: Color, val
         FileKind.PRESENTATION -> slides
         FileKind.TEXT, FileKind.MARKDOWN -> text
         FileKind.EBOOK -> ebook
+        FileKind.ARCHIVE -> text
     }
 }
 

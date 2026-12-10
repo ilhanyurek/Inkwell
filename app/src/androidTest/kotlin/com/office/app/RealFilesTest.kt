@@ -148,6 +148,28 @@ class RealFilesTest {
         shot = "40_real_epub",
     )
 
+    @Test fun zipArchiveOpensADocumentInsideIt() = rule.explainFailure {
+        val zip = java.io.File(Fixtures.asset("report.docx").parentFile, "bundle.zip")
+        java.util.zip.ZipOutputStream(zip.outputStream()).use { z ->
+            z.putNextEntry(java.util.zip.ZipEntry("Reports/report.docx"))
+            Fixtures.asset("report.docx").inputStream().use { it.copyTo(z) }
+            z.closeEntry()
+            z.putNextEntry(java.util.zip.ZipEntry("notes.bin"))
+            z.write(byteArrayOf(1, 2, 3))
+            z.closeEntry()
+        }
+        ActivityScenario.launch<MainActivity>(Fixtures.viewIntent(zip, "application/zip")).use {
+            rule.waitUntil(15_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("archive_entry_Reports")).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("archive_entry_notes.bin").assertExists()
+            rule.screenshot("41_zip")
+            rule.onNodeWithTag("archive_entry_Reports").performClick()
+            rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("archive_entry_report.docx")).fetchSemanticsNodes().isNotEmpty() }
+            rule.onNodeWithTag("archive_entry_report.docx").performClick()
+            rule.waitForText("Quarterly Report")
+            rule.waitForText("İzmir sales doubled")
+        }
+    }
+
     @Test fun excelLegacy() = open(
         "budget.xls", "application/vnd.ms-excel",
         "Kalem", "Defter", "Sales", "Notes", str(R.string.legacy_banner_sheet),

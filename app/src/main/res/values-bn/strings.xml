@@ -700,6 +700,10 @@
     <string name="book_display">লেখা ও রং</string>
     <string name="book_text_size">লেখার আকার</string>
     <string name="book_empty">এই বইয়ে দেখানোর মতো কোনো লেখা নেই।</string>
+    <string name="archive_empty">এই আর্কাইভটি খালি।</string>
+    <string name="archive_unsupported">Inkwell এই ধরনের ফাইল খুলতে পারে না। অন্য অ্যাপে খুলতে একটি কপি সেভ করুন।</string>
+    <string name="archive_save_copy">একটি কপি সেভ করুন</string>
+    <string name="archive_read_failed">ফাইলটি পড়া যায়নি। এটি পাসওয়ার্ড দিয়ে সুরক্ষিত থাকতে পারে।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

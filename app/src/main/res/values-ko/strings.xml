@@ -700,6 +700,10 @@
     <string name="book_display">글자와 색상</string>
     <string name="book_text_size">글자 크기</string>
     <string name="book_empty">이 책에는 표시할 텍스트가 없습니다.</string>
+    <string name="archive_empty">이 압축 파일은 비어 있습니다.</string>
+    <string name="archive_unsupported">Inkwell에서 열 수 없는 파일 형식입니다. 사본을 저장해 다른 앱에서 여세요.</string>
+    <string name="archive_save_copy">사본 저장</string>
+    <string name="archive_read_failed">이 파일을 읽을 수 없습니다. 비밀번호로 보호되어 있을 수 있습니다.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

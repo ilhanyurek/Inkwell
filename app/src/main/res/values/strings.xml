@@ -728,4 +728,8 @@
     <string name="book_display">Text and colours</string>
     <string name="book_text_size">Text size</string>
     <string name="book_empty">This book has no text to show.</string>
+    <string name="archive_empty">This archive is empty.</string>
+    <string name="archive_unsupported">Inkwell can\'t open this kind of file. Save a copy to open it in another app.</string>
+    <string name="archive_save_copy">Save a copy</string>
+    <string name="archive_read_failed">This file could not be read. It may be protected with a password.</string>
 </resources>

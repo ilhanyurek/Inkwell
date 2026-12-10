@@ -7,7 +7,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
-import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -72,7 +71,7 @@ class PdfPagesTest {
             rule.waitUntil(10_000) { app.container.reading.get(uri).bookmarks == listOf(0) }
 
             // Undo puts the page and its bookmark back.
-            Espresso.pressBack()
+            rule.onNodeWithTag("pdf_pages_close").performClick()
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("pdf_page_grid")).fetchSemanticsNodes().isEmpty() }
             rule.onNodeWithContentDescription(str(R.string.action_undo)).performClick()
             rule.waitUntil(15_000) { app.container.reading.get(uri).bookmarks == listOf(1) }

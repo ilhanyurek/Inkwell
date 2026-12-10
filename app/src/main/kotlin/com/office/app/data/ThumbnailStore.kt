@@ -76,6 +76,7 @@ class ThumbnailStore(private val context: Context) {
                     BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
                 }
             }
+            FileKind.ARCHIVE -> null
             else -> document(file)
         }
     }

@@ -83,7 +83,7 @@ internal fun PageGrid(vm: PdfViewerViewModel, current: Int, onGoTo: (Int) -> Uni
             topBar = {
                 Column {
                     TopAppBar(
-                        navigationIcon = { IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.action_close)) } },
+                        navigationIcon = { IconButton(onClick = onDismiss, modifier = Modifier.testTag("pdf_pages_close")) { Icon(Icons.Default.Close, stringResource(R.string.action_close)) } },
                         title = { Text(stringResource(R.string.pdf_pages)) },
                     )
                     TabRow(selectedTabIndex = if (bookmarksOnly) 1 else 0) {

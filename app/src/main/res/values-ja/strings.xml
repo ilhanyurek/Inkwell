@@ -700,6 +700,10 @@
     <string name="book_display">文字と色</string>
     <string name="book_text_size">文字サイズ</string>
     <string name="book_empty">この本には表示できるテキストがありません。</string>
+    <string name="archive_empty">このアーカイブは空です。</string>
+    <string name="archive_unsupported">Inkwell ではこの種類のファイルを開けません。コピーを保存して別のアプリで開いてください。</string>
+    <string name="archive_save_copy">コピーを保存</string>
+    <string name="archive_read_failed">このファイルを読み込めませんでした。パスワードで保護されている可能性があります。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

@@ -700,6 +700,10 @@
     <string name="book_display">النص والألوان</string>
     <string name="book_text_size">حجم النص</string>
     <string name="book_empty">لا يحتوي هذا الكتاب على نص لعرضه.</string>
+    <string name="archive_empty">هذا الأرشيف فارغ.</string>
+    <string name="archive_unsupported">لا يستطيع Inkwell فتح هذا النوع من الملفات. احفظ نسخة لفتحها في تطبيق آخر.</string>
+    <string name="archive_save_copy">حفظ نسخة</string>
+    <string name="archive_read_failed">تعذرت قراءة هذا الملف. قد يكون محميًا بكلمة مرور.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

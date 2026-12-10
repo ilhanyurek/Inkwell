@@ -700,6 +700,10 @@
     <string name="book_display">Teks dan warna</string>
     <string name="book_text_size">Ukuran teks</string>
     <string name="book_empty">Buku ini tidak memiliki teks untuk ditampilkan.</string>
+    <string name="archive_empty">Arsip ini kosong.</string>
+    <string name="archive_unsupported">Inkwell tidak dapat membuka jenis file ini. Simpan salinannya untuk membukanya di aplikasi lain.</string>
+    <string name="archive_save_copy">Simpan salinan</string>
+    <string name="archive_read_failed">File ini tidak dapat dibaca. Mungkin dilindungi kata sandi.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

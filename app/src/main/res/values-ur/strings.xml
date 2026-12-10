@@ -700,6 +700,10 @@
     <string name="book_display">متن اور رنگ</string>
     <string name="book_text_size">متن کا سائز</string>
     <string name="book_empty">اس کتاب میں دکھانے کے لیے کوئی متن نہیں۔</string>
+    <string name="archive_empty">یہ آرکائیو خالی ہے۔</string>
+    <string name="archive_unsupported">Inkwell اس قسم کی فائل نہیں کھول سکتا۔ کسی اور ایپ میں کھولنے کے لیے اس کی کاپی محفوظ کریں۔</string>
+    <string name="archive_save_copy">کاپی محفوظ کریں</string>
+    <string name="archive_read_failed">یہ فائل پڑھی نہیں جا سکی۔ ہو سکتا ہے یہ پاس ورڈ سے محفوظ ہو۔</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

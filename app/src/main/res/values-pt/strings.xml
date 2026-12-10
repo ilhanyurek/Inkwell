@@ -700,6 +700,10 @@
     <string name="book_display">Texto e cores</string>
     <string name="book_text_size">Tamanho do texto</string>
     <string name="book_empty">Este livro não tem texto para mostrar.</string>
+    <string name="archive_empty">Este arquivo compactado está vazio.</string>
+    <string name="archive_unsupported">O Inkwell não abre este tipo de arquivo. Salve uma cópia para abri-lo em outro app.</string>
+    <string name="archive_save_copy">Salvar uma cópia</string>
+    <string name="archive_read_failed">Não foi possível ler este arquivo. Ele pode estar protegido por senha.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

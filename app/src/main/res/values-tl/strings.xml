@@ -700,6 +700,10 @@
     <string name="book_display">Teksto at kulay</string>
     <string name="book_text_size">Laki ng teksto</string>
     <string name="book_empty">Walang tekstong maipapakita ang aklat na ito.</string>
+    <string name="archive_empty">Walang laman ang archive na ito.</string>
+    <string name="archive_unsupported">Hindi mabuksan ng Inkwell ang ganitong uri ng file. Mag-save ng kopya para buksan ito sa ibang app.</string>
+    <string name="archive_save_copy">Mag-save ng kopya</string>
+    <string name="archive_read_failed">Hindi mabasa ang file na ito. Maaaring may password ito.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

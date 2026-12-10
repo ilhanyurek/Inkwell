@@ -700,6 +700,10 @@
     <string name="book_display">Text und Farben</string>
     <string name="book_text_size">Textgröße</string>
     <string name="book_empty">Dieses Buch enthält keinen anzeigbaren Text.</string>
+    <string name="archive_empty">Dieses Archiv ist leer.</string>
+    <string name="archive_unsupported">Inkwell kann diese Dateiart nicht öffnen. Speichern Sie eine Kopie, um sie in einer anderen App zu öffnen.</string>
+    <string name="archive_save_copy">Kopie speichern</string>
+    <string name="archive_read_failed">Diese Datei konnte nicht gelesen werden. Sie ist möglicherweise mit einem Passwort geschützt.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

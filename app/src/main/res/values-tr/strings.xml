@@ -727,4 +727,8 @@
     <string name="book_display">Yazı ve renkler</string>
     <string name="book_text_size">Yazı boyutu</string>
     <string name="book_empty">Bu kitapta gösterilecek metin yok.</string>
+    <string name="archive_empty">Bu arşiv boş.</string>
+    <string name="archive_unsupported">Inkwell bu tür dosyaları açamıyor. Başka bir uygulamada açmak için bir kopyasını kaydedin.</string>
+    <string name="archive_save_copy">Kopyasını kaydet</string>
+    <string name="archive_read_failed">Bu dosya okunamadı. Parolayla korunuyor olabilir.</string>
 </resources>
