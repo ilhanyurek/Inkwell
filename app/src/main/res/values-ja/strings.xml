@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell ではこの種類のファイルを開けません。コピーを保存して別のアプリで開いてください。</string>
     <string name="archive_save_copy">コピーを保存</string>
     <string name="archive_read_failed">このファイルを読み込めませんでした。パスワードで保護されている可能性があります。</string>
+    <string name="legacy_banner_slides">古い PowerPoint 形式（.ppt）です。保存すると .pptx のコピーが作成されます。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

@@ -1,5 +1,6 @@
 package com.office.core.pptx
 
+import com.office.core.text.Alignment
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlWriter
 import com.office.core.xml.withChildren
@@ -253,19 +254,35 @@ object PptxSlides {
         val w = 12192000L
         val h = 6858000L
         val count = 1 + slides.size
+        val parts = skeleton(w, h, count, theme)
+        parts += "ppt/slides/slide1.xml" to titleSlide(w, h, title, subtitle, theme)
+        slides.forEachIndexed { i, (t, body) -> parts += "ppt/slides/slide${i + 2}.xml" to contentSlide(w, h, t, body, theme) }
+        for (i in 1..count) {
+            val layout = if (i == 1) 1 else 2
+            parts += "ppt/slides/_rels/slide$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout$layout.xml"/></Relationships>"""
+        }
+        val out = ByteArrayOutputStream()
+        ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) })
+        return out.toByteArray()
+    }
+
+    /** Package parts shared by generated presentations: everything but the slides and their relationships. */
+    private fun skeleton(w: Long, h: Long, count: Int, theme: SlideTheme?, notes: Set<Int> = emptySet()): ArrayList<Pair<String, String>> {
         val parts = ArrayList<Pair<String, String>>()
-        parts += "[Content_Types].xml" to DECL + """<Types xmlns="$CT"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>""" +
+        parts += "[Content_Types].xml" to DECL + """<Types xmlns="$CT"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/>""" +
             """<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>""" +
             """<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>""" +
             """<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>""" +
             """<Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>""" +
             """<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>""" +
             (1..count).joinToString("") { """<Override PartName="/ppt/slides/slide$it.xml" ContentType="$SLIDE_CT"/>""" } +
+            notes.joinToString("") { """<Override PartName="/ppt/notesSlides/notesSlide$it.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>""" } +
+            (if (notes.isEmpty()) "" else """<Override PartName="/ppt/notesMasters/notesMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml"/><Override PartName="/ppt/theme/theme2.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>""") +
             """<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>"""
         parts += "_rels/.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="$ODR/extended-properties" Target="docProps/app.xml"/></Relationships>"""
         parts += "docProps/app.xml" to DECL + """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Inkwell</Application></Properties>"""
-        parts += "ppt/presentation.xml" to DECL + """<p:presentation xmlns:a="$A" xmlns:r="$R" xmlns:p="$P" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${(1..count).joinToString("") { """<p:sldId id="${255 + it}" r:id="rId${2 + it}"/>""" }}</p:sldIdLst><p:sldSz cx="$w" cy="$h"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"""
-        parts += "ppt/_rels/presentation.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="$ODR/theme" Target="theme/theme1.xml"/>${(1..count).joinToString("") { """<Relationship Id="rId${2 + it}" Type="$ODR/slide" Target="slides/slide$it.xml"/>""" }}</Relationships>"""
+        parts += "ppt/presentation.xml" to DECL + """<p:presentation xmlns:a="$A" xmlns:r="$R" xmlns:p="$P" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>${if (notes.isEmpty()) "" else """<p:notesMasterIdLst><p:notesMasterId r:id="rIdN"/></p:notesMasterIdLst>"""}<p:sldIdLst>${(1..count).joinToString("") { """<p:sldId id="${255 + it}" r:id="rId${2 + it}"/>""" }}</p:sldIdLst><p:sldSz cx="$w" cy="$h"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"""
+        parts += "ppt/_rels/presentation.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="$ODR/theme" Target="theme/theme1.xml"/>${(1..count).joinToString("") { """<Relationship Id="rId${2 + it}" Type="$ODR/slide" Target="slides/slide$it.xml"/>""" }}${if (notes.isEmpty()) "" else """<Relationship Id="rIdN" Type="$ODR/notesMaster" Target="notesMasters/notesMaster1.xml"/>"""}</Relationships>"""
 
         val masterShapes = placeholder(2, "Title Placeholder 1", """<p:ph type="title"/>""", w / 20, h / 20, w * 9 / 10, h * 15 / 100, emptyList()) +
             placeholder(3, "Text Placeholder 2", """<p:ph type="body" idx="1"/>""", w / 20, h * 23 / 100, w * 9 / 10, h * 70 / 100, emptyList())
@@ -290,15 +307,99 @@ object PptxSlides {
             parts += "ppt/slideLayouts/_rels/slideLayout$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>"""
         }
         parts += "ppt/theme/theme1.xml" to DECL + PptxWriter.THEME
-        parts += "ppt/slides/slide1.xml" to titleSlide(w, h, title, subtitle, theme)
-        slides.forEachIndexed { i, (t, body) -> parts += "ppt/slides/slide${i + 2}.xml" to contentSlide(w, h, t, body, theme) }
+        if (notes.isNotEmpty()) {
+            parts += "ppt/theme/theme2.xml" to DECL + PptxWriter.THEME
+            parts += "ppt/notesMasters/notesMaster1.xml" to DECL + """<p:notesMaster xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">""" +
+                TREE_START + placeholder(2, "Notes Placeholder 1", """<p:ph type="body" idx="1"/>""", 685800, 4343400, 5486400, 4114800, emptyList()) + "</p:spTree></p:cSld>" +
+                """<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/></p:notesMaster>"""
+            parts += "ppt/notesMasters/_rels/notesMaster1.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/theme" Target="../theme/theme2.xml"/></Relationships>"""
+        }
+        return parts
+    }
+
+    /**
+     * Writes a presentation read from another format (PowerPoint 97-2003) as a new .pptx, keeping
+     * positions, text formatting, fills, pictures, backgrounds and speaker notes.
+     */
+    fun fromPresentation(pres: Presentation): ByteArray {
+        val w = pres.width
+        val h = pres.height
+        val count = pres.slides.size.coerceAtLeast(1)
+        val notes = pres.slides.withIndex().filter { it.value.notes.isNotBlank() }.map { it.index + 1 }.toSet()
+        val parts = skeleton(w, h, count, null, notes)
+        val media = LinkedHashMap<String, ByteArray>()
         for (i in 1..count) {
-            val layout = if (i == 1) 1 else 2
-            parts += "ppt/slides/_rels/slide$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout$layout.xml"/></Relationships>"""
+            val slide = pres.slides.getOrNull(i - 1)
+            val rels = StringBuilder("""<Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout2.xml"/>""")
+            val tree = StringBuilder()
+            var id = 2
+            slide?.shapes?.forEach { shape ->
+                val f = shape.frame
+                val xfrm = """<a:xfrm><a:off x="${f.x}" y="${f.y}"/><a:ext cx="${f.width}" cy="${f.height}"/></a:xfrm>"""
+                when (shape) {
+                    is SlideShape.Rect -> tree.append(bar(id, f.x, f.y, f.width, f.height, hex(shape.fill)))
+                    is SlideShape.Picture -> {
+                        val name = media.keys.firstOrNull { media[it] === shape.image }
+                            ?: shape.contentPath.substringAfterLast('/').let { n -> if (n in media) "image${media.size + 1}.${n.substringAfterLast('.')}" else n }
+                        media[name] = shape.image
+                        val rel = "rId${id + 100}"
+                        rels.append("""<Relationship Id="$rel" Type="$ODR/image" Target="../media/${xmlEscape(name)}"/>""")
+                        tree.append("""<p:pic><p:nvPicPr><p:cNvPr id="$id" name="Picture $id"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>""")
+                        tree.append("""<p:blipFill><a:blip r:embed="$rel"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>$xfrm<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>""")
+                    }
+                    is SlideShape.TextBox -> {
+                        val ph = if (shape.isTitle) """<p:ph type="title"/>""" else ""
+                        val fill = shape.fill?.let { """<a:solidFill><a:srgbClr val="${hex(it)}"/></a:solidFill>""" } ?: "<a:noFill/>"
+                        tree.append("""<p:sp><p:nvSpPr><p:cNvPr id="$id" name="Text $id"/><p:cNvSpPr${if (ph.isEmpty()) " txBox=\"1\"" else ""}/><p:nvPr>$ph</p:nvPr></p:nvSpPr>""")
+                        tree.append("""<p:spPr>$xfrm<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>$fill</p:spPr>""")
+                        tree.append("""<p:txBody><a:bodyPr wrap="square"${if (shape.verticalCenter) " anchor=\"ctr\"" else ""}/><a:lstStyle/>""")
+                        shape.paragraphs.forEach { tree.append(paragraphXml(it)) }
+                        if (shape.paragraphs.isEmpty()) tree.append("<a:p/>")
+                        tree.append("</p:txBody></p:sp>")
+                    }
+                }
+                id++
+            }
+            val bg = slide?.background?.let { background(hex(it)) }.orEmpty()
+            parts += "ppt/slides/slide$i.xml" to DECL + """<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">""" +
+                TREE_START.replace("<p:cSld>", "<p:cSld>$bg") + tree + TREE_END + "</p:sld>"
+            if (i in notes) {
+                rels.append("""<Relationship Id="rIdNotes" Type="$ODR/notesSlide" Target="../notesSlides/notesSlide$i.xml"/>""")
+                parts += "ppt/notesSlides/notesSlide$i.xml" to DECL + """<p:notes xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">""" + TREE_START +
+                    placeholder(2, "Notes Placeholder 1", """<p:ph type="body" idx="1"/>""", 685800, 4343400, 5486400, 4114800, slide!!.notes.split('\n')) +
+                    "</p:spTree></p:cSld></p:notes>"
+                parts += "ppt/notesSlides/_rels/notesSlide$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/notesMaster" Target="../notesMasters/notesMaster1.xml"/><Relationship Id="rId2" Type="$ODR/slide" Target="../slides/slide$i.xml"/></Relationships>"""
+            }
+            parts += "ppt/slides/_rels/slide$i.xml.rels" to DECL + """<Relationships xmlns="$REL">$rels</Relationships>"""
         }
         val out = ByteArrayOutputStream()
-        ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) })
+        ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) } + media.map { (n, b) -> "ppt/media/$n" to b })
         return out.toByteArray()
+    }
+
+    private fun hex(argb: Long) = "%06X".format(argb and 0xFFFFFF)
+
+    private fun paragraphXml(p: SlideParagraph): String {
+        val algn = when (p.alignment) { Alignment.CENTER -> " algn=\"ctr\""; Alignment.END -> " algn=\"r\""; Alignment.JUSTIFY -> " algn=\"just\""; else -> "" }
+        val lvl = if (p.level > 0) " lvl=\"${p.level}\"" else ""
+        val indent = if (p.bullet) " marL=\"${342900 + p.level * 400050}\" indent=\"-342900\"" else ""
+        val bullet = if (p.bullet) """<a:buFont typeface="Arial"/><a:buChar char="•"/>""" else "<a:buNone/>"
+        val sb = StringBuilder("<a:p><a:pPr$lvl$algn$indent>$bullet</a:pPr>")
+        for (run in p.runs) {
+            val attrs = StringBuilder(" lang=\"en-US\"")
+            run.sizePt?.let { attrs.append(" sz=\"${(it * 100).toInt()}\"") }
+            attrs.append(if (run.bold) " b=\"1\"" else " b=\"0\"")
+            attrs.append(if (run.italic) " i=\"1\"" else " i=\"0\"")
+            if (run.underline) attrs.append(" u=\"sng\"")
+            val fill = run.color?.let { """<a:solidFill><a:srgbClr val="${hex(it)}"/></a:solidFill>""" }.orEmpty()
+            val rPr = "<a:rPr$attrs dirty=\"0\">$fill</a:rPr>"
+            run.text.split('\n').forEachIndexed { i, piece ->
+                if (i > 0) sb.append("<a:br>$rPr</a:br>")
+                if (piece.isNotEmpty()) sb.append("<a:r>$rPr<a:t>${xmlEscape(piece)}</a:t></a:r>")
+            }
+        }
+        val end = p.runs.firstOrNull()?.sizePt?.let { " sz=\"${(it * 100).toInt()}\"" }.orEmpty()
+        return sb.append("<a:endParaRPr lang=\"en-US\"$end dirty=\"0\"/></a:p>").toString()
     }
 }
 

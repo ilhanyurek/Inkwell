@@ -129,7 +129,8 @@ class OoxmlTest {
         assertEquals(FileKind.DOCUMENT, FileKind.detect("a.DOCX", null))
         assertEquals(FileKind.CSV, FileKind.detect(null, "text/csv"))
         assertEquals(FileKind.TEXT, FileKind.detect("x", "text/html"))
-        assertTrue(FileKind.isLegacyBinary("old.ppt"))
+        assertEquals(FileKind.PRESENTATION, FileKind.detect("old.ppt", null))
+        assertEquals(FileKind.PRESENTATION, FileKind.detect(null, "application/vnd.ms-powerpoint"))
         assertEquals(FileKind.DOCUMENT, FileKind.detect("old.doc", null))
         assertEquals(FileKind.SPREADSHEET, FileKind.detect(null, "application/vnd.ms-excel"))
     }

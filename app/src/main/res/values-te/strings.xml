@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell ఈ రకమైన ఫైల్‌ను తెరవలేదు. వేరే యాప్‌లో తెరవడానికి ఒక కాపీని సేవ్ చేయండి.</string>
     <string name="archive_save_copy">కాపీని సేవ్ చేయండి</string>
     <string name="archive_read_failed">ఈ ఫైల్‌ను చదవడం సాధ్యం కాలేదు. ఇది పాస్‌వర్డ్‌తో రక్షించబడి ఉండవచ్చు.</string>
+    <string name="legacy_banner_slides">పాత PowerPoint ఫార్మాట్ (.ppt). సేవ్ చేస్తే .pptx కాపీ తయారవుతుంది.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

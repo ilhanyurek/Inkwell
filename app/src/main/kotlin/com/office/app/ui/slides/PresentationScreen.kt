@@ -132,6 +132,10 @@ class PresentationViewModel(private val container: AppContainer, val uri: Uri) :
     var canUndo by mutableStateOf(false)
         private set
 
+    /** PowerPoint 97-2003 files are converted on open; saving writes a .pptx copy. */
+    var isLegacy by mutableStateOf(false)
+        private set
+
     /** OpenDocument presentations are shown but not edited. */
     @Volatile var readOnly = false
         private set
@@ -141,6 +145,13 @@ class PresentationViewModel(private val container: AppContainer, val uri: Uri) :
             runCatching {
                 val bytes = container.files.readBytes(uri)
                 withContext(Dispatchers.Default) {
+                    if (com.office.core.ole.Cfb.isCfb(bytes)) {
+                        val converted = com.office.core.pptx.PptxSlides.fromPresentation(com.office.core.ppt.PptReader.read(bytes))
+                        val p = ZipPackage.read(ByteArrayInputStream(converted))
+                        pkg = p
+                        withContext(Dispatchers.Main) { isLegacy = true }
+                        return@withContext PptxReader.read(p)
+                    }
                     val p = ZipPackage.read(ByteArrayInputStream(bytes))
                     pkg = p
                     if (Odf.isOdf(p)) {
@@ -205,7 +216,7 @@ class PresentationViewModel(private val container: AppContainer, val uri: Uri) :
                 container.files.writeBytes(target, bytes)
             }
             busy = false
-            if (r.isSuccess && target == uri) dirty = false
+            if (r.isSuccess && (target == uri || isLegacy)) dirty = false
             onDone(r.exceptionOrNull())
         }
     }
@@ -270,6 +281,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         if (e == null && closeAfterSave) onClose()
         closeAfterSave = false
     }
+    val saveAsName = if (vm.isLegacy) info.name.substringBeforeLast('.') + ".pptx" else info.name
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(info.kind?.primaryMime ?: "*/*")) { t ->
         if (t != null) vm.save(t, ::afterSave) else { closeAfterSave = false }
     }
@@ -277,7 +289,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         if (t != null) vm.exportPdf(t) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
     fun requestSave() {
-        if (container.files.canWrite(uri)) vm.save(onDone = ::afterSave) else saveAs.launch(info.name)
+        if (container.files.canWrite(uri) && !vm.isLegacy) vm.save(onDone = ::afterSave) else saveAs.launch(saveAsName)
     }
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
     BackHandler(enabled = vm.dirty && !com.office.app.ui.tabs.inWorkspace()) { showUnsaved = true }
@@ -316,7 +328,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menu = false; saveAs.launch(info.name) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menu = false; saveAs.launch(saveAsName) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_export_pdf)) }, onClick = {
                                 menu = false
                                 exportPdf.launch(info.name.substringBeforeLast('.') + ".pdf")
@@ -337,6 +349,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            if (vm.isLegacy) com.office.app.ui.common.InfoBanner(stringResource(R.string.legacy_banner_slides))
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f).fillMaxWidth(),

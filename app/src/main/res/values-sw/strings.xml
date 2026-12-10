@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell haiwezi kufungua aina hii ya faili. Hifadhi nakala ili uifungue katika programu nyingine.</string>
     <string name="archive_save_copy">Hifadhi nakala</string>
     <string name="archive_read_failed">Faili hii haikuweza kusomwa. Huenda inalindwa kwa nenosiri.</string>
+    <string name="legacy_banner_slides">Muundo wa zamani wa PowerPoint (.ppt). Kuhifadhi huunda nakala ya .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

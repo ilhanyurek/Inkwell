@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Hindi mabuksan ng Inkwell ang ganitong uri ng file. Mag-save ng kopya para buksan ito sa ibang app.</string>
     <string name="archive_save_copy">Mag-save ng kopya</string>
     <string name="archive_read_failed">Hindi mabasa ang file na ito. Maaaring may password ito.</string>
+    <string name="legacy_banner_slides">Lumang format ng PowerPoint (.ppt). Gagawa ng kopyang .pptx kapag nag-save.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

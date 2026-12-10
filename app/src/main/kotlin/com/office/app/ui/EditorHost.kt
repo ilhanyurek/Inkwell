@@ -88,11 +88,7 @@ fun EditorHost(
         lost != null && uri != null -> FileAccessLost(container, uri, lost!!.noPermission, onClose, onOpenOther)
         failed -> ErrorScreen(stringResource(R.string.error_cannot_open), onBack = onClose)
         info == null -> LoadingScreen(onBack = onClose)
-        kind == null -> ErrorScreen(
-            if (FileKind.isLegacyBinary(info?.name)) stringResource(R.string.error_legacy_format)
-            else stringResource(R.string.error_unsupported_format),
-            onBack = onClose,
-        )
+        kind == null -> ErrorScreen(stringResource(R.string.error_unsupported_format), onBack = onClose)
         else -> Editor(container, uri, info, kind, onClose, onOpenOther, startTool = startTool)
     }
 }

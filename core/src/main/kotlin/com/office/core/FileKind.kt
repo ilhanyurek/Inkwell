@@ -31,12 +31,13 @@ enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
     EBOOK(listOf("epub"), listOf("application/epub+zip")),
     ARCHIVE(listOf("zip"), listOf("application/zip", "application/x-zip-compressed")),
     PRESENTATION(
-        listOf("pptx", "ppsx", "potx", "odp"),
+        listOf("pptx", "ppsx", "potx", "odp", "ppt", "pps"),
         listOf(
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
             "application/vnd.openxmlformats-officedocument.presentationml.template",
             "application/vnd.oasis.opendocument.presentation",
+            "application/vnd.ms-powerpoint",
         ),
     ),
     ;
@@ -53,10 +54,6 @@ enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
             if (mime.startsWith("text/")) return TEXT
             return null
         }
-
-        /** Legacy binary formats we recognise but cannot open, so we can explain why. */
-        fun isLegacyBinary(fileName: String?): Boolean =
-            fileName?.substringAfterLast('.', "")?.lowercase() == "ppt"
 
         /** All MIME types the app can open, for the system file picker. */
         val openableMimeTypes: Array<String> get() = entries.flatMap { it.mimeTypes }.distinct().toTypedArray()

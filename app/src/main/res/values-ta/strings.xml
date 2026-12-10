@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell இந்த வகைக் கோப்பைத் திறக்க முடியாது. வேறு ஆப்ஸில் திறக்க ஒரு நகலைச் சேமிக்கவும்.</string>
     <string name="archive_save_copy">நகலைச் சேமி</string>
     <string name="archive_read_failed">இந்தக் கோப்பைப் படிக்க முடியவில்லை. இது கடவுச்சொல்லால் பாதுகாக்கப்பட்டிருக்கலாம்.</string>
+    <string name="legacy_banner_slides">பழைய PowerPoint வடிவம் (.ppt). சேமித்தால் .pptx நகல் உருவாகும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

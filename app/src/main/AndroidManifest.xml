@@ -74,6 +74,7 @@
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="text/rtf" />
                 <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow" />
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/comma-separated-values" />
@@ -99,6 +100,7 @@
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="text/rtf" />
                 <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:mimeType="text/csv" />
                 <data android:mimeType="text/comma-separated-values" />
             </intent-filter>

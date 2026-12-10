@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell không mở được loại tệp này. Hãy lưu một bản sao để mở bằng ứng dụng khác.</string>
     <string name="archive_save_copy">Lưu bản sao</string>
     <string name="archive_read_failed">Không đọc được tệp này. Có thể tệp được bảo vệ bằng mật khẩu.</string>
+    <string name="legacy_banner_slides">Định dạng PowerPoint cũ (.ppt). Khi lưu sẽ tạo bản sao .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

@@ -34,5 +34,7 @@ object OfficeReaders {
     fun workbook(input: InputStream): Workbook = workbook(input.readBytes())
 
     fun presentation(pkg: ZipPackage): Presentation = if (Odf.isOdf(pkg)) OdpReader.read(pkg) else PptxReader.read(pkg)
-    fun presentation(input: InputStream): Presentation = presentation(ZipPackage.read(input))
+    fun presentation(input: InputStream): Presentation = presentation(input.readBytes())
+    fun presentation(bytes: ByteArray): Presentation =
+        if (Cfb.isCfb(bytes)) com.office.core.ppt.PptReader.read(bytes) else presentation(ZipPackage.read(ByteArrayInputStream(bytes)))
 }

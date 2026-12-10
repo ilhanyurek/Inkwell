@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell ne peut pas ouvrir ce type de fichier. Enregistrez une copie pour l\'ouvrir dans une autre application.</string>
     <string name="archive_save_copy">Enregistrer une copie</string>
     <string name="archive_read_failed">Impossible de lire ce fichier. Il est peut-être protégé par un mot de passe.</string>
+    <string name="legacy_banner_slides">Ancien format PowerPoint (.ppt). L\'enregistrement crée une copie .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

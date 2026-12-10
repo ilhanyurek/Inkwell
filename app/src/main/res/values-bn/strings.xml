@@ -704,6 +704,7 @@
     <string name="archive_unsupported">Inkwell এই ধরনের ফাইল খুলতে পারে না। অন্য অ্যাপে খুলতে একটি কপি সেভ করুন।</string>
     <string name="archive_save_copy">একটি কপি সেভ করুন</string>
     <string name="archive_read_failed">ফাইলটি পড়া যায়নি। এটি পাসওয়ার্ড দিয়ে সুরক্ষিত থাকতে পারে।</string>
+    <string name="legacy_banner_slides">পুরনো PowerPoint ফরম্যাট (.ppt)। সেভ করলে একটি .pptx কপি তৈরি হয়।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

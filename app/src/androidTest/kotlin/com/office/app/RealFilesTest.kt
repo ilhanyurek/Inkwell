@@ -148,6 +148,12 @@ class RealFilesTest {
         shot = "40_real_epub",
     )
 
+    @Test fun legacyPowerPoint() = open(
+        "legacy.ppt", "application/vnd.ms-powerpoint",
+        "Legacy Deck", "İzmir, Şirin ve ğüş", "Old PowerPoint format (.ppt). Saving creates a .pptx copy.",
+        shot = "41_real_ppt",
+    )
+
     @Test fun zipArchiveOpensADocumentInsideIt() = rule.explainFailure {
         val zip = java.io.File(Fixtures.asset("report.docx").parentFile, "bundle.zip")
         java.util.zip.ZipOutputStream(zip.outputStream()).use { z ->
