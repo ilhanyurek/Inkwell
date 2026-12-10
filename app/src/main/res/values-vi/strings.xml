@@ -336,7 +336,6 @@
     <string name="tool_margin_large">Rộng</string>
     <string name="tool_document_filter">Kiểu tài liệu (đen trắng, tương phản cao)</string>
     <string name="tool_scan_add">Chụp ảnh</string>
-    <string name="tool_scan_empty">Chụp ảnh từng trang.</string>
     <string name="tool_image_format">Định dạng</string>
     <string name="tool_quality">Độ phân giải</string>
     <string name="tool_dpi_screen">Màn hình</string>
@@ -493,6 +492,55 @@
     <string name="settings_find_files">Tìm mọi tài liệu</string>
     <string name="settings_find_files_on">Tệp hiện mọi tài liệu trên điện thoại này</string>
     <string name="settings_find_files_off">Tệp chỉ hiện các tệp bạn đã mở trong Inkwell</string>
+    <string name="action_done">Xong</string>
+    <string name="scan_start_title">Quét tài liệu giấy</string>
+    <string name="scan_tip_surface">Đặt trang giấy trên một bề mặt tối màu và phẳng.</string>
+    <string name="scan_tip_light">Dùng ánh sáng tốt và tránh để bóng đổ lên trang.</string>
+    <string name="scan_tip_straight">Cầm điện thoại thẳng phía trên trang giấy.</string>
+    <string name="scan_import">Nhập từ ảnh</string>
+    <string name="scan_image_failed">Không thể đọc ảnh này.</string>
+    <string name="scan_corners_title">Chỉnh các góc</string>
+    <string name="scan_corners_hint">Kéo các góc tới mép trang.</string>
+    <string name="scan_corners_not_found">Không tìm thấy mép trang. Hãy kéo các góc vào đúng chỗ.</string>
+    <string name="scan_corners_invalid">Các góc không được cắt chéo nhau.</string>
+    <string name="scan_whole_photo">Toàn bộ ảnh</string>
+    <string name="scan_find_page">Tìm trang</string>
+    <string name="scan_retake">Chụp lại</string>
+    <string name="scan_filter_auto">Tự động</string>
+    <string name="scan_filter_original">Gốc</string>
+    <string name="scan_filter_grey">Xám</string>
+    <string name="scan_filter_bw">Đen trắng</string>
+    <string name="scan_apply_all">Áp dụng cho tất cả</string>
+    <string name="scan_add_page">Thêm trang</string>
+    <string name="scan_crop">Cắt</string>
+    <string name="scan_rotate">Xoay</string>
+    <string name="scan_delete_page">Xóa trang</string>
+    <string name="scan_page_of">Trang %1$d / %2$d</string>
+    <string name="scan_save_pdf">Lưu PDF</string>
+    <string name="scan_save_title">Lưu dưới dạng PDF</string>
+    <string name="scan_searchable">Cho phép tìm kiếm văn bản</string>
+    <string name="scan_searchable_note">Đọc văn bản trên các trang để bạn có thể tìm, chọn và sao chép trong PDF. Chạy ngay trên điện thoại này.</string>
+    <string name="scan_saving">Đang lưu…</string>
+    <string name="scan_saved_without_text">Đã lưu nhưng không có văn bản để tìm kiếm. %1$s</string>
+    <string name="scan_discard_title">Bỏ bản quét này?</string>
+    <string name="scan_discard_message">Các trang đã quét sẽ bị xóa.</string>
+    <string name="scan_keep">Tiếp tục quét</string>
+    <string name="scan_file_name">Bản quét %1$s</string>
+    <string name="ocr_progress">Đang đọc văn bản, trang %1$d / %2$d</string>
+    <string name="ocr_error_no_play">Nhận dạng văn bản cần Dịch vụ Google Play.</string>
+    <string name="ocr_error_downloading">Dịch vụ Google Play vẫn đang chuẩn bị tính năng nhận dạng văn bản. Hãy thử lại sau một phút.</string>
+    <string name="ocr_error_engine">Không thể khởi động nhận dạng văn bản.</string>
+    <string name="ocr_copy">Sao chép văn bản</string>
+    <string name="ocr_save_text">Lưu dưới dạng văn bản</string>
+    <string name="ocr_save_word">Lưu dưới dạng Word</string>
+    <string name="tool_ocr">Ảnh sang văn bản</string>
+    <string name="tool_ocr_desc">Đọc văn bản trong ảnh, bản quét và PDF</string>
+    <string name="tool_ocr_note">Văn bản được nhận dạng ngay trên điện thoại này. Trang rõ nét và thẳng cho kết quả tốt nhất.</string>
+    <string name="tool_ocr_none">Không tìm thấy văn bản.</string>
+    <string name="tool_ocr_file_name">Văn bản đã nhận dạng</string>
+    <string name="tool_searchable">PDF tìm kiếm được</string>
+    <string name="tool_searchable_desc">Thêm văn bản ẩn vào PDF đã quét để có thể tìm kiếm và sao chép</string>
+    <string name="tool_searchable_has_text">Mọi trang của PDF này đều đã có văn bản.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>
@@ -504,5 +552,8 @@
     </plurals>
     <plurals name="sheet_rows_hidden">
         <item quantity="other">Đã ẩn %d hàng</item>
+    </plurals>
+    <plurals name="tool_searchable_result">
+        <item quantity="other">Đã thêm văn bản vào %d trang</item>
     </plurals>
 </resources>

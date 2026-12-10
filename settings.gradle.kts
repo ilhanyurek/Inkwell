@@ -22,6 +22,10 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // Tesseract OCR for the open-source build is published only here.
+        maven("https://jitpack.io") {
+            content { includeGroup("cz.adaptech.tesseract4android") }
+        }
     }
 }
 

@@ -378,6 +378,16 @@ object PdfOps {
         output.outputStream().use { DocxWriter.write(TextDocument(paragraphs), it) }
     }
 
+    /** Recognised text as a Word document: a paragraph per block of text, with the block's lines joined. */
+    suspend fun textToWord(text: String, output: File) = withContext(Dispatchers.IO) {
+        val paragraphs = text.split(Regex("\\n\\s*\\n"))
+            .map { block -> block.lines().joinToString(" ") { it.trim() }.replace(Regex(" +"), " ").trim() }
+            .filter { it.isNotEmpty() }
+            .map { Paragraph(listOf(TextRun(it))) }
+            .ifEmpty { listOf(Paragraph(listOf(TextRun("")))) }
+        output.outputStream().use { DocxWriter.write(TextDocument(paragraphs), it) }
+    }
+
     /** One slide per page, each showing the page as a picture. */
     suspend fun pdfToPowerPoint(file: File, output: File) {
         val pictures = ArrayList<PptxWriter.Picture>()

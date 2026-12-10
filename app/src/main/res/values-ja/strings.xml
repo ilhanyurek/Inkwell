@@ -336,7 +336,6 @@
     <string name="tool_margin_large">広い</string>
     <string name="tool_document_filter">書類モード（白黒、コントラスト強め）</string>
     <string name="tool_scan_add">撮影</string>
-    <string name="tool_scan_empty">各ページを撮影してください。</string>
     <string name="tool_image_format">形式</string>
     <string name="tool_quality">解像度</string>
     <string name="tool_dpi_screen">画面用</string>
@@ -493,6 +492,55 @@
     <string name="settings_find_files">すべてのドキュメントを探す</string>
     <string name="settings_find_files_on">ファイルにこのスマートフォンのすべてのドキュメントを表示</string>
     <string name="settings_find_files_off">ファイルには Inkwell で開いたファイルだけを表示</string>
+    <string name="action_done">完了</string>
+    <string name="scan_start_title">紙の書類をスキャン</string>
+    <string name="scan_tip_surface">ページを暗い色の平らな面に置きます。</string>
+    <string name="scan_tip_light">明るい場所で、ページに影がかからないようにします。</string>
+    <string name="scan_tip_straight">スマートフォンをページの真上でまっすぐに持ちます。</string>
+    <string name="scan_import">写真から読み込む</string>
+    <string name="scan_image_failed">この画像を読み込めませんでした。</string>
+    <string name="scan_corners_title">角を調整</string>
+    <string name="scan_corners_hint">角をページの端までドラッグします。</string>
+    <string name="scan_corners_not_found">ページの端が見つかりません。角を正しい位置にドラッグしてください。</string>
+    <string name="scan_corners_invalid">角どうしが交差しないようにしてください。</string>
+    <string name="scan_whole_photo">写真全体</string>
+    <string name="scan_find_page">ページを検出</string>
+    <string name="scan_retake">撮り直す</string>
+    <string name="scan_filter_auto">自動</string>
+    <string name="scan_filter_original">元の画像</string>
+    <string name="scan_filter_grey">グレー</string>
+    <string name="scan_filter_bw">白黒</string>
+    <string name="scan_apply_all">すべてに適用</string>
+    <string name="scan_add_page">ページを追加</string>
+    <string name="scan_crop">切り抜き</string>
+    <string name="scan_rotate">回転</string>
+    <string name="scan_delete_page">ページを削除</string>
+    <string name="scan_page_of">%1$d / %2$d ページ</string>
+    <string name="scan_save_pdf">PDF を保存</string>
+    <string name="scan_save_title">PDF として保存</string>
+    <string name="scan_searchable">テキストを検索可能にする</string>
+    <string name="scan_searchable_note">ページの文字を読み取り、PDF 内で検索、選択、コピーできるようにします。処理はこのスマートフォン上で行われます。</string>
+    <string name="scan_saving">保存しています…</string>
+    <string name="scan_saved_without_text">検索可能なテキストなしで保存しました。%1$s</string>
+    <string name="scan_discard_title">このスキャンを破棄しますか？</string>
+    <string name="scan_discard_message">スキャンしたページは削除されます。</string>
+    <string name="scan_keep">スキャンを続ける</string>
+    <string name="scan_file_name">スキャン %1$s</string>
+    <string name="ocr_progress">テキストを読み取り中（%1$d / %2$d ページ）</string>
+    <string name="ocr_error_no_play">テキスト認識には Google Play 開発者サービスが必要です。</string>
+    <string name="ocr_error_downloading">Google Play 開発者サービスがテキスト認識を準備しています。1 分後にもう一度お試しください。</string>
+    <string name="ocr_error_engine">テキスト認識を開始できませんでした。</string>
+    <string name="ocr_copy">テキストをコピー</string>
+    <string name="ocr_save_text">テキストとして保存</string>
+    <string name="ocr_save_word">Word として保存</string>
+    <string name="tool_ocr">画像をテキストに</string>
+    <string name="tool_ocr_desc">写真、スキャン、PDF の文字を読み取ります</string>
+    <string name="tool_ocr_note">テキストはこのスマートフォン上で認識されます。鮮明でまっすぐなページほど正確に読み取れます。</string>
+    <string name="tool_ocr_none">テキストが見つかりませんでした。</string>
+    <string name="tool_ocr_file_name">認識したテキスト</string>
+    <string name="tool_searchable">検索可能な PDF</string>
+    <string name="tool_searchable_desc">スキャンした PDF に見えないテキストを追加し、検索やコピーができるようにします</string>
+    <string name="tool_searchable_has_text">この PDF のすべてのページにすでにテキストがあります。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>
@@ -504,5 +552,8 @@
     </plurals>
     <plurals name="sheet_rows_hidden">
         <item quantity="other">%d 行を非表示</item>
+    </plurals>
+    <plurals name="tool_searchable_result">
+        <item quantity="other">%d ページにテキストを追加しました</item>
     </plurals>
 </resources>

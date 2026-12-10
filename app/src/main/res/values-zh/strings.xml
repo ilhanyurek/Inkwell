@@ -336,7 +336,6 @@
     <string name="tool_margin_large">大</string>
     <string name="tool_document_filter">文档效果（黑白、增强对比度）</string>
     <string name="tool_scan_add">拍照</string>
-    <string name="tool_scan_empty">请为每一页拍照。</string>
     <string name="tool_image_format">格式</string>
     <string name="tool_quality">分辨率</string>
     <string name="tool_dpi_screen">屏幕</string>
@@ -493,6 +492,55 @@
     <string name="settings_find_files">查找所有文档</string>
     <string name="settings_find_files_on">“文件”会列出本手机上的所有文档</string>
     <string name="settings_find_files_off">“文件”只列出你在 Inkwell 中打开过的文件</string>
+    <string name="action_done">完成</string>
+    <string name="scan_start_title">扫描纸质文档</string>
+    <string name="scan_tip_surface">将页面放在颜色较深的平整表面上。</string>
+    <string name="scan_tip_light">保持光线充足，不要让阴影落在页面上。</string>
+    <string name="scan_tip_straight">将手机端正地放在页面正上方。</string>
+    <string name="scan_import">从照片导入</string>
+    <string name="scan_image_failed">无法读取此图片。</string>
+    <string name="scan_corners_title">调整角点</string>
+    <string name="scan_corners_hint">将角点拖到页面边缘。</string>
+    <string name="scan_corners_not_found">未找到页面边缘。请将角点拖到正确位置。</string>
+    <string name="scan_corners_invalid">角点之间不能交叉。</string>
+    <string name="scan_whole_photo">整张照片</string>
+    <string name="scan_find_page">查找页面</string>
+    <string name="scan_retake">重拍</string>
+    <string name="scan_filter_auto">自动</string>
+    <string name="scan_filter_original">原图</string>
+    <string name="scan_filter_grey">灰度</string>
+    <string name="scan_filter_bw">黑白</string>
+    <string name="scan_apply_all">应用到全部</string>
+    <string name="scan_add_page">添加页面</string>
+    <string name="scan_crop">裁剪</string>
+    <string name="scan_rotate">旋转</string>
+    <string name="scan_delete_page">删除页面</string>
+    <string name="scan_page_of">第 %1$d 页，共 %2$d 页</string>
+    <string name="scan_save_pdf">保存 PDF</string>
+    <string name="scan_save_title">另存为 PDF</string>
+    <string name="scan_searchable">让文字可搜索</string>
+    <string name="scan_searchable_note">识别页面上的文字，以便在 PDF 中搜索、选择和复制。在这部手机上处理。</string>
+    <string name="scan_saving">正在保存…</string>
+    <string name="scan_saved_without_text">已保存，但没有可搜索的文字。%1$s</string>
+    <string name="scan_discard_title">要放弃这次扫描吗？</string>
+    <string name="scan_discard_message">已扫描的页面将被删除。</string>
+    <string name="scan_keep">继续扫描</string>
+    <string name="scan_file_name">扫描 %1$s</string>
+    <string name="ocr_progress">正在识别文字，第 %1$d 页，共 %2$d 页</string>
+    <string name="ocr_error_no_play">文字识别需要 Google Play 服务。</string>
+    <string name="ocr_error_downloading">Google Play 服务仍在准备文字识别功能。请一分钟后重试。</string>
+    <string name="ocr_error_engine">无法启动文字识别。</string>
+    <string name="ocr_copy">复制文字</string>
+    <string name="ocr_save_text">保存为文本</string>
+    <string name="ocr_save_word">保存为 Word</string>
+    <string name="tool_ocr">图片转文字</string>
+    <string name="tool_ocr_desc">识别照片、扫描件和 PDF 中的文字</string>
+    <string name="tool_ocr_note">文字在这部手机上识别。页面清晰、端正时效果最好。</string>
+    <string name="tool_ocr_none">未找到文字。</string>
+    <string name="tool_ocr_file_name">识别出的文字</string>
+    <string name="tool_searchable">可搜索的 PDF</string>
+    <string name="tool_searchable_desc">为扫描的 PDF 添加隐藏文字，使其可以搜索和复制</string>
+    <string name="tool_searchable_has_text">此 PDF 的每一页都已包含文字。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>
@@ -504,5 +552,8 @@
     </plurals>
     <plurals name="sheet_rows_hidden">
         <item quantity="other">已隐藏 %d 行</item>
+    </plurals>
+    <plurals name="tool_searchable_result">
+        <item quantity="other">已为 %d 页添加文字</item>
     </plurals>
 </resources>

@@ -2,6 +2,7 @@ package com.office.app.ui.tools
 
 import com.office.app.ui.design.ButtonShape
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +35,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -44,7 +47,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -84,7 +88,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -92,15 +98,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.flavor.Flavor
+import com.office.app.scan.OcrPdf
+import com.office.app.scan.OcrUnavailableException
 import com.office.app.tools.PdfOps
+import com.office.app.ui.scan.ocrErrorText
 import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.formatSize
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
+import com.office.app.ui.design.CardRadius
+import com.office.app.ui.design.cardBorder
+import com.office.app.ui.design.cardColor
 import com.office.core.util.PageRanges
 import com.office.core.util.TextDiff
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
@@ -120,6 +132,7 @@ private sealed interface Phase {
     data object Running : Phase
     data class Saved(val uri: Uri?, val mime: String, val message: String) : Phase
     data class Diff(val lines: List<TextDiff.Line>) : Phase
+    data class Text(val text: String, val baseName: String) : Phase
 }
 
 private const val MIME_PDF = "application/pdf"
@@ -135,6 +148,7 @@ private fun ToolInput.mimes(): Array<String> = when (this) {
     ToolInput.SHEET -> arrayOf(MIME_XLSX, "text/csv", "text/comma-separated-values", "text/plain")
     ToolInput.SLIDES -> arrayOf(MIME_PPTX)
     ToolInput.TEXT -> arrayOf("text/plain", "text/markdown", "text/x-markdown", "application/octet-stream")
+    ToolInput.SCANS -> arrayOf("image/*", MIME_PDF)
 }
 
 /** Option values for every tool; only the ones the current tool shows are used. */
@@ -191,9 +205,9 @@ fun ToolScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val workDir = remember { File(context.cacheDir, "tools/${System.currentTimeMillis()}").apply { mkdirs() } }
     val defaultWatermark = stringResource(R.string.tool_watermark_default)
+    var progress by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (opts.text.isEmpty()) opts.text = defaultWatermark
-        if (tool == ToolId.SCAN) opts.documentFilter = true
     }
 
     suspend fun pick(uris: List<Uri>, replace: Boolean) {
@@ -247,20 +261,6 @@ fun ToolScreen(
     val multiple = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) scope.launch { pick(uris, replace = false) }
     }
-    var cameraTarget by remember { mutableStateOf<Uri?>(null) }
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        val target = cameraTarget
-        if (ok && target != null) scope.launch { inputs.add(Picked(target, "scan-${inputs.size + 1}.jpg", null)) }
-    }
-
-    fun launchCamera() {
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val f = File(dir, "scan_${System.currentTimeMillis()}.jpg")
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
-        cameraTarget = uri
-        runCatching { camera.launch(uri) }.onFailure { toast(context, context.getString(R.string.error_no_app)) }
-    }
-
     fun finish(saved: Uri?, mime: String, message: String) {
         pending = null
         phase = Phase.Saved(saved, mime, message)
@@ -269,7 +269,7 @@ fun ToolScreen(
     // Saving: one file → "Save as" dialog; several → a folder.
     fun saveOne(target: Uri?) {
         val out = pending ?: return
-        if (target == null) { phase = Phase.Setup; pending = null; return }
+        if (target == null) { if (phase !is Phase.Text) phase = Phase.Setup; pending = null; return }
         scope.launch {
             val r = runCatching {
                 withContext(Dispatchers.IO) {
@@ -280,7 +280,8 @@ fun ToolScreen(
                 val name = runCatching { container.files.info(target).name }.getOrDefault(out.files[0].name)
                 finish(target, out.mime, out.note ?: context.getString(R.string.tool_saved_to, name))
             } else {
-                error = context.getString(R.string.error_save_failed); phase = Phase.Setup; pending = null
+                error = context.getString(R.string.error_save_failed); pending = null
+                if (phase is Phase.Text) toast(context, error!!) else phase = Phase.Setup
             }
         }
     }
@@ -322,21 +323,42 @@ fun ToolScreen(
 
     fun run() {
         error = null
+        progress = null
         phase = Phase.Running
         scope.launch {
-            val result = runCatching { execute(context, tool, inputs.toList(), opts, workDir, inputPassword, pageCount) { p, i -> local(p, i) } }
+            val result = runCatching {
+                execute(context, tool, inputs.toList(), opts, workDir, inputPassword, pageCount, { progress = it }) { p, i -> local(p, i) }
+            }
+            progress = null
             result.onSuccess { r ->
                 when (r) {
                     is RunResult.Files -> requestSave(r.output, r.suggestedName)
                     is RunResult.Compare -> phase = Phase.Diff(r.lines)
+                    is RunResult.Text -> phase = Phase.Text(r.text, r.baseName)
                 }
             }.onFailure { e ->
                 phase = Phase.Setup
                 if (e is InvalidPasswordException && tool != ToolId.UNLOCK) askPassword = true
                 else error = (e as? ToolError)?.let { context.getString(it.message0, *it.args) }
+                    ?: (e as? OcrUnavailableException)?.let { ocrErrorText(context, it) }
                     ?: if (e is InvalidPasswordException) context.getString(R.string.pdf_password_wrong)
                     else context.getString(R.string.tool_error, e.message ?: e.javaClass.simpleName)
             }
+        }
+    }
+
+    // Recognised text: copy, share or save it as a text or Word file.
+    fun saveText(text: String, baseName: String, word: Boolean) {
+        scope.launch {
+            val r = runCatching {
+                withContext(Dispatchers.IO) {
+                    val dir = File(workDir, "text-${System.currentTimeMillis()}").apply { mkdirs() }
+                    if (word) File(dir, "$baseName.docx").also { PdfOps.textToWord(text, it) }
+                    else File(dir, "$baseName.txt").also { it.writeText(text) }
+                }
+            }
+            r.onSuccess { f -> requestSave(Output(listOf(f), if (word) MIME_DOCX else MIME_TXT), f.name) }
+                .onFailure { toast(context, context.getString(R.string.error_save_failed)) }
         }
     }
 
@@ -347,6 +369,13 @@ fun ToolScreen(
     ) { padding ->
         when (val ph = phase) {
             is Phase.Diff -> DiffView(ph.lines, Modifier.padding(padding))
+            is Phase.Text -> TextResult(
+                text = ph.text,
+                modifier = Modifier.padding(padding),
+                onSaveText = { saveText(ph.text, ph.baseName, word = false) },
+                onSaveWord = { saveText(ph.text, ph.baseName, word = true) },
+                onAgain = { inputs.clear(); phase = Phase.Setup },
+            )
             is Phase.Saved -> Column(
                 Modifier.fillMaxSize().padding(padding).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -380,9 +409,8 @@ fun ToolScreen(
                         tool, inputs, pageCount,
                         onPickSingle = { single.launch(tool.input.mimes()) },
                         onPickMore = { multiple.launch(tool.input.mimes()) },
-                        onCamera = ::launchCamera,
                     )
-                    if (inputs.isNotEmpty() || tool.input == ToolInput.CAMERA) {
+                    if (inputs.isNotEmpty()) {
                         ToolOptions(tool, opts, pageCount, thumbs)
                     }
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -392,7 +420,7 @@ fun ToolScreen(
                         if (phase == Phase.Running) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                             Spacer(Modifier.height(8.dp))
-                            Text(stringResource(R.string.tool_working), style = MaterialTheme.typography.bodyMedium)
+                            Text(progress ?: stringResource(R.string.tool_working), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tool_progress"))
                         } else {
                             Button(
                                 shape = ButtonShape,
@@ -430,7 +458,7 @@ fun ToolScreen(
 private fun ready(tool: ToolId, count: Int, o: Options, pages: Int): Boolean = when (tool.input) {
     ToolInput.PDFS -> count >= 2
     ToolInput.TWO_PDFS -> count == 2
-    ToolInput.IMAGES, ToolInput.CAMERA -> count >= 1
+    ToolInput.IMAGES, ToolInput.CAMERA, ToolInput.SCANS -> count >= 1
     else -> count == 1
 } && when (tool) {
     ToolId.SPLIT -> if (o.splitEvery) (o.everyN.toIntOrNull() ?: 0) >= 1 else PageRanges.parse(o.pages, pages) != null
@@ -451,18 +479,14 @@ private fun InputSection(
     pageCount: Int,
     onPickSingle: () -> Unit,
     onPickMore: () -> Unit,
-    onCamera: () -> Unit,
 ) {
     val context = LocalContext.current
-    val many = tool.input in setOf(ToolInput.PDFS, ToolInput.IMAGES, ToolInput.CAMERA, ToolInput.TWO_PDFS)
-    if (inputs.isEmpty() && tool.input != ToolInput.CAMERA) {
+    val many = tool.input in setOf(ToolInput.PDFS, ToolInput.IMAGES, ToolInput.CAMERA, ToolInput.TWO_PDFS, ToolInput.SCANS)
+    if (inputs.isEmpty()) {
         Button(shape = ButtonShape, onClick = if (many) onPickMore else onPickSingle, modifier = Modifier.fillMaxWidth().testTag("tool_pick")) {
             Text(stringResource(if (tool.input == ToolInput.IMAGES) R.string.tool_choose_images else if (many) R.string.tool_choose_files else R.string.tool_choose_file))
         }
         return
-    }
-    if (tool.input == ToolInput.CAMERA && inputs.isEmpty()) {
-        Text(stringResource(R.string.tool_scan_empty), style = MaterialTheme.typography.bodyMedium)
     }
     inputs.forEachIndexed { i, p ->
         OutlinedCard(Modifier.fillMaxWidth()) {
@@ -492,14 +516,6 @@ private fun InputSection(
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
-            tool.input == ToolInput.CAMERA -> {
-                Button(shape = ButtonShape, onClick = onCamera, modifier = Modifier.testTag("tool_camera")) {
-                    Icon(Icons.Outlined.PhotoCamera, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.tool_scan_add))
-                }
-                OutlinedButton(shape = ButtonShape, onClick = onPickMore) { Text(stringResource(R.string.tool_choose_images)) }
-            }
             tool.input == ToolInput.TWO_PDFS -> if (inputs.size < 2) OutlinedButton(shape = ButtonShape, onClick = onPickMore) { Text(stringResource(R.string.tool_add_more)) }
             many -> OutlinedButton(shape = ButtonShape, onClick = onPickMore) {
                 Icon(Icons.Default.Add, null)
@@ -595,7 +611,7 @@ private fun ToolOptions(tool: ToolId, o: Options, pageCount: Int, thumbs: Map<In
             listOf(0 to stringResource(R.string.tool_compress_low), 1 to stringResource(R.string.tool_compress_medium), 2 to stringResource(R.string.tool_compress_high)),
             o.compressLevel,
         ) { o.compressLevel = it }
-        ToolId.IMAGES_TO_PDF, ToolId.SCAN -> {
+        ToolId.IMAGES_TO_PDF -> {
             ChoiceRow(
                 R.string.tool_page_size,
                 listOf(PdfOps.PageSize.A4 to "A4", PdfOps.PageSize.LETTER to "Letter", PdfOps.PageSize.FIT to stringResource(R.string.tool_page_size_fit)),
@@ -617,6 +633,7 @@ private fun ToolOptions(tool: ToolId, o: Options, pageCount: Int, thumbs: Map<In
             ) { o.dpi = it }
         }
         ToolId.PDF_TO_WORD -> Text(stringResource(R.string.tool_pdf_to_word_note), style = MaterialTheme.typography.bodySmall)
+        ToolId.OCR, ToolId.SEARCHABLE_PDF -> Text(stringResource(R.string.tool_ocr_note), style = MaterialTheme.typography.bodySmall)
         ToolId.WATERMARK -> {
             OutlinedTextField(o.text, { o.text = it }, label = { Text(stringResource(R.string.tool_watermark_text)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SliderRow(R.string.tool_size, o.textSize, 16f..120f, "${o.textSize.toInt()} pt") { o.textSize = it }
@@ -822,12 +839,76 @@ private fun DiffView(lines: List<TextDiff.Line>, modifier: Modifier) {
     }
 }
 
+/** Recognised text, ready to be copied, shared or saved as a text or Word file. */
+@Composable
+private fun TextResult(text: String, modifier: Modifier, onSaveText: () -> Unit, onSaveWord: () -> Unit, onAgain: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    Column(modifier.fillMaxSize()) {
+        Surface(
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(CardRadius),
+            color = cardColor(),
+            border = cardBorder(),
+        ) {
+            SelectionContainer {
+                Text(
+                    text,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp).testTag("ocr_text"),
+                )
+            }
+        }
+        com.office.app.ui.design.FloatingBar(Modifier.navigationBarsPadding()) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        shape = ButtonShape,
+                        onClick = {
+                            clipboard.setText(AnnotatedString(text))
+                            toast(context, context.getString(R.string.copied))
+                        },
+                        modifier = Modifier.weight(1f).testTag("ocr_copy"),
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.ocr_copy))
+                    }
+                    OutlinedButton(
+                        shape = ButtonShape,
+                        onClick = {
+                            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                            runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.action_share))) }
+                                .onFailure { toast(context, context.getString(R.string.error_no_app)) }
+                        },
+                        modifier = Modifier.weight(1f).testTag("ocr_share"),
+                    ) {
+                        Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.action_share))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(shape = ButtonShape, onClick = onSaveText, modifier = Modifier.weight(1f).testTag("ocr_save_text")) {
+                        Text(stringResource(R.string.ocr_save_text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    OutlinedButton(shape = ButtonShape, onClick = onSaveWord, modifier = Modifier.weight(1f).testTag("ocr_save_word")) {
+                        Text(stringResource(R.string.ocr_save_word), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                TextButton(onClick = onAgain, modifier = Modifier.align(Alignment.CenterHorizontally)) { Text(stringResource(R.string.tool_again)) }
+            }
+        }
+    }
+}
+
 /** A failure with a translated message. */
 private class ToolError(val message0: Int, vararg val args: Any) : Exception()
 
 private sealed interface RunResult {
     class Files(val output: Output, val suggestedName: String) : RunResult
     class Compare(val lines: List<TextDiff.Line>) : RunResult
+    class Text(val text: String, val baseName: String) : RunResult
 }
 
 private suspend fun execute(
@@ -838,6 +919,7 @@ private suspend fun execute(
     dir: File,
     password: String?,
     pageCount: Int,
+    onProgress: (String) -> Unit,
     local: suspend (Picked, Int) -> File,
 ): RunResult {
     val first = inputs.firstOrNull()
@@ -884,8 +966,8 @@ private suspend fun execute(
             files(f, note = note)
         }
         ToolId.REPAIR -> pdf("repaired").also { PdfOps.repair(local(first!!, 0), it, password) }.let { files(it) }
-        ToolId.IMAGES_TO_PDF, ToolId.SCAN -> {
-            val f = out((if (tool == ToolId.SCAN) "Scan" else base) + ".pdf")
+        ToolId.IMAGES_TO_PDF -> {
+            val f = out("$base.pdf")
             val margin = when (o.margin) { 0 -> 0f; 2 -> 48f; else -> 20f }
             PdfOps.imagesToPdf(context, inputs.map { it.uri }, o.pageSize, margin, o.documentFilter, f)
             files(f)
@@ -938,6 +1020,46 @@ private suspend fun execute(
         ToolId.COMPARE -> RunResult.Compare(
             PdfOps.compare(local(inputs[0], 0), local(inputs[1], 1)) { n -> context.getString(R.string.tool_page_label, n) },
         )
+        ToolId.SEARCHABLE_PDF -> {
+            val f = pdf("searchable")
+            val recognizer = Flavor.textRecognizer(context)
+            val pages = try {
+                OcrPdf.makeSearchable(unlocked(local(first!!, 0), password, outDir), f, recognizer) { page, of ->
+                    onProgress(context.getString(R.string.ocr_progress, page, of))
+                }
+            } finally {
+                runCatching { recognizer.close() }
+            }
+            when {
+                pages < 0 -> throw ToolError(R.string.tool_searchable_has_text)
+                pages == 0 -> throw ToolError(R.string.tool_ocr_none)
+            }
+            files(f, note = context.resources.getQuantityString(R.plurals.tool_searchable_result, pages, pages))
+        }
+        ToolId.OCR -> {
+            val recognizer = Flavor.textRecognizer(context)
+            val parts = ArrayList<String>()
+            try {
+                for ((i, p) in inputs.withIndex()) {
+                    val pdf = p.name.endsWith(".pdf", ignoreCase = true) || context.contentResolver.getType(p.uri) == MIME_PDF
+                    if (pdf) {
+                        parts += OcrPdf.pdfText(unlocked(local(p, i), password, outDir), recognizer) { page, of ->
+                            onProgress(context.getString(R.string.ocr_progress, page, of))
+                        }
+                    } else {
+                        onProgress(context.getString(R.string.ocr_progress, i + 1, inputs.size))
+                        val bmp = withContext(Dispatchers.IO) { PdfOps.decodeImage(context, p.uri, 3000) } ?: throw ToolError(R.string.scan_image_failed)
+                        parts += try { recognizer.recognize(bmp).text } finally { bmp.recycle() }
+                    }
+                }
+            } finally {
+                runCatching { recognizer.close() }
+            }
+            val text = parts.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
+            if (text.isBlank()) throw ToolError(R.string.tool_ocr_none)
+            RunResult.Text(text, if (inputs.size == 1) base else context.getString(R.string.tool_ocr_file_name))
+        }
+        ToolId.SCAN -> error("The scanner has its own screen")
         ToolId.SIGN, ToolId.REDACT, ToolId.FILL_FORM -> error("Handled by the viewer")
     }
 }

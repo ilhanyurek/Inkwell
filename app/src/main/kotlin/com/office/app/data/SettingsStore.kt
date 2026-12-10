@@ -26,6 +26,8 @@ data class Settings(
     val tourSeen: Boolean = false,
     /** The user answered "Not now" to "Find all documents" in the Files tab. */
     val findFilesHidden: Boolean = false,
+    /** Scans are saved with hidden recognised text, so they can be searched. */
+    val scanSearchable: Boolean = true,
 )
 
 private val Context.settingsStore by preferencesDataStore("settings")
@@ -39,6 +41,7 @@ class SettingsStore(private val context: Context) {
     private val keepOpenKey = booleanPreferencesKey("keep_files_open")
     private val tourKey = booleanPreferencesKey("tour_seen")
     private val findFilesHiddenKey = booleanPreferencesKey("find_files_hidden")
+    private val scanSearchableKey = booleanPreferencesKey("scan_searchable")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
@@ -50,6 +53,7 @@ class SettingsStore(private val context: Context) {
             keepFilesOpen = p[keepOpenKey] ?: true,
             tourSeen = p[tourKey] ?: false,
             findFilesHidden = p[findFilesHiddenKey] ?: false,
+            scanSearchable = p[scanSearchableKey] ?: true,
         )
     }
 
@@ -59,6 +63,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setKeepFilesOpen(enabled: Boolean) = context.settingsStore.edit { it[keepOpenKey] = enabled }
     suspend fun setTourSeen(seen: Boolean) = context.settingsStore.edit { it[tourKey] = seen }
     suspend fun setFindFilesHidden(hidden: Boolean) = context.settingsStore.edit { it[findFilesHiddenKey] = hidden }
+    suspend fun setScanSearchable(enabled: Boolean) = context.settingsStore.edit { it[scanSearchableKey] = enabled }
     suspend fun setAutoSaveToFile(enabled: Boolean) = context.settingsStore.edit { it[autoSaveKey] = enabled }
     suspend fun setEditorTextScale(scale: Float) = context.settingsStore.edit { it[scaleKey] = scale.coerceIn(0.8f, 1.6f) }
 }

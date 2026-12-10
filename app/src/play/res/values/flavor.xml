@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Libraries only the Google Play build ships, with their terms. Names are not translated. -->
+    <string name="settings_ocr_license" translatable="false">Scanner and text recognition: Google ML Kit, under the ML Kit Terms of Service</string>
+</resources>

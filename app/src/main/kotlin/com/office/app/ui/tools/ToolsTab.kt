@@ -46,6 +46,8 @@ import androidx.compose.material.icons.outlined.Difference
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.FindInPage
+import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.FormatListNumbered
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
@@ -77,7 +79,7 @@ enum class ToolCategory(val title: Int) {
 }
 
 /** What a tool asks for before it can run. */
-enum class ToolInput { PDF, PDFS, TWO_PDFS, IMAGES, CAMERA, WORD, SHEET, SLIDES, TEXT }
+enum class ToolInput { PDF, PDFS, TWO_PDFS, IMAGES, CAMERA, WORD, SHEET, SLIDES, TEXT, SCANS }
 
 enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val category: ToolCategory, val input: ToolInput) {
     MERGE(R.string.tool_merge, R.string.tool_merge_desc, Icons.Outlined.CallMerge, ToolCategory.ORGANIZE, ToolInput.PDFS),
@@ -87,6 +89,7 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
     DELETE_PAGES(R.string.tool_delete_pages, R.string.tool_delete_pages_desc, Icons.Outlined.DeleteSweep, ToolCategory.ORGANIZE, ToolInput.PDF),
     COMPRESS(R.string.tool_compress, R.string.tool_compress_desc, Icons.Outlined.Compress, ToolCategory.OPTIMIZE, ToolInput.PDF),
     REPAIR(R.string.tool_repair, R.string.tool_repair_desc, Icons.Outlined.Build, ToolCategory.OPTIMIZE, ToolInput.PDF),
+    SEARCHABLE_PDF(R.string.tool_searchable, R.string.tool_searchable_desc, Icons.Outlined.FindInPage, ToolCategory.OPTIMIZE, ToolInput.PDF),
     IMAGES_TO_PDF(R.string.tool_images_to_pdf, R.string.tool_images_to_pdf_desc, Icons.Outlined.Image, ToolCategory.TO_PDF, ToolInput.IMAGES),
     SCAN(R.string.tool_scan, R.string.tool_scan_desc, Icons.Outlined.DocumentScanner, ToolCategory.TO_PDF, ToolInput.CAMERA),
     WORD_TO_PDF(R.string.tool_word_to_pdf, R.string.tool_word_to_pdf_desc, Icons.Outlined.Description, ToolCategory.TO_PDF, ToolInput.WORD),
@@ -97,6 +100,7 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
     PDF_TO_WORD(R.string.tool_pdf_to_word, R.string.tool_pdf_to_word_desc, Icons.Outlined.Article, ToolCategory.FROM_PDF, ToolInput.PDF),
     PDF_TO_PPT(R.string.tool_pdf_to_ppt, R.string.tool_pdf_to_ppt_desc, Icons.Outlined.Slideshow, ToolCategory.FROM_PDF, ToolInput.PDF),
     PDF_TO_TEXT(R.string.tool_pdf_to_text, R.string.tool_pdf_to_text_desc, Icons.Outlined.Notes, ToolCategory.FROM_PDF, ToolInput.PDF),
+    OCR(R.string.tool_ocr, R.string.tool_ocr_desc, Icons.Outlined.TextFields, ToolCategory.FROM_PDF, ToolInput.SCANS),
     SIGN(R.string.tool_sign, R.string.tool_sign_desc, Icons.Outlined.Draw, ToolCategory.EDIT, ToolInput.PDF),
     WATERMARK(R.string.tool_watermark, R.string.tool_watermark_desc, Icons.Outlined.BrandingWatermark, ToolCategory.EDIT, ToolInput.PDF),
     PAGE_NUMBERS(R.string.tool_page_numbers, R.string.tool_page_numbers_desc, Icons.Outlined.FormatListNumbered, ToolCategory.EDIT, ToolInput.PDF),

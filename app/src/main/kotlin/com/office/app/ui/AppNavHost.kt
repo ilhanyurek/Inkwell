@@ -32,10 +32,12 @@ object Routes {
     const val DRAFT = "draft/{key}"
     const val FOLDER = "folder?uri={uri}&name={name}"
     const val WORKSPACE = "workspace"
+    const val SCAN = "scan"
 
     fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
     fun open(uri: Uri, tool: String? = null) = "open?uri=" + Uri.encode(uri.toString()) + (tool?.let { "&tool=$it" } ?: "")
-    fun tool(id: com.office.app.ui.tools.ToolId) = "tool/${id.name}"
+    /** The scanner has its own screen; every other tool runs in the tool screen. */
+    fun tool(id: com.office.app.ui.tools.ToolId) = if (id == com.office.app.ui.tools.ToolId.SCAN) SCAN else "tool/${id.name}"
     fun new(kind: FileKind) = "new/${kind.name}"
     fun draft(key: String) = "draft/$key"
     fun folder(uri: Uri, name: String) = "folder?uri=" + Uri.encode(uri.toString()) + "&name=" + Uri.encode(name)
@@ -59,7 +61,7 @@ fun AppNavHost(
             // New files join the open files.
             "new_document" -> nav.navigate(Routes.new(FileKind.DOCUMENT))
             "new_sheet" -> nav.navigate(Routes.new(FileKind.SPREADSHEET))
-            "scan" -> nav.navigate(Routes.tool(com.office.app.ui.tools.ToolId.SCAN))
+            "scan" -> nav.navigate(Routes.SCAN)
             "tools" -> {
                 // Open files stay open (they live with the open-files list), so Home can be shown directly.
                 nav.popBackStack(Routes.HOME, inclusive = false)
@@ -112,6 +114,13 @@ fun AppNavHost(
                 onBack = { nav.popBackStack() },
                 onOpen = { nav.navigate(Routes.open(it)) },
                 onOpenInViewer = { uri, t -> nav.navigate(Routes.open(uri, t)) { popUpTo(Routes.TOOL) { inclusive = true } } },
+            )
+        }
+        composable(Routes.SCAN) {
+            com.office.app.ui.scan.ScanScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onOpen = { nav.navigate(Routes.open(it)) { popUpTo(Routes.SCAN) { inclusive = true } } },
             )
         }
         composable(Routes.DRAFT, arguments = listOf(navArgument("key") { type = NavType.StringType })) { entry ->

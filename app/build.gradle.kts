@@ -66,7 +66,11 @@ android {
     // - play: the Google Play build. Adds Google's document scanner, text recognition and review card.
     flavorDimensions += "distribution"
     productFlavors {
-        create("foss") { dimension = "distribution" }
+        create("foss") {
+            dimension = "distribution"
+            // Tesseract's native code: phones (64 and 32 bit ARM) and 64-bit Intel (Chromebooks, emulators).
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        }
         create("play") { dimension = "distribution" }
     }
 
@@ -108,6 +112,8 @@ android {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE*", "META-INF/NOTICE*")
         }
+        // Compressed native code (Tesseract in the open-source build) keeps the download smaller.
+        jniLibs { useLegacyPackaging = true }
     }
 }
 
@@ -135,6 +141,9 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
+    // Open-source build only: Tesseract OCR.
+    "fossImplementation"(libs.tesseract4android)
+
     // Google Play build only.
     "playImplementation"(libs.mlkit.document.scanner)
     "playImplementation"(libs.mlkit.text.recognition)
@@ -154,5 +163,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.storage)
+    androidTestImplementation(libs.androidx.test.espresso.intents)
     androidTestUtil(libs.androidx.test.services)
 }

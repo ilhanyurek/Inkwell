@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Libraries only the open-source build ships, with their licenses. Names are not translated. -->
+    <string name="settings_ocr_license" translatable="false">Text recognition: Tesseract4Android, Tesseract OCR and tessdata_fast models (Apache License 2.0), Leptonica (BSD 2-Clause), libjpeg-turbo (IJG, BSD and zlib licenses), libpng (PNG Reference Library License)</string>
+</resources>

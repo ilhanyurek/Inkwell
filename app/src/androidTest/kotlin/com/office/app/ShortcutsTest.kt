@@ -38,9 +38,10 @@ class ShortcutsTest {
     }
 
     @Test
-    fun scanOpensTheScanTool() = rule.explainFailure {
+    fun scanOpensTheScanner() = rule.explainFailure {
+        com.office.app.scan.ScanSession.folder(targetContext).deleteRecursively()
         ActivityScenario.launch<MainActivity>(shortcut("scan")).use {
-            rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("tool_camera")).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(15_000) { rule.onAllNodes(hasTestTag("scan_take_photo")).fetchSemanticsNodes().isNotEmpty() }
         }
     }
 }

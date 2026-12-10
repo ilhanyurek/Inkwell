@@ -267,6 +267,12 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
                     stringResource(R.string.settings_font_license),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_ocr_license),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 14.dp),
                 )
             }

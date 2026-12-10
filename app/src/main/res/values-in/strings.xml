@@ -336,7 +336,6 @@
     <string name="tool_margin_large">Besar</string>
     <string name="tool_document_filter">Tampilan dokumen (hitam putih, kontras lebih tinggi)</string>
     <string name="tool_scan_add">Ambil foto</string>
-    <string name="tool_scan_empty">Foto setiap halaman.</string>
     <string name="tool_image_format">Format</string>
     <string name="tool_quality">Resolusi</string>
     <string name="tool_dpi_screen">Layar</string>
@@ -493,6 +492,55 @@
     <string name="settings_find_files">Temukan semua dokumen</string>
     <string name="settings_find_files_on">File menampilkan semua dokumen di ponsel ini</string>
     <string name="settings_find_files_off">File hanya menampilkan file yang Anda buka di Inkwell</string>
+    <string name="action_done">Selesai</string>
+    <string name="scan_start_title">Pindai dokumen kertas</string>
+    <string name="scan_tip_surface">Letakkan halaman di permukaan yang gelap dan rata.</string>
+    <string name="scan_tip_light">Gunakan cahaya yang baik dan jauhkan bayangan dari halaman.</string>
+    <string name="scan_tip_straight">Pegang ponsel lurus di atas halaman.</string>
+    <string name="scan_import">Impor dari foto</string>
+    <string name="scan_image_failed">Gambar ini tidak dapat dibaca.</string>
+    <string name="scan_corners_title">Atur sudut</string>
+    <string name="scan_corners_hint">Seret sudut ke tepi halaman.</string>
+    <string name="scan_corners_not_found">Tepi halaman tidak ditemukan. Seret sudut ke tempatnya.</string>
+    <string name="scan_corners_invalid">Sudut tidak boleh saling bersilangan.</string>
+    <string name="scan_whole_photo">Seluruh foto</string>
+    <string name="scan_find_page">Temukan halaman</string>
+    <string name="scan_retake">Ambil ulang</string>
+    <string name="scan_filter_auto">Otomatis</string>
+    <string name="scan_filter_original">Asli</string>
+    <string name="scan_filter_grey">Abu-abu</string>
+    <string name="scan_filter_bw">Hitam putih</string>
+    <string name="scan_apply_all">Terapkan ke semua</string>
+    <string name="scan_add_page">Tambah halaman</string>
+    <string name="scan_crop">Pangkas</string>
+    <string name="scan_rotate">Putar</string>
+    <string name="scan_delete_page">Hapus halaman</string>
+    <string name="scan_page_of">Halaman %1$d dari %2$d</string>
+    <string name="scan_save_pdf">Simpan PDF</string>
+    <string name="scan_save_title">Simpan sebagai PDF</string>
+    <string name="scan_searchable">Jadikan teks dapat dicari</string>
+    <string name="scan_searchable_note">Membaca teks di halaman agar Anda bisa mencari, memilih, dan menyalinnya di PDF. Berjalan di ponsel ini.</string>
+    <string name="scan_saving">Menyimpan…</string>
+    <string name="scan_saved_without_text">Disimpan tanpa teks yang dapat dicari. %1$s</string>
+    <string name="scan_discard_title">Buang pindaian ini?</string>
+    <string name="scan_discard_message">Halaman yang dipindai akan dihapus.</string>
+    <string name="scan_keep">Lanjutkan memindai</string>
+    <string name="scan_file_name">Pindaian %1$s</string>
+    <string name="ocr_progress">Membaca teks, halaman %1$d dari %2$d</string>
+    <string name="ocr_error_no_play">Pengenalan teks memerlukan layanan Google Play.</string>
+    <string name="ocr_error_downloading">Layanan Google Play masih menyiapkan pengenalan teks. Coba lagi dalam satu menit.</string>
+    <string name="ocr_error_engine">Pengenalan teks tidak dapat dimulai.</string>
+    <string name="ocr_copy">Salin teks</string>
+    <string name="ocr_save_text">Simpan sebagai teks</string>
+    <string name="ocr_save_word">Simpan sebagai Word</string>
+    <string name="tool_ocr">Gambar ke teks</string>
+    <string name="tool_ocr_desc">Baca teks di foto, pindaian, dan PDF</string>
+    <string name="tool_ocr_note">Teks dikenali di ponsel ini. Halaman yang jelas dan lurus memberi hasil terbaik.</string>
+    <string name="tool_ocr_none">Tidak ada teks yang ditemukan.</string>
+    <string name="tool_ocr_file_name">Teks yang dikenali</string>
+    <string name="tool_searchable">PDF yang dapat dicari</string>
+    <string name="tool_searchable_desc">Tambahkan teks tersembunyi ke PDF hasil pindaian agar dapat dicari dan disalin</string>
+    <string name="tool_searchable_has_text">Setiap halaman PDF ini sudah memiliki teks.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>
@@ -504,5 +552,8 @@
     </plurals>
     <plurals name="sheet_rows_hidden">
         <item quantity="other">%d baris disembunyikan</item>
+    </plurals>
+    <plurals name="tool_searchable_result">
+        <item quantity="other">Teks ditambahkan ke %d halaman</item>
     </plurals>
 </resources>

@@ -235,6 +235,97 @@ class ScreensPreview {
 
     @Test fun findFilesLight() { seed(ThemeMode.LIGHT); findFilesScreens("light") }
 
+    /** A photo of a sheet of paper lying a little turned on a wooden table, with a shadow across it. */
+    private fun scanPhoto(variant: Int): Bitmap {
+        val w = 1500
+        val h = 2000
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(android.graphics.Color.rgb(58, 46, 38))
+        val grain = android.graphics.Paint().apply { color = android.graphics.Color.rgb(72, 58, 47); strokeWidth = 7f }
+        for (y in -100 until h step 41) c.drawLine(0f, y.toFloat(), w.toFloat(), y + 70f, grain)
+        c.save()
+        c.rotate(if (variant == 0) -5f else 4f, w / 2f, h / 2f)
+        val sheet = android.graphics.RectF(250f, 250f, 1250f, 1690f)
+        c.drawRect(
+            sheet,
+            android.graphics.Paint().apply {
+                shader = android.graphics.LinearGradient(
+                    0f, sheet.top, sheet.right, sheet.bottom,
+                    android.graphics.Color.rgb(246, 244, 238), android.graphics.Color.rgb(176, 170, 160),
+                    android.graphics.Shader.TileMode.CLAMP,
+                )
+            },
+        )
+        val ink = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.rgb(30, 30, 40)
+            textSize = 62f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        c.drawText(if (variant == 0) "Service Agreement" else "Meeting Notes", 330f, 420f, ink)
+        ink.textSize = 33f
+        ink.typeface = android.graphics.Typeface.DEFAULT
+        val body = listOf(
+            "This agreement is made between the client",
+            "and the provider named below. The work",
+            "starts on 1 March and ends on 30 June.",
+            "",
+            "1. Scope of the services",
+            "The provider designs and builds the new",
+            "website and keeps it running for a year.",
+            "",
+            "2. Payment",
+            "The client pays each invoice within thirty",
+            "days of receiving it.",
+        )
+        body.forEachIndexed { i, line -> c.drawText(line, 330f, 520f + i * 58f, ink) }
+        c.restore()
+        return bmp
+    }
+
+    private fun scanShortcut() = Intent(MainActivity.SHORTCUT_ACTION).setClassName(app, MainActivity::class.java.name).putExtra("target", "scan")
+
+    /** The scanner: tips, two pages in review, black and white, the corners and the save options. */
+    private fun scannerScreens(prefix: String) {
+        com.office.app.scan.ScanSession.folder(app).deleteRecursively()
+        ActivityScenario.launch<MainActivity>(scanShortcut()).also { scenario = it }.use {
+            rule.waitForTag("scan_take_photo")
+            shot("${prefix}_11_scan_start")
+        }
+        runBlocking {
+            val s = com.office.app.scan.ScanSession(app, com.office.app.scan.ScanSession.folder(app))
+            s.add(scanPhoto(0), detect = true, filter = com.office.core.scan.ScanFilter.AUTO)
+            s.add(scanPhoto(1), detect = true, filter = com.office.core.scan.ScanFilter.AUTO)
+        }
+        ActivityScenario.launch<MainActivity>(scanShortcut()).also { scenario = it }.use {
+            rule.waitForTag("scan_review")
+            rule.onNodeWithTag("scan_thumb_0").performClick()
+            Thread.sleep(2500)
+            rule.waitForIdle()
+            shot("${prefix}_11_scan_review")
+            rule.onNodeWithTag("scan_filter_BLACK_WHITE").performClick()
+            Thread.sleep(2500)
+            rule.waitForIdle()
+            shot("${prefix}_11_scan_bw")
+            rule.onNodeWithTag("scan_crop").performClick()
+            rule.waitForTag("scan_corner_canvas")
+            Thread.sleep(1500)
+            rule.waitForIdle()
+            shot("${prefix}_11_scan_corners")
+            rule.onNodeWithTag("scan_corners_done").performClick()
+            rule.waitForTag("scan_save")
+            rule.onNodeWithTag("scan_save").performClick()
+            rule.waitForTag("scan_save_sheet")
+            Thread.sleep(500)
+            shot("${prefix}_11_scan_save")
+        }
+        com.office.app.scan.ScanSession.folder(app).deleteRecursively()
+    }
+
+    @Test fun scannerDark() { seed(ThemeMode.DARK); scannerScreens("dark") }
+
+    @Test fun scannerLight() { seed(ThemeMode.LIGHT); scannerScreens("light") }
+
     @Test fun moreDark() { seed(ThemeMode.DARK); moreScreens("dark") }
 
     @Test fun moreLight() { seed(ThemeMode.LIGHT); moreScreens("light") }
