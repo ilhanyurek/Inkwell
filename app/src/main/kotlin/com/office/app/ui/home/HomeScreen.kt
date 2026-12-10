@@ -138,6 +138,7 @@ fun HomeScreen(
     onTabRequestHandled: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(ShellTab.HOME) }
+    var askFindFiles by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(requestedTab) {
         if (requestedTab != null) { tab = requestedTab; onTabRequestHandled() }
     }
@@ -174,8 +175,16 @@ fun HomeScreen(
                         onTour = onTour,
                         onOpenFile = openFile,
                         onTab = { tab = it },
+                        onFindFiles = { askFindFiles = true; tab = ShellTab.FILES },
                     )
-                    ShellTab.FILES -> FilesTab(container = container, onOpen = onOpen, onOpenFolder = onOpenFolder, onOpenFile = openFile)
+                    ShellTab.FILES -> FilesTab(
+                        container = container,
+                        onOpen = onOpen,
+                        onOpenFolder = onOpenFolder,
+                        onOpenFile = openFile,
+                        askFindFiles = askFindFiles,
+                        onAskHandled = { askFindFiles = false },
+                    )
                     ShellTab.TOOLS -> ToolsTab(onTool = onTool)
                     ShellTab.SETTINGS -> SettingsScreen(container = container, onBack = null, onTour = onTour)
                 }
@@ -205,6 +214,7 @@ private fun HomeTab(
     onTour: () -> Unit,
     onOpenFile: () -> Unit,
     onTab: (ShellTab) -> Unit,
+    onFindFiles: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -282,7 +292,7 @@ private fun HomeTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickAction(Icons.Outlined.DocumentScanner, stringResource(R.string.quick_scan), "quick_scan") { onTool(ToolId.SCAN) }
-                QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onTab(ShellTab.FILES) }
+                QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onFindFiles() }
                 QuickAction(Icons.Outlined.FolderOpen, stringResource(R.string.action_open_file), "quick_open") { onOpenFile() }
                 QuickAction(Icons.Outlined.Build, stringResource(R.string.home_tools), "quick_tools") { onTab(ShellTab.TOOLS) }
             }
@@ -447,18 +457,25 @@ fun KindLabel(kind: FileKind, modifier: Modifier = Modifier, name: String? = nul
 
 /** Pin, share, rename and remove for a known file; [content] gets the call that opens the menu. */
 @Composable
-fun FileMenuHost(container: AppContainer, file: RecentFile, content: @Composable (openMenu: () -> Unit, actions: List<CustomAccessibilityAction>) -> Unit) {
+fun FileMenuHost(
+    container: AppContainer,
+    file: RecentFile,
+    onDevice: Boolean = false,
+    content: @Composable (openMenu: () -> Unit, actions: List<CustomAccessibilityAction>) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val pinLabel = stringResource(if (file.pinned) R.string.action_unpin else R.string.action_pin)
     val shareLabel = stringResource(R.string.action_share)
     val renameLabel = stringResource(R.string.action_rename)
-    val removeLabel = stringResource(R.string.action_remove_from_list)
-    val pin = { scope.launch { container.recents.setPinned(file.uri, !file.pinned) }; Unit }
+    // Files found on the phone are not just entries of a list: they can be deleted instead.
+    val removeLabel = stringResource(if (onDevice) R.string.action_delete else R.string.action_remove_from_list)
+    val pin = { scope.launch { container.recents.setPinned(file, !file.pinned) }; Unit }
     val share = { shareUri(context, file.uri, file.kind.primaryMime, shareLabel) }
-    val remove = { scope.launch { container.recents.remove(file.uri) }; Unit }
+    val remove = { if (onDevice) deleting = true else scope.launch { container.recents.remove(file.uri) }; Unit }
     val actions = listOf(
         CustomAccessibilityAction(pinLabel) { pin(); true },
         CustomAccessibilityAction(shareLabel) { share(); true },
@@ -471,7 +488,11 @@ fun FileMenuHost(container: AppContainer, file: RecentFile, content: @Composable
             DropdownMenuItem(text = { Text(pinLabel) }, onClick = { menu = false; pin() })
             DropdownMenuItem(text = { Text(shareLabel) }, onClick = { menu = false; share() })
             DropdownMenuItem(text = { Text(renameLabel) }, onClick = { menu = false; renaming = true })
-            DropdownMenuItem(text = { Text(removeLabel) }, onClick = { menu = false; remove() })
+            DropdownMenuItem(
+                text = { Text(removeLabel, color = if (onDevice) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) },
+                onClick = { menu = false; remove() },
+                modifier = Modifier.testTag(if (onDevice) "file_delete" else "file_remove"),
+            )
         }
     }
     if (renaming) {
@@ -484,12 +505,29 @@ fun FileMenuHost(container: AppContainer, file: RecentFile, content: @Composable
                 scope.launch {
                     val newUri = container.folders.rename(file.uri, name)
                     if (newUri == null) toast(context, context.getString(R.string.folder_action_failed))
-                    else {
-                        container.recents.remove(file.uri)
-                        container.recents.record(container.files.info(newUri))
-                    }
+                    else container.recents.replace(file.uri, container.files.info(newUri))
                 }
             },
+        )
+    }
+    if (deleting) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleting = false },
+            title = { Text(stringResource(R.string.delete_confirm_title)) },
+            text = { Text(stringResource(R.string.delete_confirm_message, file.name)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deleting = false
+                        scope.launch {
+                            if (container.folders.delete(file.uri)) container.recents.remove(file.uri)
+                            else toast(context, context.getString(R.string.folder_action_failed))
+                        }
+                    },
+                    modifier = Modifier.testTag("delete_confirm"),
+                ) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

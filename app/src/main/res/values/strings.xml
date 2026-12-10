@@ -503,4 +503,18 @@
     <string name="files_col_name">Name</string>
     <string name="files_col_size">Size</string>
     <string name="files_col_date">Date</string>
+    <string name="find_files_title">Find all your documents</string>
+    <string name="find_files_card_body">List every PDF, Word, Excel and PowerPoint file on this phone here.</string>
+    <string name="find_files_turn_on">Turn on</string>
+    <string name="find_files_point_list">Every PDF, Word, Excel, PowerPoint and text file on this phone in one list, by type and with search.</string>
+    <string name="find_files_point_private">Inkwell has no internet access. Your files stay on your phone.</string>
+    <string name="find_files_point_settings">Android calls this All files access. On the next screen, turn on the switch for Inkwell. You can turn it off at any time.</string>
+    <string name="find_files_point_settings_legacy">Android will ask you to allow access to files. You can turn it off at any time in the app settings.</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_not_now">Not now</string>
+    <string name="files_sort_by">Sort by %1$s</string>
+    <string name="files_none_found">No documents found on this phone.</string>
+    <string name="settings_find_files">Find all documents</string>
+    <string name="settings_find_files_on">Files lists every document on this phone</string>
+    <string name="settings_find_files_off">Files lists only the files you opened in Inkwell</string>
 </resources>

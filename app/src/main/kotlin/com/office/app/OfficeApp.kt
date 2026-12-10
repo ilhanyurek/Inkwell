@@ -36,7 +36,12 @@ class AppContainer(app: Application) {
     /** Outlives screens, so drafts can still be written while an editor is closing. */
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 
+    /** "Find all documents": the documents on the phone, when the user allowed it. */
+    val deviceDocs = com.office.app.data.DeviceDocuments(app, appScope)
+
     init {
+        files.onFileWritten = { deviceDocs.notifyChanged(it) }
+        folders.onPathsChanged = { deviceDocs.notifyChanged(*it.toTypedArray()) }
         // One file at a time unless the user keeps several open. Then the files open when the app was last
         // closed are not brought back.
         appScope.launch {

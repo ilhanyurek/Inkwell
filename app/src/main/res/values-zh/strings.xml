@@ -479,6 +479,20 @@
     <string name="files_col_name">名称</string>
     <string name="files_col_size">大小</string>
     <string name="files_col_date">日期</string>
+    <string name="find_files_title">查找你的所有文档</string>
+    <string name="find_files_card_body">在这里列出本手机上的所有 PDF、Word、Excel 和 PowerPoint 文件。</string>
+    <string name="find_files_turn_on">开启</string>
+    <string name="find_files_point_list">本手机上的所有 PDF、Word、Excel、PowerPoint 和文本文件集中在一个列表中，按类型分类，可搜索。</string>
+    <string name="find_files_point_private">Inkwell 没有网络访问权限。你的文件只留在手机上。</string>
+    <string name="find_files_point_settings">Android 称之为“所有文件访问权限”。请在下一个界面打开 Inkwell 的开关。你可以随时关闭。</string>
+    <string name="find_files_point_settings_legacy">Android 会请求访问文件的权限。你可以随时在应用设置中撤销。</string>
+    <string name="action_continue">继续</string>
+    <string name="action_not_now">以后再说</string>
+    <string name="files_sort_by">排序：%1$s</string>
+    <string name="files_none_found">在本手机上未找到文档。</string>
+    <string name="settings_find_files">查找所有文档</string>
+    <string name="settings_find_files_on">“文件”会列出本手机上的所有文档</string>
+    <string name="settings_find_files_off">“文件”只列出你在 Inkwell 中打开过的文件</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

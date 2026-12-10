@@ -479,6 +479,20 @@
     <string name="files_col_name">이름</string>
     <string name="files_col_size">크기</string>
     <string name="files_col_date">날짜</string>
+    <string name="find_files_title">모든 문서 찾기</string>
+    <string name="find_files_card_body">이 휴대전화의 모든 PDF, Word, Excel, PowerPoint 파일을 여기에 표시합니다.</string>
+    <string name="find_files_turn_on">사용</string>
+    <string name="find_files_point_list">이 휴대전화의 모든 PDF, Word, Excel, PowerPoint, 텍스트 파일을 하나의 목록에서 유형별로 보고 검색할 수 있습니다.</string>
+    <string name="find_files_point_private">Inkwell은 인터넷에 연결하지 않습니다. 파일은 휴대전화에만 있습니다.</string>
+    <string name="find_files_point_settings">Android에서는 이를 \'모든 파일 액세스\'라고 합니다. 다음 화면에서 Inkwell 스위치를 켜세요. 언제든지 끌 수 있습니다.</string>
+    <string name="find_files_point_settings_legacy">Android에서 파일 액세스 권한을 요청합니다. 언제든지 앱 설정에서 해제할 수 있습니다.</string>
+    <string name="action_continue">계속</string>
+    <string name="action_not_now">나중에</string>
+    <string name="files_sort_by">정렬: %1$s</string>
+    <string name="files_none_found">이 휴대전화에서 문서를 찾지 못했습니다.</string>
+    <string name="settings_find_files">모든 문서 찾기</string>
+    <string name="settings_find_files_on">파일에 이 휴대전화의 모든 문서가 표시됩니다</string>
+    <string name="settings_find_files_off">파일에 Inkwell에서 연 파일만 표시됩니다</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

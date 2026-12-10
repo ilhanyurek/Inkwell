@@ -158,11 +158,20 @@ fun formatSize(context: Context, size: Long?): String = size?.let { Formatter.fo
 fun formatRelative(time: Long): String =
     DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 
+/** Other apps cannot read file: addresses; files found on the phone are handed over through Inkwell's provider. */
+fun shareableUri(context: Context, uri: Uri): Uri =
+    if (uri.scheme == "file") {
+        runCatching { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", java.io.File(uri.path!!)) }.getOrDefault(uri)
+    } else {
+        uri
+    }
+
 fun shareUri(context: Context, uri: Uri, mime: String, chooserTitle: String) {
+    val shared = shareableUri(context, uri)
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = mime
-        putExtra(Intent.EXTRA_STREAM, uri)
-        clipData = ClipData.newRawUri("", uri)
+        putExtra(Intent.EXTRA_STREAM, shared)
+        clipData = ClipData.newRawUri("", shared)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
@@ -170,7 +179,7 @@ fun shareUri(context: Context, uri: Uri, mime: String, chooserTitle: String) {
 
 fun openWithOtherApp(context: Context, uri: Uri, mime: String) {
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, mime)
+        setDataAndType(shareableUri(context, uri), mime)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     try {

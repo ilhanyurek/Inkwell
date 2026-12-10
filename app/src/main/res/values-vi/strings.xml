@@ -479,6 +479,20 @@
     <string name="files_col_name">Tên</string>
     <string name="files_col_size">Kích thước</string>
     <string name="files_col_date">Ngày</string>
+    <string name="find_files_title">Tìm mọi tài liệu của bạn</string>
+    <string name="find_files_card_body">Hiện tại đây mọi tệp PDF, Word, Excel và PowerPoint trên điện thoại này.</string>
+    <string name="find_files_turn_on">Bật</string>
+    <string name="find_files_point_list">Mọi tệp PDF, Word, Excel, PowerPoint và văn bản trên điện thoại này trong một danh sách, theo loại và có tìm kiếm.</string>
+    <string name="find_files_point_private">Inkwell không có quyền truy cập Internet. Tệp của bạn ở yên trên điện thoại.</string>
+    <string name="find_files_point_settings">Android gọi đây là Quyền truy cập mọi tệp. Ở màn hình tiếp theo, hãy bật công tắc cho Inkwell. Bạn có thể tắt bất cứ lúc nào.</string>
+    <string name="find_files_point_settings_legacy">Android sẽ hỏi quyền truy cập tệp. Bạn có thể thu hồi bất cứ lúc nào trong phần cài đặt ứng dụng.</string>
+    <string name="action_continue">Tiếp tục</string>
+    <string name="action_not_now">Để sau</string>
+    <string name="files_sort_by">Sắp xếp: %1$s</string>
+    <string name="files_none_found">Không tìm thấy tài liệu nào trên điện thoại này.</string>
+    <string name="settings_find_files">Tìm mọi tài liệu</string>
+    <string name="settings_find_files_on">Tệp hiện mọi tài liệu trên điện thoại này</string>
+    <string name="settings_find_files_off">Tệp chỉ hiện các tệp bạn đã mở trong Inkwell</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

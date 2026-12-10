@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -39,6 +41,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.MoreVert
@@ -49,11 +53,13 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -78,9 +84,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.data.DeviceDocuments
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
 import com.office.app.ui.common.formatRelative
@@ -93,6 +101,7 @@ import com.office.app.ui.theme.LocalKindColors
 import com.office.core.FileKind
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.Collator
 
 /** The type tabs of the Files tab. */
 enum class FilesFilter(val label: Int, val kinds: Set<FileKind>?) {
@@ -103,23 +112,85 @@ enum class FilesFilter(val label: Int, val kinds: Set<FileKind>?) {
     SLIDES(R.string.filter_slides, setOf(FileKind.PRESENTATION)),
 }
 
-/** Every file the app knows, by type, with the user's folders above them. */
+/** How the Files tab orders its list; tapping a column heading picks one, tapping it again reverses it. */
+enum class FilesSort(val label: Int, val newestFirst: Boolean) {
+    NAME(R.string.files_col_name, false),
+    SIZE(R.string.files_col_size, true),
+    DATE(R.string.files_col_date, true),
+}
+
+/**
+ * Every file the app knows, by type, with the user's folders above them. With "Find all documents" on, also
+ * every document on the phone.
+ */
 @Composable
-fun FilesTab(container: AppContainer, onOpen: (Uri) -> Unit, onOpenFolder: (Uri, String) -> Unit, onOpenFile: () -> Unit) {
+fun FilesTab(
+    container: AppContainer,
+    onOpen: (Uri) -> Unit,
+    onOpenFolder: (Uri, String) -> Unit,
+    onOpenFile: () -> Unit,
+    askFindFiles: Boolean = false,
+    onAskHandled: () -> Unit = {},
+) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(FilesFilter.ALL) }
     var grid by rememberSaveable { mutableStateOf(false) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(FilesSort.DATE) }
+    var descending by rememberSaveable { mutableStateOf(true) }
+    var explain by rememberSaveable { mutableStateOf(false) }
     val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
     val folders by container.folders.folders.collectAsStateWithLifecycle(initialValue = emptyList())
+    val access by container.deviceDocs.access.collectAsStateWithLifecycle()
+    val deviceDocs by container.deviceDocs.documents.collectAsStateWithLifecycle()
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
         if (tree != null) scope.launch { container.folders.add(tree) }
     }
+    val requestAccess = rememberFindFilesRequest(container)
 
-    val files = recents.orEmpty()
-        .filter { f -> (filter.kinds == null || f.kind in filter.kinds!!) && (query.isBlank() || f.name.contains(query.trim(), ignoreCase = true)) }
-        .sortedWith(compareByDescending<RecentFile> { it.pinned }.thenByDescending { it.lastOpened })
+    // Back in the app: files may have been downloaded, or the access changed in Android's settings.
+    LifecycleResumeEffect(Unit) {
+        val job = scope.launch { container.deviceDocs.refresh(minAgeMs = 10_000) }
+        onPauseOrDispose { job.cancel() }
+    }
+    LaunchedEffect(askFindFiles) {
+        if (askFindFiles) {
+            if (!container.deviceDocs.hasAccess()) explain = true
+            onAskHandled()
+        }
+    }
+
+    // Files opened in Inkwell, then the other documents on the phone (the same file is listed once).
+    val all = remember(recents, deviceDocs) {
+        val opened = recents.orEmpty()
+        val found = deviceDocs.orEmpty()
+        if (found.isEmpty()) opened
+        else {
+            val known = opened.mapNotNullTo(HashSet()) { DeviceDocuments.pathOf(context, it.uri) }
+            opened + found.filter { it.path !in known }.map { RecentFile(it.uri, it.name, it.kind, it.size, it.modified) }
+        }
+    }
+    val collator = remember { Collator.getInstance() }
+    val files = remember(all, filter, query, sort, descending) {
+        val q = query.trim()
+        val kinds = filter.kinds
+        val shown = all.filter { f -> (kinds == null || f.kind in kinds) && (q.isEmpty() || f.name.contains(q, ignoreCase = true)) }
+        val order: Comparator<RecentFile> = when (sort) {
+            FilesSort.NAME -> compareBy(collator) { it.name }
+            FilesSort.SIZE -> compareBy { it.size ?: -1L }
+            FilesSort.DATE -> compareBy { it.lastOpened }
+        }
+        shown.sortedWith(if (descending) order.reversed() else order)
+    }
+    val onSort = { s: FilesSort ->
+        if (s == sort) descending = !descending else { sort = s; descending = s.newestFirst }
+    }
+    val showCard = !access && settings?.findFilesHidden == false && query.isBlank()
+    val searchingPhone = access && deviceDocs == null
+    val filtered = query.isNotBlank() || filter != FilesFilter.ALL
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -152,20 +223,33 @@ fun FilesTab(container: AppContainer, onOpen: (Uri) -> Unit, onOpenFolder: (Uri,
             onSelect = { filter = FilesFilter.entries[it] },
             tags = FilesFilter.entries.map { "files_filter_${it.name.lowercase()}" },
         )
+        if (searchingPhone) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp).testTag("files_searching"))
+        val card: @Composable (Modifier) -> Unit = { m ->
+            FindFilesCard(
+                onTurnOn = { explain = true },
+                onNotNow = { scope.launch { container.settings.setFindFilesHidden(true) } },
+                modifier = m,
+            )
+        }
         if (grid) {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (showCard) item(key = "findFiles", span = { GridItemSpan(maxLineSpan) }) { card(Modifier.padding(top = 14.dp)) }
+                item(key = "gridTop", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
                 items(files, key = { "g" + it.uri }) { f -> ThumbCard(container, f, onOpen) }
+                if (recents != null && files.isEmpty() && !searchingPhone) {
+                    item(key = "none", span = { GridItemSpan(maxLineSpan) }) { NoFiles(filtered, access) }
+                }
             }
-            if (files.isEmpty()) NoFiles(query.isNotBlank() || filter != FilesFilter.ALL)
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (showCard) item(key = "findFiles") { card(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) }
             if (filter == FilesFilter.ALL && query.isBlank()) {
                 item(key = "foldersHeader") {
                     SectionHeader(stringResource(R.string.home_folders)) {
@@ -190,12 +274,19 @@ fun FilesTab(container: AppContainer, onOpen: (Uri) -> Unit, onOpenFolder: (Uri,
                     FolderLine(container, uri, onOpenFolder)
                 }
             }
-            item(key = "columns") { ColumnHeader() }
-            if (recents != null && files.isEmpty()) {
-                item(key = "none") { NoFiles(query.isNotBlank() || filter != FilesFilter.ALL) }
+            item(key = "columns") { ColumnHeader(sort, descending, onSort) }
+            if (recents != null && files.isEmpty() && !searchingPhone) {
+                item(key = "none") { NoFiles(filtered, access) }
             }
             items(files, key = { "r" + it.uri }) { f -> DenseFileRow(container, f, onOpen) }
         }
+    }
+
+    if (explain) {
+        FindFilesSheet(
+            onContinue = { explain = false; requestAccess() },
+            onDismiss = { explain = false },
+        )
     }
 }
 
@@ -241,12 +332,40 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
 }
 
 @Composable
-private fun ColumnHeader() {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp)) {
-        Text(stringResource(R.string.files_col_name), style = MaterialTheme.typography.bodySmall, color = muted, modifier = Modifier.weight(1f))
-        Text(stringResource(R.string.files_col_size), style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 60.dp))
-        Text(stringResource(R.string.files_col_date), style = MaterialTheme.typography.bodySmall, color = muted, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 56.dp))
+private fun ColumnHeader(sort: FilesSort, descending: Boolean, onSort: (FilesSort) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+        SortHeading(FilesSort.NAME, sort, descending, onSort, Modifier.weight(1f), TextAlign.Start)
+        SortHeading(FilesSort.SIZE, sort, descending, onSort, Modifier.widthIn(min = 68.dp), TextAlign.End)
+        SortHeading(FilesSort.DATE, sort, descending, onSort, Modifier.widthIn(min = 64.dp), TextAlign.End)
+    }
+}
+
+@Composable
+private fun SortHeading(column: FilesSort, sort: FilesSort, descending: Boolean, onSort: (FilesSort) -> Unit, modifier: Modifier, align: TextAlign) {
+    val active = column == sort
+    val color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    val label = stringResource(column.label)
+    val sortLabel = stringResource(R.string.files_sort_by, label)
+    Row(
+        modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = sortLabel, role = Role.Button) { onSort(column) }
+            .heightIn(min = 36.dp)
+            .padding(horizontal = 8.dp)
+            .testTag("files_sort_${column.name.lowercase()}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (align == TextAlign.End) Arrangement.End else Arrangement.Start,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal), color = color)
+        if (active) {
+            Spacer(Modifier.width(2.dp))
+            Icon(
+                if (descending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(12.dp),
+            )
+        }
     }
 }
 
@@ -257,7 +376,7 @@ private fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val color = LocalKindColors.current.of(file.kind)
     val location = remember(file.uri) { fileLocation(context, file.uri) }
-    FileMenuHost(container, file) { openMenu, actions ->
+    FileMenuHost(container, file, onDevice = file.uri.scheme == "file") { openMenu, actions ->
         Row(
             Modifier
                 .fillMaxWidth()
@@ -295,7 +414,7 @@ private fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                modifier = Modifier.widthIn(min = 60.dp),
+                modifier = Modifier.widthIn(min = 68.dp),
             )
             Text(
                 shortDate(context, file.lastOpened),
@@ -303,7 +422,7 @@ private fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 maxLines = 1,
-                modifier = Modifier.widthIn(min = 56.dp),
+                modifier = Modifier.widthIn(min = 64.dp),
             )
         }
     }
@@ -347,9 +466,15 @@ private fun Modifier.combinedClickableFolder(onClick: () -> Unit, onLongClick: (
     this.combinedClickable(onClick = onClick, onLongClick = onLongClick)
 
 @Composable
-private fun NoFiles(filtered: Boolean) {
+private fun NoFiles(filtered: Boolean, onPhone: Boolean) {
     Text(
-        stringResource(if (filtered) R.string.home_no_matches else R.string.home_empty_body),
+        stringResource(
+            when {
+                filtered -> R.string.home_no_matches
+                onPhone -> R.string.files_none_found
+                else -> R.string.home_empty_body
+            },
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,

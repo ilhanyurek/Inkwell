@@ -24,6 +24,8 @@ data class Settings(
     val keepFilesOpen: Boolean = true,
     /** The welcome tour was finished or skipped; it is shown once until then. */
     val tourSeen: Boolean = false,
+    /** The user answered "Not now" to "Find all documents" in the Files tab. */
+    val findFilesHidden: Boolean = false,
 )
 
 private val Context.settingsStore by preferencesDataStore("settings")
@@ -36,6 +38,7 @@ class SettingsStore(private val context: Context) {
     private val paperKey = booleanPreferencesKey("white_paper")
     private val keepOpenKey = booleanPreferencesKey("keep_files_open")
     private val tourKey = booleanPreferencesKey("tour_seen")
+    private val findFilesHiddenKey = booleanPreferencesKey("find_files_hidden")
 
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
@@ -46,6 +49,7 @@ class SettingsStore(private val context: Context) {
             whitePaper = p[paperKey] ?: true,
             keepFilesOpen = p[keepOpenKey] ?: true,
             tourSeen = p[tourKey] ?: false,
+            findFilesHidden = p[findFilesHiddenKey] ?: false,
         )
     }
 
@@ -54,6 +58,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setWhitePaper(enabled: Boolean) = context.settingsStore.edit { it[paperKey] = enabled }
     suspend fun setKeepFilesOpen(enabled: Boolean) = context.settingsStore.edit { it[keepOpenKey] = enabled }
     suspend fun setTourSeen(seen: Boolean) = context.settingsStore.edit { it[tourKey] = seen }
+    suspend fun setFindFilesHidden(hidden: Boolean) = context.settingsStore.edit { it[findFilesHiddenKey] = hidden }
     suspend fun setAutoSaveToFile(enabled: Boolean) = context.settingsStore.edit { it[autoSaveKey] = enabled }
     suspend fun setEditorTextScale(scale: Float) = context.settingsStore.edit { it[scaleKey] = scale.coerceIn(0.8f, 1.6f) }
 }

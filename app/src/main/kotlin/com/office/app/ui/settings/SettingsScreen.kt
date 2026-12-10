@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Tab
@@ -46,7 +47,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.office.app.ui.home.FindFilesSheet
+import com.office.app.ui.home.rememberFindFilesRequest
+import com.office.app.ui.home.rememberFindFilesSettings
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.Settings
@@ -182,6 +187,30 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
                     onChange = { v -> scope.launch { container.settings.setAutoSaveToFile(v) } },
                     modifier = Modifier.anchor(SettingKey.AUTOSAVE).testTag("setting_autosave"),
                 )
+            }
+
+            SectionHeader(stringResource(R.string.home_title))
+            val findAccess by container.deviceDocs.access.collectAsStateWithLifecycle()
+            var explainFind by remember { mutableStateOf(false) }
+            val requestFind = rememberFindFilesRequest(container)
+            val findSettings = rememberFindFilesSettings(container)
+            LifecycleResumeEffect(Unit) {
+                val job = scope.launch { container.deviceDocs.refresh(minAgeMs = 10_000) }
+                onPauseOrDispose { job.cancel() }
+            }
+            CardGroup {
+                SwitchRow(
+                    title = stringResource(R.string.settings_find_files),
+                    subtitle = stringResource(if (findAccess) R.string.settings_find_files_on else R.string.settings_find_files_off),
+                    checked = findAccess,
+                    icon = Icons.Outlined.ManageSearch,
+                    // Android owns this access: turning it off happens on its page.
+                    onChange = { on -> if (on) explainFind = true else findSettings() },
+                    modifier = Modifier.testTag("setting_find_files"),
+                )
+            }
+            if (explainFind) {
+                FindFilesSheet(onContinue = { explainFind = false; requestFind() }, onDismiss = { explainFind = false })
             }
 
             SectionHeader(stringResource(R.string.settings_language))

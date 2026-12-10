@@ -479,6 +479,20 @@
     <string name="files_col_name">Nama</string>
     <string name="files_col_size">Ukuran</string>
     <string name="files_col_date">Tanggal</string>
+    <string name="find_files_title">Temukan semua dokumen Anda</string>
+    <string name="find_files_card_body">Tampilkan semua file PDF, Word, Excel, dan PowerPoint di ponsel ini di sini.</string>
+    <string name="find_files_turn_on">Aktifkan</string>
+    <string name="find_files_point_list">Semua file PDF, Word, Excel, PowerPoint, dan teks di ponsel ini dalam satu daftar, menurut jenis dan bisa dicari.</string>
+    <string name="find_files_point_private">Inkwell tidak punya akses internet. File Anda tetap di ponsel Anda.</string>
+    <string name="find_files_point_settings">Android menyebutnya Akses semua file. Di layar berikutnya, aktifkan tombol untuk Inkwell. Anda bisa menonaktifkannya kapan saja.</string>
+    <string name="find_files_point_settings_legacy">Android akan meminta izin akses ke file. Anda bisa mencabutnya kapan saja di setelan aplikasi.</string>
+    <string name="action_continue">Lanjutkan</string>
+    <string name="action_not_now">Lain kali</string>
+    <string name="files_sort_by">Urutkan: %1$s</string>
+    <string name="files_none_found">Tidak ada dokumen di ponsel ini.</string>
+    <string name="settings_find_files">Temukan semua dokumen</string>
+    <string name="settings_find_files_on">File menampilkan semua dokumen di ponsel ini</string>
+    <string name="settings_find_files_off">File hanya menampilkan file yang Anda buka di Inkwell</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

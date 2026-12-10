@@ -502,4 +502,18 @@
     <string name="files_col_name">Ad</string>
     <string name="files_col_size">Boyut</string>
     <string name="files_col_date">Tarih</string>
+    <string name="find_files_title">Tüm belgelerinizi bulun</string>
+    <string name="find_files_card_body">Bu telefondaki tüm PDF, Word, Excel ve PowerPoint dosyalarını burada listeleyin.</string>
+    <string name="find_files_turn_on">Aç</string>
+    <string name="find_files_point_list">Bu telefondaki tüm PDF, Word, Excel, PowerPoint ve metin dosyaları tek listede, türe göre ve aranabilir.</string>
+    <string name="find_files_point_private">Inkwell\'in internet erişimi yok. Dosyalarınız telefonunuzda kalır.</string>
+    <string name="find_files_point_settings">Android buna Tüm dosyalara erişim der. Sonraki ekranda Inkwell\'in anahtarını açın. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="find_files_point_settings_legacy">Android, dosyalara erişim izni isteyecek. Bunu istediğiniz zaman uygulama ayarlarından kapatabilirsiniz.</string>
+    <string name="action_continue">Devam</string>
+    <string name="action_not_now">Şimdi değil</string>
+    <string name="files_sort_by">Sırala: %1$s</string>
+    <string name="files_none_found">Bu telefonda belge bulunamadı.</string>
+    <string name="settings_find_files">Tüm belgeleri bul</string>
+    <string name="settings_find_files_on">Dosyalar, bu telefondaki tüm belgeleri listeler</string>
+    <string name="settings_find_files_off">Dosyalar yalnızca Inkwell\'de açtığınız dosyaları listeler</string>
 </resources>

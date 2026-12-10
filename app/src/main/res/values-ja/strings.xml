@@ -479,6 +479,20 @@
     <string name="files_col_name">名前</string>
     <string name="files_col_size">サイズ</string>
     <string name="files_col_date">日付</string>
+    <string name="find_files_title">すべてのドキュメントを探す</string>
+    <string name="find_files_card_body">このスマートフォンにあるすべての PDF、Word、Excel、PowerPoint ファイルをここに表示します。</string>
+    <string name="find_files_turn_on">オンにする</string>
+    <string name="find_files_point_list">このスマートフォンの PDF、Word、Excel、PowerPoint、テキストファイルをすべて 1 つのリストに。種類別で検索もできます。</string>
+    <string name="find_files_point_private">Inkwell はインターネットにアクセスしません。ファイルはスマートフォンから出ません。</string>
+    <string name="find_files_point_settings">Android ではこれを「すべてのファイルへのアクセス」と呼びます。次の画面で Inkwell のスイッチをオンにしてください。いつでもオフにできます。</string>
+    <string name="find_files_point_settings_legacy">Android がファイルへのアクセス許可を求めます。アプリの設定からいつでも取り消せます。</string>
+    <string name="action_continue">続ける</string>
+    <string name="action_not_now">後で</string>
+    <string name="files_sort_by">並べ替え: %1$s</string>
+    <string name="files_none_found">このスマートフォンにドキュメントは見つかりませんでした。</string>
+    <string name="settings_find_files">すべてのドキュメントを探す</string>
+    <string name="settings_find_files_on">ファイルにこのスマートフォンのすべてのドキュメントを表示</string>
+    <string name="settings_find_files_off">ファイルには Inkwell で開いたファイルだけを表示</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

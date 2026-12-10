@@ -76,6 +76,7 @@ class ScreensPreview {
         val c = app.container
         c.settings.setTheme(theme)
         c.settings.setTourSeen(true)
+        c.settings.setFindFilesHidden(false)
         // Data stores outlive a single test in this JVM.
         c.recents.files.first().forEach { c.recents.remove(it.uri) }
         for ((i, n) in listOf("Service Agreement.pdf", "Product Launch.pptx", "Budget 2026.xlsx", "Quarterly Report.docx").withIndex()) {
@@ -189,6 +190,50 @@ class ScreensPreview {
         }
         runBlocking { app.container.settings.setTourSeen(true) }
     }
+
+    /** "Find all documents": the invitation, the explanation and the list of the phone's documents. */
+    private fun findFilesScreens(prefix: String) {
+        ActivityScenario.launch(MainActivity::class.java).also { scenario = it }.use {
+            rule.waitForTag("new_button")
+            rule.onNodeWithTag("tab_files").performClick()
+            rule.waitForTag("find_files_card")
+            shot("${prefix}_4_files_card")
+            rule.onNodeWithTag("find_files_turn_on").performClick()
+            rule.waitForTag("find_files_continue")
+            Thread.sleep(400)
+            shot("${prefix}_4_find_sheet")
+            rule.onNodeWithTag("find_files_sheet_not_now").performClick()
+            rule.waitForIdle()
+            val root = "/storage/emulated/0"
+            val day = 86_400_000L
+            val now = System.currentTimeMillis()
+            app.container.deviceDocs.showForPreview(
+                listOf(
+                    "Download/Lease agreement.pdf" to 482_133L,
+                    "Documents/Thesis draft v3.docx" to 1_204_551L,
+                    "Download/Invoice 0042.pdf" to 88_210L,
+                    "Documents/Household budget.xlsx" to 46_870L,
+                    "WhatsApp/Media/WhatsApp Documents/Team offsite.pptx" to 6_120_334L,
+                    "Download/Boarding pass.pdf" to 152_998L,
+                    "Documents/Meeting notes.md" to 3_412L,
+                    "Download/Price list.csv" to 12_877L,
+                    "Documents/Resume 2026.docx" to 64_310L,
+                    "Download/Tax return 2025.pdf" to 2_331_870L,
+                ).mapIndexed { i, (path, size) ->
+                    com.office.app.data.DeviceDocument("$root/$path", FileKind.detect(path, null)!!, size, now - (i * 2 + 1) * day / 3)
+                },
+            )
+            rule.waitForText("Lease agreement")
+            shot("${prefix}_4_files_phone")
+            rule.onNodeWithTag("files_sort_name").performClick()
+            rule.waitForIdle()
+            shot("${prefix}_4_files_by_name")
+        }
+    }
+
+    @Test fun findFilesDark() { seed(ThemeMode.DARK); findFilesScreens("dark") }
+
+    @Test fun findFilesLight() { seed(ThemeMode.LIGHT); findFilesScreens("light") }
 
     @Test fun moreDark() { seed(ThemeMode.DARK); moreScreens("dark") }
 

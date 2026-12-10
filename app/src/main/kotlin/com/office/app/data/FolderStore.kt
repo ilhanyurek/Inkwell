@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.File
 
 private val Context.folderStore by preferencesDataStore("folders")
 
@@ -75,10 +76,24 @@ class FolderStore(private val context: Context) {
 
     /** Renames a document; returns the new URI or null if the provider does not support it. */
     suspend fun rename(uri: Uri, newName: String): Uri? = withContext(Dispatchers.IO) {
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: return@withContext null)
+            val target = File(file.parentFile, newName)
+            if (newName.isBlank() || newName.contains('/') || target.exists() || !file.renameTo(target)) return@withContext null
+            onPathsChanged?.invoke(listOf(file.path, target.path))
+            return@withContext Uri.fromFile(target)
+        }
         runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, newName) }.getOrNull()
     }
 
     suspend fun delete(uri: Uri): Boolean = withContext(Dispatchers.IO) {
+        if (uri.scheme == "file") {
+            val file = File(uri.path ?: return@withContext false)
+            return@withContext file.delete().also { if (it) onPathsChanged?.invoke(listOf(file.path)) }
+        }
         runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)
     }
+
+    /** Called after files of the phone's storage (file: addresses) were renamed or deleted. */
+    var onPathsChanged: ((List<String>) -> Unit)? = null
 }

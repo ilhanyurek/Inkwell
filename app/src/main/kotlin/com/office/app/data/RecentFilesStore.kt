@@ -41,7 +41,18 @@ class RecentFilesStore(private val context: Context) {
         list.map { if (it.uri == uri) it.copy(pinned = pinned) else it }
     }
 
+    /** Pins or unpins [file]; a file found on the phone that was never opened is added to the list. */
+    suspend fun setPinned(file: RecentFile, pinned: Boolean) = update { list ->
+        if (list.any { it.uri == file.uri }) list.map { if (it.uri == file.uri) it.copy(pinned = pinned) else it }
+        else (listOf(file.copy(pinned = pinned)) + list).take(MAX)
+    }
+
     suspend fun remove(uri: Uri) = update { list -> list.filter { it.uri != uri } }
+
+    /** After a rename: the entry of [old], if there is one, now points at the renamed file. */
+    suspend fun replace(old: Uri, info: FileInfo) = update { list ->
+        list.map { if (it.uri == old) it.copy(uri = info.uri, name = info.name, kind = info.kind ?: it.kind, size = info.size) else it }
+    }
 
     suspend fun clear() = update { list -> list.filter { it.pinned } }
 

@@ -71,7 +71,12 @@ class FileRepository(private val context: Context) {
             ?: resolver.openOutputStream(uri, "w")
             ?: throw FileNotFoundException(uri.toString())
         stream.use { it.write(bytes) }
+        // A file found by "Find all documents": keep its size and date right in Android's media index.
+        if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { onFileWritten?.invoke(it) }
     }
+
+    /** Called after a file of the phone's storage (a file: address) was written. */
+    var onFileWritten: ((String) -> Unit)? = null
 
     /** Copies a document into the cache so APIs needing a seekable file (PdfRenderer) can use it. */
     suspend fun copyToCache(uri: Uri, name: String): File = withContext(Dispatchers.IO) {
