@@ -189,7 +189,12 @@ fun openWithOtherApp(context: Context, uri: Uri, mime: String) {
     }
 }
 
-fun toast(context: Context, message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+/** Shows a short message; safe to call from any thread. */
+fun toast(context: Context, message: String) {
+    val show = { Toast.makeText(context, message, Toast.LENGTH_SHORT).show() }
+    if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) show()
+    else android.os.Handler(android.os.Looper.getMainLooper()).post(show)
+}
 
 /** Divider colour used for hairlines throughout the app. */
 @Composable

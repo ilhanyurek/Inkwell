@@ -349,7 +349,8 @@ fun ToolScreen(
 
     // Recognised text: copy, share or save it as a text or Word file.
     fun saveText(text: String, baseName: String, word: Boolean) {
-        scope.launch {
+        // Opens the save dialog afterwards, which has to happen on the main thread.
+        scope.launch(Dispatchers.Main.immediate) {
             val r = runCatching {
                 withContext(Dispatchers.IO) {
                     val dir = File(workDir, "text-${System.currentTimeMillis()}").apply { mkdirs() }

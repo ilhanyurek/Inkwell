@@ -229,7 +229,7 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
     fun startSystemScanner() {
         val activity = context.findActivity()
         if (scanner == null || activity == null) { ownFlow = true; return }
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             runCatching { scanner.startIntent(activity) }
                 .mapCatching { system.launch(IntentSenderRequest.Builder(it).build()) }
                 .onFailure { ownFlow = true }
@@ -244,7 +244,8 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         }
     }
 
-    suspend fun save(target: Uri) {
+    // Navigates and shows messages at the end, so it keeps to the main thread after each background step.
+    suspend fun save(target: Uri) = withContext(Dispatchers.Main.immediate) {
         val withText = settings?.scanSearchable ?: true
         busy = context.getString(R.string.scan_saving)
         val tmp = File(context.cacheDir, "exports/scan-${System.currentTimeMillis()}.pdf").apply { parentFile?.mkdirs() }
@@ -262,7 +263,7 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         busy = null
         if (!copied) {
             toast(context, context.getString(R.string.error_save_failed))
-            return
+            return@withContext
         }
         problem?.let { toast(context, context.getString(R.string.scan_saved_without_text, ocrErrorText(context, it))) }
         session.clear()
