@@ -1,5 +1,6 @@
 package com.office.app.ui.document
 
+import com.office.app.ui.design.ButtonShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -173,7 +174,7 @@ internal fun TableBar(
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                Button(onClick = onDone, shape = CircleShape, modifier = Modifier.testTag("table_done")) {
+                Button(onClick = onDone, shape = ButtonShape, modifier = Modifier.testTag("table_done")) {
                     Text(stringResource(R.string.pdf_edit_done))
                 }
             }

@@ -97,12 +97,7 @@ fun WelcomeTour(container: AppContainer, onChangeSetting: (SettingKey) -> Unit, 
                 Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 24.dp, end = 8.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
+                com.office.app.ui.home.Wordmark(Modifier.weight(1f), size = 22)
                 if (!last) {
                     TextButton(onClick = onDone, modifier = Modifier.testTag("tour_skip")) { Text(stringResource(R.string.tour_skip)) }
                 }

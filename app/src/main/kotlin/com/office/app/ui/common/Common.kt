@@ -1,5 +1,6 @@
 package com.office.app.ui.common
 
+import com.office.app.ui.design.ButtonShape
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -118,7 +119,7 @@ fun ErrorScreen(message: String, onBack: () -> Unit, detail: String? = null) {
                     modifier = Modifier.padding(top = 8.dp).widthIn(max = 360.dp),
                 )
             }
-            OutlinedButton(onClick = onBack, modifier = Modifier.padding(top = 24.dp)) {
+            OutlinedButton(shape = ButtonShape, onClick = onBack, modifier = Modifier.padding(top = 24.dp)) {
                 Text(stringResource(R.string.action_go_back))
             }
         }
@@ -137,7 +138,7 @@ fun UnsavedChangesDialog(onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: (
         title = { Text(stringResource(R.string.unsaved_title)) },
         text = { Text(stringResource(R.string.unsaved_message)) },
         confirmButton = {
-            androidx.compose.material3.Button(onClick = onSave, modifier = Modifier.testTag("unsaved_save")) {
+            androidx.compose.material3.Button(shape = ButtonShape, onClick = onSave, modifier = Modifier.testTag("unsaved_save")) {
                 Text(stringResource(R.string.action_save))
             }
         },

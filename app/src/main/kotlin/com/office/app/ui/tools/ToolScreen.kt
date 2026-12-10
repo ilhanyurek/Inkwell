@@ -1,5 +1,6 @@
 package com.office.app.ui.tools
 
+import com.office.app.ui.design.ButtonShape
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -357,8 +358,8 @@ fun ToolScreen(
                 Spacer(Modifier.height(20.dp))
                 if (ph.uri != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { onOpen(ph.uri) }) { Text(stringResource(R.string.tool_open_result)) }
-                        OutlinedButton(onClick = { shareUri(context, ph.uri, ph.mime, context.getString(R.string.action_share)) }) {
+                        Button(shape = ButtonShape, onClick = { onOpen(ph.uri) }) { Text(stringResource(R.string.tool_open_result)) }
+                        OutlinedButton(shape = ButtonShape, onClick = { shareUri(context, ph.uri, ph.mime, context.getString(R.string.action_share)) }) {
                             Text(stringResource(R.string.tool_share_result))
                         }
                     }
@@ -394,6 +395,7 @@ fun ToolScreen(
                             Text(stringResource(R.string.tool_working), style = MaterialTheme.typography.bodyMedium)
                         } else {
                             Button(
+                                shape = ButtonShape,
                                 onClick = ::run,
                                 enabled = ready(tool, inputs.size, opts, pageCount),
                                 modifier = Modifier.fillMaxWidth().testTag("tool_run"),
@@ -454,7 +456,7 @@ private fun InputSection(
     val context = LocalContext.current
     val many = tool.input in setOf(ToolInput.PDFS, ToolInput.IMAGES, ToolInput.CAMERA, ToolInput.TWO_PDFS)
     if (inputs.isEmpty() && tool.input != ToolInput.CAMERA) {
-        Button(onClick = if (many) onPickMore else onPickSingle, modifier = Modifier.fillMaxWidth().testTag("tool_pick")) {
+        Button(shape = ButtonShape, onClick = if (many) onPickMore else onPickSingle, modifier = Modifier.fillMaxWidth().testTag("tool_pick")) {
             Text(stringResource(if (tool.input == ToolInput.IMAGES) R.string.tool_choose_images else if (many) R.string.tool_choose_files else R.string.tool_choose_file))
         }
         return
@@ -491,20 +493,20 @@ private fun InputSection(
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             tool.input == ToolInput.CAMERA -> {
-                Button(onClick = onCamera, modifier = Modifier.testTag("tool_camera")) {
+                Button(shape = ButtonShape, onClick = onCamera, modifier = Modifier.testTag("tool_camera")) {
                     Icon(Icons.Outlined.PhotoCamera, null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.tool_scan_add))
                 }
-                OutlinedButton(onClick = onPickMore) { Text(stringResource(R.string.tool_choose_images)) }
+                OutlinedButton(shape = ButtonShape, onClick = onPickMore) { Text(stringResource(R.string.tool_choose_images)) }
             }
-            tool.input == ToolInput.TWO_PDFS -> if (inputs.size < 2) OutlinedButton(onClick = onPickMore) { Text(stringResource(R.string.tool_add_more)) }
-            many -> OutlinedButton(onClick = onPickMore) {
+            tool.input == ToolInput.TWO_PDFS -> if (inputs.size < 2) OutlinedButton(shape = ButtonShape, onClick = onPickMore) { Text(stringResource(R.string.tool_add_more)) }
+            many -> OutlinedButton(shape = ButtonShape, onClick = onPickMore) {
                 Icon(Icons.Default.Add, null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.tool_add_more))
             }
-            else -> OutlinedButton(onClick = onPickSingle) { Text(stringResource(R.string.tool_change_file)) }
+            else -> OutlinedButton(shape = ButtonShape, onClick = onPickSingle) { Text(stringResource(R.string.tool_change_file)) }
         }
     }
 }

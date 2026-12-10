@@ -1,5 +1,6 @@
 package com.office.app.ui.pdf
 
+import com.office.app.ui.design.ButtonShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.filled.FormatBold
@@ -1317,7 +1318,7 @@ private fun EditTextBar(style: PdfTextStyle, onStyle: (PdfTextStyle) -> Unit, on
                 }
             }
             Spacer(Modifier.width(4.dp))
-            androidx.compose.material3.Button(onClick = onDone, shape = CircleShape, modifier = Modifier.testTag("pdf_block_done")) {
+            androidx.compose.material3.Button(onClick = onDone, shape = ButtonShape, modifier = Modifier.testTag("pdf_block_done")) {
                 Text(stringResource(R.string.pdf_edit_done))
             }
         }

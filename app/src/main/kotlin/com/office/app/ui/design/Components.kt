@@ -65,6 +65,9 @@ import com.office.app.ui.theme.LocalAppearance
 /** Corner radius of card groups. */
 val CardRadius = 14.dp
 
+/** Shape of filled and outlined buttons. */
+val ButtonShape = RoundedCornerShape(12.dp)
+
 /** The colour cards are drawn in. */
 @Composable
 fun cardColor(): Color = MaterialTheme.colorScheme.surfaceContainerLow

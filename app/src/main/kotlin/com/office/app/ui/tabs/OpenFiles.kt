@@ -1,5 +1,6 @@
 package com.office.app.ui.tabs
 
+import com.office.app.ui.design.ButtonShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -192,14 +193,14 @@ fun TabOverview(container: AppContainer, onDismiss: () -> Unit, onOpenFile: () -
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = { onDismiss(); onOpenFile() }, shape = CircleShape) {
+                OutlinedButton(onClick = { onDismiss(); onOpenFile() }, shape = ButtonShape) {
                     Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Text(stringResource(R.string.action_open_file), modifier = Modifier.padding(start = 8.dp))
                 }
                 if (tabs.tabs.any { !tabs.isDirty(it.id) }) {
                     OutlinedButton(
                         onClick = { tabs.closeSaved(); onDismiss() },
-                        shape = CircleShape,
+                        shape = ButtonShape,
                         modifier = Modifier.testTag("tabs_close_saved"),
                     ) { Text(stringResource(R.string.tabs_close_saved)) }
                 }

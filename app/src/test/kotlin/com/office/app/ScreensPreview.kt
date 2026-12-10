@@ -159,6 +159,41 @@ class ScreensPreview {
 
     @Test fun dark() { seed(ThemeMode.DARK); homeScreens("dark"); documentScreens("dark") }
 
+    /** The other file types, a tool page and the welcome tour. */
+    private fun moreScreens(prefix: String) {
+        for ((i, name) in listOf("Service Agreement.pdf", "Budget 2026.xlsx", "Product Launch.pptx").withIndex()) {
+            app.container.tabs.tabs.toList().forEach { app.container.tabs.close(it.id) }
+            val uri = sample(name)
+            val intent = Intent(Intent.ACTION_VIEW, uri).setClassName(app, MainActivity::class.java.name)
+            ActivityScenario.launch<MainActivity>(intent).also { scenario = it }.use {
+                rule.waitForTag("tab_count")
+                Thread.sleep(1500)
+                rule.waitForIdle()
+                shot("${prefix}_8_file_$i")
+            }
+        }
+        app.container.tabs.tabs.toList().forEach { app.container.tabs.close(it.id) }
+        ActivityScenario.launch(MainActivity::class.java).also { scenario = it }.use {
+            rule.waitForTag("new_button")
+            rule.onNodeWithTag("tab_tools").performClick()
+            rule.waitForTag("tool_SPLIT")
+            rule.onNodeWithTag("tool_SPLIT").performClick()
+            rule.waitForTag("tool_pick")
+            shot("${prefix}_9_tool")
+        }
+        runBlocking { app.container.settings.setTourSeen(false) }
+        ActivityScenario.launch(MainActivity::class.java).also { scenario = it }.use {
+            rule.waitForTag("tour_next")
+            Thread.sleep(300)
+            shot("${prefix}_10_tour")
+        }
+        runBlocking { app.container.settings.setTourSeen(true) }
+    }
+
+    @Test fun moreDark() { seed(ThemeMode.DARK); moreScreens("dark") }
+
+    @Test fun moreLight() { seed(ThemeMode.LIGHT); moreScreens("light") }
+
     /** A landscape tablet: the side rail on Home, and the open files beside the document. */
     @Test
     @Config(sdk = [34], qualifiers = "w1280dp-h800dp-xhdpi")
