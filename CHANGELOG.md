@@ -2,6 +2,30 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.0.0] - 2026-12-10
+
+### Changed
+- New "Midnight Pro" design: dark first, with a teal accent, new typefaces and bottom navigation with Home, Files, Tools and Settings. A + button creates documents, sheets, slides, scans and files from templates
+- Tablets and foldables show the file list beside the open file
+- Two builds from the same code: the open-source build for GitHub and Zapstore, and a Google Play build. Neither has ads or tracking, and neither connects to the internet
+
+### Added
+- Find all documents (optional): with your permission, Files lists every document on the phone by type, with sorting, search, rename and delete. Without it, Inkwell works as before
+- Scanner: Inkwell's own scanner finds the page corners, lets you adjust them, straightens the page and offers colour, grey and black and white filters. The Play build uses Google's document scanner when it is available
+- Text recognition (OCR) for English and Turkish, on the phone: scans can be saved as searchable PDFs, and the Image to text tool copies the words of a photo or PDF
+- PDF markup: pen, marker, rectangles, ellipses, lines, arrows, text boxes, stamps and an eraser, saved as real PDF annotations that other apps show
+- PDF page grid: drag pages to reorder them, bookmark pages, and reopen a PDF at the last page you read
+- PDF reading: night and sepia page colours, and read aloud with the spoken sentence marked on the page
+- Templates: CV, cover letter, letter, meeting notes, to-do list, invoice, budget and three slide themes, written in the app's language
+- PowerPoint 97-2003 (.ppt): slides open with their text, formatting, pictures, shapes and speaker notes; edit them and save as .pptx
+- RTF documents open, can be edited and are saved as RTF
+- EPUB books: a reader with contents, text size, sepia and night pages, and it remembers where you stopped
+- ZIP archives: browse the folders and open the documents inside
+- App lock with a PIN, and fingerprint or face unlock. You choose when it locks again. With the lock on, the recent apps screen does not show your file
+- Private files: a folder inside Inkwell, behind the app lock, that other apps and file managers cannot see. Its files stay out of the recent files list
+- Home screen widget with Scan, New document and New sheet buttons and your latest files. File names are hidden while the app lock is on
+- In the Play build, Google Play may ask for a rating, but only after several saved files, at most once in 90 days and three times in all
+
 ## [1.5.1] - 2026-12-03
 
 ### Added

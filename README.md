@@ -1,6 +1,6 @@
 # Inkwell
 
-Inkwell is an Android app that opens and edits DOCX, DOC, XLSX, XLS, CSV, PDF, PPTX and OpenDocument files. It is written in Kotlin
+Inkwell is an Android app that opens and edits DOCX, DOC, RTF, XLSX, XLS, CSV, PDF, PPTX, PPT and OpenDocument files, and reads EPUB books and ZIP archives. It is written in Kotlin
 with Jetpack Compose, and its own `core` module reads and writes the file formats without a third-party office library.
 
 ## Features
@@ -11,8 +11,12 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 | **TXT / MD** | ✓ | Plain text; headings, lists and bold/italic in Markdown | TXT / MD, PDF |
 | **XLSX** | ✓ Multiple sheets, styles, number and date formats, charts; keeps merged cells and conditional formatting | Cell editing; bold/italic/colours/fill/borders/alignment/number formats; 50+ formulas incl. VLOOKUP, XLOOKUP, INDEX/MATCH, SUMIFS, dates and TEXT (also under Turkish names such as DÜŞEYARA, ETOPLA, BUGÜN); rows/columns, sort, fill down, sheets, freeze panes, filter | XLSX, CSV, PDF |
 | **CSV / TSV** | ✓ Detects the delimiter and encoding | Spreadsheet editor; typed dates, percentages and amounts become numbers | CSV, XLSX, PDF |
-| **PDF** | ✓ Including password-protected files | Edit the text on the page: tap a paragraph and type, the old text is taken out of the file and the new one uses the paragraph's size, colour and alignment; highlights and notes you can delete later, signatures, form filling, redaction (blur or black box; Inkwell deletes the hidden content from the file), rotate/delete/extract pages, merge, search, select and copy text, table of contents | PDF |
+| **PDF** | ✓ Including password-protected files | Edit the text on the page: tap a paragraph and type, the old text is taken out of the file and the new one uses the paragraph's size, colour and alignment; pen, marker, shapes, arrows, text boxes and stamps saved as real annotations; highlights and notes you can delete later, signatures, form filling, redaction (blur or black box; Inkwell deletes the hidden content from the file), rotate/delete/extract pages, drag pages to reorder, bookmarks, merge, search, select and copy text, table of contents; night and sepia pages, read aloud | PDF |
 | **PPTX** | ✓ Text boxes, images, layouts, speaker notes, presentation mode | Slide text; add, duplicate, move and delete slides; new presentations | PPTX, PDF |
+| **PPT** | ✓ PowerPoint 97-2003: text, formatting, pictures, shapes and speaker notes | Same as PPTX | PPTX (a new copy), PDF |
+| **RTF** | ✓ Formatting, headings, lists, tables | Same editor as DOCX | RTF, PDF |
+| **EPUB** | ✓ Reader with contents, text size, sepia and night pages; remembers your place | | |
+| **ZIP** | ✓ Browse folders and open the documents inside | | Save a copy of any file |
 | **DOC / XLS** | ✓ Word and Excel 97-2003 files: text, formatting, headings, lists, tables, sheets and values | Same editors as DOCX and XLSX | DOCX, XLSX (a new copy), PDF |
 | **ODT / ODS / ODP** | ✓ | Same editors as DOCX and XLSX; ODP is view only | ODT, ODS, PDF |
 
@@ -20,6 +24,11 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
   images, camera scans, Word, Excel, PowerPoint and text to PDF; PDF to images, Word, PowerPoint and text;
   sign, watermark, page numbers, password protect/unlock, redact, crop, fill form, flatten, properties,
   extract images and compare.
+- **Scanner** with corner detection, perspective correction and filters (Google's scanner in the Play build), and text recognition for English and Turkish on the phone: searchable PDFs and image to text.
+- **Templates**: CV, cover letter, letter, meeting notes, to-do list, invoice, budget and three slide themes, in the app's language.
+- **Find all documents** (optional): every document on the phone, by type, with sorting, search, rename and delete.
+- **App lock** with a PIN, fingerprint or face, and **Private files** kept inside the app behind the lock.
+- **Home screen widget** with Scan, New document, New sheet and your latest files.
 - Launcher shortcuts for a new document, a new spreadsheet, scanning, the tools and the last opened file.
 - Undo / redo in every editor.
 - Drafts: Inkwell saves your changes as a draft a few seconds after you type and offers them back after a crash. You can also turn on saving straight to the file.
@@ -27,6 +36,7 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 - 22 interface languages: Turkish, English, Chinese, Hindi, Spanish, French, Arabic, Bengali, Portuguese, Russian, Urdu, Indonesian, German, Japanese, Marathi, Telugu, Tamil, Vietnamese, Filipino, Korean, Persian and Swahili.
 - Several files open at once: Back goes Home and leaves them open, the number in the top bar lists them. Can be turned off in Settings for one file at a time.
 - A short welcome tour on first start shows the main settings, each with a button that opens it, and what you can do with each kind of file. Settings > Show the tour opens it again.
+- Tablet and foldable layout with the file list beside the open file.
 - Light, dark and true black themes, Material You colours; the app icon follows the wallpaper palette and themed icons.
 
 ## Download
@@ -78,11 +88,12 @@ app/    Android app: Compose UI, file access (SAF), PDF (PdfRenderer + PdfBox-An
 
 ## Known limitations
 
-- Legacy .doc and .xls files open with their text, basic formatting and tables, and are saved as .docx/.xlsx; pictures and headers of .doc files are not shown yet. Legacy .ppt is not supported.
+- Legacy .doc and .xls files open with their text, basic formatting and tables, and are saved as .docx/.xlsx; pictures and headers of .doc files are not shown yet. Legacy .ppt files lose charts, OLE objects and animations, and pictures stored as WMF/EMF are left out.
 - DOCX equations are kept but not editable in the app.
 - PDF text editing works on one paragraph at a time; the edited paragraph takes a single style and justified text becomes left-aligned. Scanned pages have no text to edit.
 - XLSX charts are kept but not shown; formulas the app does not know show the value Excel last saved.
 - PPTX: only text can be edited; shapes and images are kept as they are.
+- EPUB books are read only; fixed-layout books flow as text.
 
 ## License
 

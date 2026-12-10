@@ -1,6 +1,6 @@
 Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenleyemediği kısımlara, örneğin grafiklere ve denklemlere dokunmaz.
 
-<b>Belgeler (DOCX, DOC, ODT, TXT, Markdown)</b>
+<b>Belgeler (DOCX, DOC, RTF, ODT, TXT, Markdown)</b>
 • Kalın, italik, altı çizili, başlıklar, listeler, alıntılar, hizalama, bul ve değiştir
 • Tablolar, resimler ve üst bilgiler dosyadaki gibi, beyaz sayfada görünür; tabloları düzenleyin, yeni tablo ve resim ekleyin
 • Kaydederken bağlantılar, denklemler ve stiller korunur
@@ -15,17 +15,34 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 
 <b>PDF</b>
 • Sayfadaki metni düzenleyin: bir paragrafa dokunup yazın, eski metin dosyadan silinir
+• Kalem, fosforlu kalem, şekiller, oklar, metin kutuları ve damgalar, gerçek PDF notu olarak kaydedilir
 • Sonradan silinebilen vurgular ve notlar
 • İmzanızı çizip sayfaya yerleştirme
 • Form doldurma
 • Karartma: sayfanın bir kısmını bulanıklaştırın veya siyahla kapatın, Inkwell gizlenen içeriği dosyadan siler
 • Metin seçip kopyalama, içindekilerden sayfaya gitme
+• Sayfa ızgarası: sürükleyerek sayfa sıralama, yer imleri, kaldığınız sayfadan açma
+• Gece ve sepya sayfa, okunan cümleyi işaretleyerek sesli okuma
 • Sayfa döndürme, silme ve ayırma, dosya birleştirme, arama, parolalı dosyalar
 
-<b>Sunumlar (PPTX, ODP)</b>
+<b>Sunumlar (PPTX, PPT, ODP)</b>
 • Konuşmacı notlarıyla görüntüleme ve sunma
 • Slayt metnini düzenleme; slayt ekleme, çoğaltma, taşıma ve silme
 • Yeni sunum oluşturma ve PDF olarak dışa aktarma
+• Eski PowerPoint (.ppt) dosyaları metin, resim ve notlarıyla açılır, .pptx olarak kaydedilir
+
+<b>Tarama ve şablonlar</b>
+• Sayfa kenarlarını bulan, düzleştiren, renkli, gri veya siyah beyaz filtreli tarayıcı
+• Telefonda metin tanıma: aranabilir PDF ve resimden metne
+• Şablonlar: özgeçmiş, ön yazı, mektup, toplantı notu, yapılacaklar, fatura, bütçe ve slayt temaları
+
+<b>Kitaplar ve arşivler</b>
+• İçindekiler, yazı boyutu, sepya ve gece sayfalı EPUB okuyucu; kaldığınız yeri hatırlar
+• ZIP arşivlerini ve içlerindeki belgeleri açma
+
+<b>Gizlilik</b>
+• PIN, parmak izi veya yüzle uygulama kilidi
+• Başka uygulamaların göremediği, Inkwell içinde saklanan gizli dosyalar
 
 <b>Araçlar</b>
 • İnternetsiz çalışan 29 araç: birleştirme, ayırma, sayfa düzenleme, döndürme ve silme
@@ -35,11 +52,12 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 • Filigran, sayfa numarası, parola koyma ve kaldırma, kırpma, düzleştirme, özellikler, resim çıkarma, iki PDF'i karşılaştırma
 
 <b>Ayrıca</b>
-• Yeni dosya, tarama ve son dosya için başlatıcı kısayolları
+• Telefondaki tüm belgeleri türüne göre bulma (isteğe bağlı)
+• Ana ekran widget'ı; yeni dosya, tarama ve son dosya için başlatıcı kısayolları
 • Aynı anda birden çok dosya açık kalabilir, isterseniz tek dosya
 • İlk açılışta kısa bir tanıtım önemli ayarları ve her düzenleyicinin neler yapabildiğini gösterir
 • Her yerde geri al ve yinele
 • Taslaklar otomatik kaydedilir, çökme sonrası geri yüklenir
-• Klasörler sekmesi, küçük resim ızgarası, sabitlenmiş ve son dosyalar
+• Klasörler, küçük resim ızgarası, sabitlenmiş ve son dosyalar, tablet düzeni
 • 22 dil, açık, koyu ve tam siyah tema, duvar kâğıdına uyan simge
 • Ücretsiz ve açık kaynak (GPL-3.0), reklam ve takip içermez
