@@ -41,6 +41,7 @@ class AppContainer(app: Application) {
     val reading = com.office.app.data.ReadingStore(app)
     val lock = com.office.app.data.AppLock(app)
     val privateFiles = com.office.app.data.PrivateFiles(app)
+    val review = com.office.app.data.ReviewPrompt(app)
 
     /** Outlives screens, so drafts can still be written while an editor is closing. */
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
@@ -49,7 +50,7 @@ class AppContainer(app: Application) {
     val deviceDocs = com.office.app.data.DeviceDocuments(app, appScope)
 
     init {
-        files.onFileWritten = { deviceDocs.notifyChanged(it) }
+        files.onFileWritten = { deviceDocs.notifyChanged(it); review.positiveMoment() }
         folders.onPathsChanged = { deviceDocs.notifyChanged(*it.toTypedArray()) }
         // One file at a time unless the user keeps several open. Then the files open when the app was last
         // closed are not brought back.

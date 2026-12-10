@@ -146,6 +146,15 @@ fun HomeScreen(
         if (requestedTab != null) { tab = requestedTab; onTabRequestHandled() }
     }
     BackHandler(enabled = tab != ShellTab.HOME) { tab = ShellTab.HOME }
+    // Back on the home screen after work went well: Google Play may ask for a rating (Play build only).
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+    val locked by container.lock.locked.collectAsStateWithLifecycle()
+    LaunchedEffect(locked) {
+        if (!locked && activity != null) {
+            kotlinx.coroutines.delay(1500)
+            container.review.maybeAsk(activity)
+        }
+    }
     var showCreate by rememberSaveable { mutableStateOf(false) }
 
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->

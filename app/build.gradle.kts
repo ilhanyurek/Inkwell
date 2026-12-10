@@ -94,6 +94,8 @@ android {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
                 it.maxHeapSize = "3g"
+                // The screen previews are heavy; a fresh JVM every few classes keeps them from slowing to a timeout.
+                it.forkEvery = 5
                 // Extra local files to render in the screen previews (never committed).
                 it.systemProperty("screens.extra", (findProperty("screensExtra") as String?).orEmpty())
             }
