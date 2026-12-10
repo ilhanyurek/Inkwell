@@ -733,4 +733,27 @@
     <string name="archive_unsupported">Inkwell can\'t open this kind of file. Save a copy to open it in another app.</string>
     <string name="archive_save_copy">Save a copy</string>
     <string name="archive_read_failed">This file could not be read. It may be protected with a password.</string>
+    <string name="settings_security">Security</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_desc">Ask for a PIN when Inkwell opens</string>
+    <string name="app_lock_on">App lock is on</string>
+    <string name="app_lock_change_pin">Change PIN</string>
+    <string name="app_lock_biometric">Unlock with fingerprint or face</string>
+    <string name="app_lock_timeout">Lock again</string>
+    <string name="lock_now">At once</string>
+    <string name="lock_1_min">1 min</string>
+    <string name="lock_5_min">5 min</string>
+    <string name="lock_15_min">15 min</string>
+    <string name="lock_title">Unlock Inkwell</string>
+    <string name="lock_use_pin">Use PIN</string>
+    <string name="lock_use_biometric">Use fingerprint or face</string>
+    <string name="pin_create">Choose a PIN</string>
+    <string name="pin_confirm">Enter the PIN again</string>
+    <string name="pin_current">Enter your PIN</string>
+    <string name="pin_hint">4 to 8 digits</string>
+    <string name="pin_mismatch">The PINs don\'t match. Try again.</string>
+    <string name="pin_wrong">Wrong PIN</string>
+    <string name="pin_wait">Too many tries. Try again in %1$d s.</string>
+    <string name="pin_delete">Delete</string>
+    <string name="pin_ok">OK</string>
 </resources>

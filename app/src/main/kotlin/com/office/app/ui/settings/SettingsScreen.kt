@@ -27,6 +27,11 @@ import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Tab
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Password
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Timer
+import com.office.app.ui.common.toast
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -213,6 +218,8 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
                 FindFilesSheet(onContinue = { explainFind = false; requestFind() }, onDismiss = { explainFind = false })
             }
 
+            SecuritySection(container)
+
             SectionHeader(stringResource(R.string.settings_language))
             val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
             CardGroup(Modifier.anchor(SettingKey.LANGUAGE)) {
@@ -326,3 +333,79 @@ private val LANGUAGES = listOf(
     listOf("fa") to "فارسی",
     listOf("sw") to "Kiswahili",
 )
+
+/** App lock: on/off with a PIN, change PIN, fingerprint or face, and when to lock again. */
+@Composable
+private fun SecuritySection(container: AppContainer) {
+    val lock = container.lock
+    val version by lock.version.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var dialog by remember { mutableStateOf<String?>(null) }
+    val enabled = remember(version) { lock.enabled }
+    SectionHeader(stringResource(R.string.settings_security))
+    CardGroup {
+        SwitchRow(
+            title = stringResource(R.string.app_lock),
+            subtitle = stringResource(R.string.app_lock_desc),
+            checked = enabled,
+            icon = Icons.Outlined.Lock,
+            onChange = { on -> dialog = if (on) "create" else "disable" },
+            modifier = Modifier.testTag("setting_app_lock"),
+        )
+        if (enabled) {
+            CardDivider()
+            ListRow(
+                title = stringResource(R.string.app_lock_change_pin),
+                leading = { IconTile(Icons.Outlined.Password) },
+                onClick = { dialog = "change" },
+                modifier = Modifier.testTag("setting_change_pin"),
+            )
+            if (com.office.app.ui.lock.canUseBiometric(context)) {
+                CardDivider()
+                SwitchRow(
+                    title = stringResource(R.string.app_lock_biometric),
+                    checked = remember(version) { lock.biometric },
+                    icon = Icons.Outlined.Fingerprint,
+                    onChange = { lock.biometric = it },
+                )
+            }
+            CardDivider(inset = 0.dp)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(Icons.Outlined.Timer)
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(R.string.app_lock_timeout), style = MaterialTheme.typography.bodyLarge)
+                }
+                Spacer(Modifier.height(10.dp))
+                val timeouts = com.office.app.data.AppLock.Timeout.entries
+                SegmentedPills(
+                    options = timeouts.map {
+                        stringResource(
+                            when (it) {
+                                com.office.app.data.AppLock.Timeout.IMMEDIATELY -> R.string.lock_now
+                                com.office.app.data.AppLock.Timeout.ONE_MINUTE -> R.string.lock_1_min
+                                com.office.app.data.AppLock.Timeout.FIVE_MINUTES -> R.string.lock_5_min
+                                com.office.app.data.AppLock.Timeout.FIFTEEN_MINUTES -> R.string.lock_15_min
+                            },
+                        )
+                    },
+                    selected = timeouts.indexOf(remember(version) { lock.timeout }),
+                    onSelect = { lock.timeout = timeouts[it] },
+                    testTags = timeouts.map { "lock_timeout_${it.name.lowercase()}" },
+                )
+            }
+        }
+    }
+    when (dialog) {
+        "create" -> com.office.app.ui.lock.PinDialog(verify = null, onDismiss = { dialog = null }) { pin ->
+            lock.setPin(pin)
+            dialog = null
+            toast(context, context.getString(R.string.app_lock_on))
+        }
+        "disable" -> com.office.app.ui.lock.PinDialog(verify = lock::check, onDismiss = { dialog = null }) {
+            lock.disable()
+            dialog = null
+        }
+        "change" -> com.office.app.ui.lock.PinDialog(verify = lock::check, onDismiss = { dialog = null }) { dialog = "create" }
+    }
+}

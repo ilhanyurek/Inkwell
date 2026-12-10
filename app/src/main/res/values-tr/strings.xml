@@ -732,4 +732,27 @@
     <string name="archive_unsupported">Inkwell bu tür dosyaları açamıyor. Başka bir uygulamada açmak için bir kopyasını kaydedin.</string>
     <string name="archive_save_copy">Kopyasını kaydet</string>
     <string name="archive_read_failed">Bu dosya okunamadı. Parolayla korunuyor olabilir.</string>
+    <string name="settings_security">Güvenlik</string>
+    <string name="app_lock">Uygulama kilidi</string>
+    <string name="app_lock_desc">Inkwell açılırken PIN sorulsun</string>
+    <string name="app_lock_on">Uygulama kilidi açık</string>
+    <string name="app_lock_change_pin">PIN\'i değiştir</string>
+    <string name="app_lock_biometric">Parmak izi veya yüzle aç</string>
+    <string name="app_lock_timeout">Yeniden kilitle</string>
+    <string name="lock_now">Hemen</string>
+    <string name="lock_1_min">1 dk</string>
+    <string name="lock_5_min">5 dk</string>
+    <string name="lock_15_min">15 dk</string>
+    <string name="lock_title">Inkwell kilidini aç</string>
+    <string name="lock_use_pin">PIN kullan</string>
+    <string name="lock_use_biometric">Parmak izi veya yüz kullan</string>
+    <string name="pin_create">Bir PIN seçin</string>
+    <string name="pin_confirm">PIN\'i tekrar girin</string>
+    <string name="pin_current">PIN\'inizi girin</string>
+    <string name="pin_hint">4 ile 8 rakam</string>
+    <string name="pin_mismatch">PIN\'ler eşleşmiyor. Tekrar deneyin.</string>
+    <string name="pin_wrong">Yanlış PIN</string>
+    <string name="pin_wait">Çok fazla deneme. %1$d sn sonra tekrar deneyin.</string>
+    <string name="pin_delete">Sil</string>
+    <string name="pin_ok">Tamam</string>
 </resources>
