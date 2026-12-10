@@ -27,7 +27,10 @@ class PdfPagesTest {
 
     private val app get() = targetContext.applicationContext as OfficeApp
 
-    private fun clearReading() = targetContext.getSharedPreferences("reading", 0).edit().clear().commit()
+    private fun clearReading() {
+        targetContext.getSharedPreferences("reading", 0).edit().clear().commit()
+        targetContext.getSharedPreferences("reading_settings", 0).edit().clear().commit()
+    }
 
     @Before
     fun setUp() {
@@ -73,6 +76,33 @@ class PdfPagesTest {
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("pdf_page_grid")).fetchSemanticsNodes().isEmpty() }
             rule.onNodeWithContentDescription(str(R.string.action_undo)).performClick()
             rule.waitUntil(15_000) { app.container.reading.get(uri).bookmarks == listOf(1) }
+        }
+    }
+
+    @Test
+    fun pageColourIsRememberedAndReadAloudHasControls() = rule.explainFailure {
+        val file = Fixtures.asset("form.pdf")
+        ActivityScenario.launch<MainActivity>(Fixtures.viewIntent(file, "application/pdf")).use {
+            rule.waitForText(str(R.string.pdf_page_of, 1, 2))
+            rule.onNodeWithContentDescription(str(R.string.action_more)).performClick()
+            rule.onNodeWithTag("pdf_page_color").performClick()
+            rule.onNodeWithTag("pdf_page_color_night").performClick()
+            assertEquals("NIGHT", app.container.reading.pageColor)
+            rule.waitForIdle()
+            rule.screenshot("35_pdf_night")
+
+            rule.onNodeWithContentDescription(str(R.string.action_more)).performClick()
+            rule.onNodeWithTag("pdf_read_aloud").performClick()
+            // With a speech engine the sentence being read is marked; without one the controls go away again.
+            rule.waitUntil(20_000) {
+                rule.onAllNodes(hasTestTag("pdf_reading")).fetchSemanticsNodes().isNotEmpty() ||
+                    rule.onAllNodes(hasTestTag("pdf_read_bar")).fetchSemanticsNodes().isEmpty()
+            }
+            if (rule.onAllNodes(hasTestTag("pdf_read_bar")).fetchSemanticsNodes().isNotEmpty()) {
+                rule.screenshot("36_pdf_read_aloud")
+                rule.onNodeWithContentDescription(str(R.string.pdf_read_stop)).performClick()
+                rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("pdf_read_bar")).fetchSemanticsNodes().isEmpty() }
+            }
         }
     }
 }

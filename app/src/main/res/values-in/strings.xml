@@ -600,6 +600,19 @@
     <string name="pdf_page_move_earlier">Pindahkan ke depan</string>
     <string name="pdf_page_move_later">Pindahkan ke belakang</string>
     <string name="pdf_resumed">Kembali ke halaman %1$d</string>
+    <string name="pdf_read_aloud">Bacakan</string>
+    <string name="pdf_read_pause">Jeda</string>
+    <string name="pdf_read_previous">Kalimat sebelumnya</string>
+    <string name="pdf_read_next">Kalimat berikutnya</string>
+    <string name="pdf_read_speed">Kecepatan membaca</string>
+    <string name="pdf_read_stop">Berhenti membaca</string>
+    <string name="pdf_read_no_engine">Fitur bacakan memerlukan mesin teks ke ucapan. Anda bisa menambahkannya di setelan ponsel.</string>
+    <string name="pdf_read_finished">Selesai membaca</string>
+    <string name="pdf_page_color">Warna halaman</string>
+    <string name="pdf_page_color_normal">Normal</string>
+    <string name="pdf_page_color_night">Malam</string>
+    <string name="pdf_page_color_sepia">Sepia</string>
+    <string name="pdf_read_no_text">Tidak ada teks untuk dibaca di halaman ini. Mungkin ini gambar hasil pindaian teks.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

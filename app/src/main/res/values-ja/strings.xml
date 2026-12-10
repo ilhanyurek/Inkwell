@@ -600,6 +600,19 @@
     <string name="pdf_page_move_earlier">前へ移動</string>
     <string name="pdf_page_move_later">後ろへ移動</string>
     <string name="pdf_resumed">%1$d ページに戻りました</string>
+    <string name="pdf_read_aloud">読み上げ</string>
+    <string name="pdf_read_pause">一時停止</string>
+    <string name="pdf_read_previous">前の文</string>
+    <string name="pdf_read_next">次の文</string>
+    <string name="pdf_read_speed">読み上げ速度</string>
+    <string name="pdf_read_stop">読み上げを停止</string>
+    <string name="pdf_read_no_engine">読み上げには音声合成エンジンが必要です。端末の設定から追加できます。</string>
+    <string name="pdf_read_finished">読み上げが終わりました</string>
+    <string name="pdf_page_color">ページの色</string>
+    <string name="pdf_page_color_normal">標準</string>
+    <string name="pdf_page_color_night">夜間</string>
+    <string name="pdf_page_color_sepia">セピア</string>
+    <string name="pdf_read_no_text">これらのページには読み上げるテキストがありません。スキャンした画像の可能性があります。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

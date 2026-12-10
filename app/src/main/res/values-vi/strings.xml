@@ -600,6 +600,19 @@
     <string name="pdf_page_move_earlier">Chuyển lên trước</string>
     <string name="pdf_page_move_later">Chuyển ra sau</string>
     <string name="pdf_resumed">Đã quay lại trang %1$d</string>
+    <string name="pdf_read_aloud">Đọc to</string>
+    <string name="pdf_read_pause">Tạm dừng</string>
+    <string name="pdf_read_previous">Câu trước</string>
+    <string name="pdf_read_next">Câu tiếp</string>
+    <string name="pdf_read_speed">Tốc độ đọc</string>
+    <string name="pdf_read_stop">Dừng đọc</string>
+    <string name="pdf_read_no_engine">Đọc to cần một công cụ chuyển văn bản thành giọng nói. Bạn có thể thêm trong cài đặt điện thoại.</string>
+    <string name="pdf_read_finished">Đã đọc xong</string>
+    <string name="pdf_page_color">Màu trang</string>
+    <string name="pdf_page_color_normal">Bình thường</string>
+    <string name="pdf_page_color_night">Ban đêm</string>
+    <string name="pdf_page_color_sepia">Nâu đỏ</string>
+    <string name="pdf_read_no_text">Không có văn bản để đọc trên các trang này. Có thể đây là ảnh quét của văn bản.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

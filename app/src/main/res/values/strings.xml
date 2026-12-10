@@ -628,4 +628,17 @@
     <string name="pdf_page_move_earlier">Move earlier</string>
     <string name="pdf_page_move_later">Move later</string>
     <string name="pdf_resumed">Back to page %1$d</string>
+    <string name="pdf_read_aloud">Read aloud</string>
+    <string name="pdf_read_pause">Pause</string>
+    <string name="pdf_read_previous">Previous sentence</string>
+    <string name="pdf_read_next">Next sentence</string>
+    <string name="pdf_read_speed">Reading speed</string>
+    <string name="pdf_read_stop">Stop reading</string>
+    <string name="pdf_read_no_engine">Read aloud needs a text-to-speech engine. You can add one in the phone\'s settings.</string>
+    <string name="pdf_read_no_text">There is no text to read on these pages. They may be scanned pictures of text.</string>
+    <string name="pdf_read_finished">Finished reading</string>
+    <string name="pdf_page_color">Page colour</string>
+    <string name="pdf_page_color_normal">Normal</string>
+    <string name="pdf_page_color_night">Night</string>
+    <string name="pdf_page_color_sepia">Sepia</string>
 </resources>

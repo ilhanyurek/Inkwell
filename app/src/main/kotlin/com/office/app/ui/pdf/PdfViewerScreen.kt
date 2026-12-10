@@ -1,5 +1,13 @@
 package com.office.app.ui.pdf
 
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.graphics.asComposeColorFilter
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -216,6 +224,29 @@ fun PdfViewerScreen(
     var selection by remember { mutableStateOf<TextSelection?>(null) }
     var showOutline by remember { mutableStateOf(false) }
     var showPages by remember { mutableStateOf(false) }
+    var showPageColor by remember { mutableStateOf(false) }
+    var pageColor by remember { mutableStateOf(runCatching { PageColor.valueOf(container.reading.pageColor) }.getOrDefault(PageColor.NORMAL)) }
+    val readProblems = mapOf(
+        ReadAloud.Problem.NO_ENGINE to stringResource(R.string.pdf_read_no_engine),
+        ReadAloud.Problem.NO_TEXT to stringResource(R.string.pdf_read_no_text),
+        ReadAloud.Problem.FINISHED to stringResource(R.string.pdf_read_finished),
+    )
+    val currentProblems by rememberUpdatedState(readProblems)
+    val readAloud = remember {
+        ReadAloud(
+            context = context,
+            scope = scope,
+            sentencesOf = { p -> Sentences.of(p, vm.words(p)) },
+            pageCount = { vm.pageSizes.size },
+            onProblem = { toast(context, currentProblems.getValue(it)) },
+        ).also { it.changeRate(container.reading.readingRate) }
+    }
+    DisposableEffect(Unit) { onDispose { readAloud.shutdown() } }
+    // Keep the sentence being read in view.
+    LaunchedEffect(readAloud.current?.page) {
+        val page = readAloud.current?.page ?: return@LaunchedEffect
+        if (listState.layoutInfo.visibleItemsInfo.none { it.index == page }) listState.animateScrollToItem(page)
+    }
     var resumed by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<BlockEdit?>(null) }
     val noTextMsg = stringResource(R.string.pdf_edit_text_none)
@@ -355,6 +386,16 @@ fun PdfViewerScreen(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.pdf_contents)) }, onClick = { menuOpen = false; showOutline = true })
                                 }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.pdf_go_to_page)) }, onClick = { menuOpen = false; showGoTo = true })
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pdf_read_aloud)) },
+                                    onClick = { menuOpen = false; chooseTool(Tool.VIEW); readAloud.start(currentPage) },
+                                    modifier = Modifier.testTag("pdf_read_aloud"),
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pdf_page_color)) },
+                                    onClick = { menuOpen = false; showPageColor = true },
+                                    modifier = Modifier.testTag("pdf_page_color"),
+                                )
                                 DropdownMenuItem(text = { Text(stringResource(R.string.pdf_rotate_page)) }, onClick = { menuOpen = false; vm.rotate(currentPage, 90) })
                                 if (vm.pageSizes.size > 1) {
                                     DropdownMenuItem(text = { Text(stringResource(R.string.pdf_delete_page)) }, onClick = { menuOpen = false; vm.deletePage(currentPage) })
@@ -442,6 +483,15 @@ fun PdfViewerScreen(
                     onClear = { redactions.clear() },
                     onCancel = { redactions.clear(); chooseTool(Tool.VIEW) },
                     onApply = { confirmRedact = true },
+                )
+                readAloud.active && tool == Tool.VIEW -> ReadAloudBar(
+                    speaking = readAloud.speaking,
+                    rate = readAloud.rate,
+                    onPlay = { if (readAloud.speaking) readAloud.pause() else readAloud.resume() },
+                    onPrevious = readAloud::previous,
+                    onNext = readAloud::next,
+                    onRate = { r -> readAloud.changeRate(r); container.reading.readingRate = r },
+                    onStop = readAloud::stop,
                 )
                 tool == Tool.ANNOTATE -> MarkOptionsBar(
                     tool = markTool,
@@ -554,6 +604,8 @@ fun PdfViewerScreen(
                                     onEditOutside = ::applyEdit,
                                     onNoText = { toast(context, noTextMsg) },
                                     onDoubleTap = { scale = if (scale > 1.05f) 1f else 2f },
+                                    pageColor = pageColor,
+                                    reading = readAloud.current?.takeIf { it.page == index }?.words.orEmpty(),
                                 )
                             }
                         }
@@ -631,6 +683,13 @@ fun PdfViewerScreen(
             store = vm.signatures,
             onPick = { bmp -> signature = bmp; placement = Placement(page, point, 0.3f); pickSignatureAt = null },
             onDismiss = { pickSignatureAt = null },
+        )
+    }
+    if (showPageColor) {
+        PageColorDialog(
+            selected = pageColor,
+            onPick = { c -> pageColor = c; container.reading.pageColor = c.name; showPageColor = false },
+            onDismiss = { showPageColor = false },
         )
     }
     if (showPages) {
@@ -764,6 +823,8 @@ private fun PdfPage(
     onEditOutside: () -> Unit,
     onNoText: () -> Unit,
     onDoubleTap: () -> Unit,
+    pageColor: PageColor = PageColor.NORMAL,
+    reading: List<PdfWord> = emptyList(),
 ) {
     val (pw, ph) = vm.pageSizes.getOrNull(index) ?: (612 to 792)
     val blocks by produceState<List<PdfTextBlock>?>(null, index, vm.version, tool) {
@@ -817,6 +878,7 @@ private fun PdfPage(
             .width(width)
             .testTag("pdf_page_$index")
             .aspectRatio(pw.toFloat() / ph)
+            .then(pageColor.matrix()?.let { m -> Modifier.recolored(m) } ?: Modifier)
             .background(Color.White)
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             .then(
@@ -987,6 +1049,19 @@ private fun PdfPage(
                 eraser?.let { e ->
                     drawCircle(scheme.primary.copy(alpha = 0.18f), eraserRadius, e)
                     drawCircle(scheme.primary, eraserRadius, e, style = Stroke(1.5f * density.density))
+                }
+            }
+        }
+        if (reading.isNotEmpty()) {
+            val readColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+            Canvas(Modifier.fillMaxSize().testTag("pdf_reading")) {
+                MarkHits.lineBoxes(reading).forEach { b ->
+                    drawRoundRect(
+                        readColor,
+                        Offset(b.left * size.width - 2f, b.top * size.height),
+                        Size((b.right - b.left) * size.width + 4f, (b.bottom - b.top) * size.height),
+                        androidx.compose.ui.geometry.CornerRadius(4f),
+                    )
                 }
             }
         }
@@ -1540,6 +1615,95 @@ private fun EditTextBar(style: PdfTextStyle, onStyle: (PdfTextStyle) -> Unit, on
             androidx.compose.material3.Button(onClick = onDone, shape = ButtonShape, modifier = Modifier.testTag("pdf_block_done")) {
                 Text(stringResource(R.string.pdf_edit_done))
             }
+        }
+    }
+}
+
+/** Draws the content through [matrix], so the page and the marks on it change colour together. */
+private fun Modifier.recolored(matrix: android.graphics.ColorMatrix): Modifier = drawWithContent {
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(matrix).asComposeColorFilter()
+    }
+    drawIntoCanvas { it.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, size), paint) }
+    drawContent()
+    drawIntoCanvas { it.restore() }
+}
+
+@Composable
+private fun PageColorDialog(selected: PageColor, onPick: (PageColor) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.pdf_page_color)) },
+        text = {
+            Column {
+                PageColor.entries.forEach { c ->
+                    val label = stringResource(
+                        when (c) {
+                            PageColor.NORMAL -> R.string.pdf_page_color_normal
+                            PageColor.NIGHT -> R.string.pdf_page_color_night
+                            PageColor.SEPIA -> R.string.pdf_page_color_sepia
+                        },
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = c == selected, role = androidx.compose.ui.semantics.Role.RadioButton) { onPick(c) }
+                            .padding(vertical = 10.dp)
+                            .testTag("pdf_page_color_" + c.name.lowercase()),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.material3.RadioButton(selected = c == selected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Box(
+                            Modifier
+                                .size(28.dp, 36.dp)
+                                .then(c.matrix()?.let { Modifier.recolored(it) } ?: Modifier)
+                                .background(Color.White)
+                                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                            contentAlignment = Alignment.Center,
+                        ) { Text("Aa", color = Color.Black, style = MaterialTheme.typography.labelMedium) }
+                        Spacer(Modifier.width(12.dp))
+                        Text(label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+    )
+}
+
+private val ReadRates = listOf(0.75f, 1f, 1.25f, 1.5f, 2f)
+
+@Composable
+private fun ReadAloudBar(
+    speaking: Boolean,
+    rate: Float,
+    onPlay: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onRate: (Float) -> Unit,
+    onStop: () -> Unit,
+) {
+    com.office.app.ui.design.FloatingBar(Modifier.navigationBarsPadding().testTag("pdf_read_bar")) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onPrevious) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.pdf_read_previous)) }
+            androidx.compose.material3.FilledIconButton(onClick = onPlay, modifier = Modifier.testTag("pdf_read_play")) {
+                Icon(
+                    if (speaking) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (speaking) R.string.pdf_read_pause else R.string.pdf_read_aloud),
+                )
+            }
+            IconButton(onClick = onNext) { Icon(Icons.Default.SkipNext, stringResource(R.string.pdf_read_next)) }
+            Spacer(Modifier.weight(1f))
+            val speed = stringResource(R.string.pdf_read_speed)
+            TextButton(
+                onClick = { onRate(ReadRates[(ReadRates.indexOfFirst { it >= rate - 0.01f }.coerceAtLeast(0) + 1) % ReadRates.size]) },
+                modifier = Modifier.semantics { contentDescription = speed },
+            ) { Text("${"%.2f".format(java.util.Locale.ROOT, rate).trimEnd('0').trimEnd('.')}×") }
+            IconButton(onClick = onStop) { Icon(Icons.Default.Close, stringResource(R.string.pdf_read_stop)) }
         }
     }
 }

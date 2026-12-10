@@ -600,6 +600,19 @@
     <string name="pdf_page_move_earlier">前移</string>
     <string name="pdf_page_move_later">后移</string>
     <string name="pdf_resumed">已回到第 %1$d 页</string>
+    <string name="pdf_read_aloud">朗读</string>
+    <string name="pdf_read_pause">暂停</string>
+    <string name="pdf_read_previous">上一句</string>
+    <string name="pdf_read_next">下一句</string>
+    <string name="pdf_read_speed">朗读速度</string>
+    <string name="pdf_read_stop">停止朗读</string>
+    <string name="pdf_read_no_engine">朗读需要文字转语音引擎，可在手机设置中添加。</string>
+    <string name="pdf_read_finished">朗读完毕</string>
+    <string name="pdf_page_color">页面颜色</string>
+    <string name="pdf_page_color_normal">正常</string>
+    <string name="pdf_page_color_night">夜间</string>
+    <string name="pdf_page_color_sepia">护眼棕</string>
+    <string name="pdf_read_no_text">这些页面上没有可朗读的文字，可能是扫描的文字图片。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

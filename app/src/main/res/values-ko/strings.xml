@@ -600,6 +600,19 @@
     <string name="pdf_page_move_earlier">앞으로 이동</string>
     <string name="pdf_page_move_later">뒤로 이동</string>
     <string name="pdf_resumed">%1$d페이지로 돌아왔습니다</string>
+    <string name="pdf_read_aloud">소리 내어 읽기</string>
+    <string name="pdf_read_pause">일시중지</string>
+    <string name="pdf_read_previous">이전 문장</string>
+    <string name="pdf_read_next">다음 문장</string>
+    <string name="pdf_read_speed">읽기 속도</string>
+    <string name="pdf_read_stop">읽기 중지</string>
+    <string name="pdf_read_no_engine">소리 내어 읽으려면 TTS 엔진이 필요합니다. 휴대전화 설정에서 추가할 수 있습니다.</string>
+    <string name="pdf_read_finished">읽기를 마쳤습니다</string>
+    <string name="pdf_page_color">페이지 색</string>
+    <string name="pdf_page_color_normal">기본</string>
+    <string name="pdf_page_color_night">야간</string>
+    <string name="pdf_page_color_sepia">세피아</string>
+    <string name="pdf_read_no_text">이 페이지에는 읽을 텍스트가 없습니다. 텍스트를 스캔한 이미지일 수 있습니다.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

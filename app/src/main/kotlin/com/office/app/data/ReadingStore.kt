@@ -14,6 +14,17 @@ class ReadingStore(context: Context) {
     data class Place(val page: Int, val bookmarks: List<Int>)
 
     private val prefs = context.getSharedPreferences("reading", Context.MODE_PRIVATE)
+    private val settings = context.getSharedPreferences("reading_settings", Context.MODE_PRIVATE)
+
+    /** How pages are coloured: "NORMAL", "NIGHT" or "SEPIA". */
+    var pageColor: String
+        get() = settings.getString("page_color", null) ?: "NORMAL"
+        set(value) = settings.edit().putString("page_color", value).apply()
+
+    /** Read-aloud speed, 1 being the engine's normal pace. */
+    var readingRate: Float
+        get() = settings.getFloat("rate", 1f)
+        set(value) = settings.edit().putFloat("rate", value).apply()
 
     fun get(uri: Uri): Place {
         val o = prefs.getString(uri.toString(), null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return Place(0, emptyList())

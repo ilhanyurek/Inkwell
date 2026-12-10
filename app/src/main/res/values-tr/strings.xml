@@ -627,4 +627,17 @@
     <string name="pdf_page_move_earlier">Öne taşı</string>
     <string name="pdf_page_move_later">Arkaya taşı</string>
     <string name="pdf_resumed">Sayfa %1$d konumuna dönüldü</string>
+    <string name="pdf_read_aloud">Sesli oku</string>
+    <string name="pdf_read_pause">Duraklat</string>
+    <string name="pdf_read_previous">Önceki cümle</string>
+    <string name="pdf_read_next">Sonraki cümle</string>
+    <string name="pdf_read_speed">Okuma hızı</string>
+    <string name="pdf_read_stop">Okumayı durdur</string>
+    <string name="pdf_read_no_engine">Sesli okuma için bir metin okuma motoru gerekir. Telefon ayarlarından ekleyebilirsiniz.</string>
+    <string name="pdf_read_no_text">Bu sayfalarda okunacak metin yok. Taranmış metin görüntüleri olabilirler.</string>
+    <string name="pdf_read_finished">Okuma bitti</string>
+    <string name="pdf_page_color">Sayfa rengi</string>
+    <string name="pdf_page_color_normal">Normal</string>
+    <string name="pdf_page_color_night">Gece</string>
+    <string name="pdf_page_color_sepia">Sepya</string>
 </resources>
