@@ -198,6 +198,8 @@ class SheetEditorViewModel(
                 apply(wb)
                 undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
                 dirty = true
+                // New sheets from a template keep the template's name.
+                if (fileName == null) fileName = draft.name.takeIf { draft.uri != null || !it.startsWith("Untitled.") }
             }
             recoverableDraft = null
             loadState = LoadState.Ready

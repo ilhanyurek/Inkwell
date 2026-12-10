@@ -41,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.FolderOpen
@@ -134,6 +135,7 @@ fun HomeScreen(
     onTool: (ToolId) -> Unit = {},
     onOpenTabs: () -> Unit = {},
     onTour: () -> Unit = {},
+    onTemplates: () -> Unit = {},
     requestedTab: ShellTab? = null,
     onTabRequestHandled: () -> Unit = {},
 ) {
@@ -176,6 +178,7 @@ fun HomeScreen(
                         onOpenFile = openFile,
                         onTab = { tab = it },
                         onFindFiles = { askFindFiles = true; tab = ShellTab.FILES },
+                        onTemplates = onTemplates,
                     )
                     ShellTab.FILES -> FilesTab(
                         container = container,
@@ -199,6 +202,7 @@ fun HomeScreen(
             onPick = { showCreate = false; onNew(it) },
             onScan = { showCreate = false; onTool(ToolId.SCAN) },
             onOpenFile = { showCreate = false; openFile() },
+            onTemplates = { showCreate = false; onTemplates() },
         )
     }
 }
@@ -215,6 +219,7 @@ private fun HomeTab(
     onOpenFile: () -> Unit,
     onTab: (ShellTab) -> Unit,
     onFindFiles: () -> Unit,
+    onTemplates: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -292,6 +297,7 @@ private fun HomeTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickAction(Icons.Outlined.DocumentScanner, stringResource(R.string.quick_scan), "quick_scan") { onTool(ToolId.SCAN) }
+                QuickAction(Icons.Outlined.AutoAwesomeMosaic, stringResource(R.string.templates_title), "quick_templates") { onTemplates() }
                 QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onFindFiles() }
                 QuickAction(Icons.Outlined.FolderOpen, stringResource(R.string.action_open_file), "quick_open") { onOpenFile() }
                 QuickAction(Icons.Outlined.Build, stringResource(R.string.home_tools), "quick_tools") { onTab(ShellTab.TOOLS) }
@@ -763,7 +769,7 @@ private fun SearchResults(
 /** The create sheet behind the + button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onScan: () -> Unit, onOpenFile: () -> Unit) {
+private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onScan: () -> Unit, onOpenFile: () -> Unit, onTemplates: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -780,6 +786,16 @@ private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onSca
                 CreateTile(FileKind.DOCUMENT, R.string.new_document, R.string.new_document_desc, onPick, Modifier.weight(1f))
                 CreateTile(FileKind.SPREADSHEET, R.string.new_sheet, R.string.new_sheet_desc, onPick, Modifier.weight(1f))
                 CreateTile(FileKind.PRESENTATION, R.string.new_presentation, R.string.new_presentation_desc, onPick, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(12.dp))
+            CardGroup {
+                ListRow(
+                    title = stringResource(R.string.new_from_template),
+                    subtitle = stringResource(R.string.new_from_template_desc),
+                    leading = { IconTile(Icons.Outlined.AutoAwesomeMosaic) },
+                    onClick = onTemplates,
+                    modifier = Modifier.testTag("create_template"),
+                )
             }
             Spacer(Modifier.height(12.dp))
             CardGroup {

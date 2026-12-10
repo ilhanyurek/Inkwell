@@ -33,6 +33,7 @@ object Routes {
     const val FOLDER = "folder?uri={uri}&name={name}"
     const val WORKSPACE = "workspace"
     const val SCAN = "scan"
+    const val TEMPLATES = "templates"
 
     fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
     fun open(uri: Uri, tool: String? = null) = "open?uri=" + Uri.encode(uri.toString()) + (tool?.let { "&tool=$it" } ?: "")
@@ -101,6 +102,7 @@ fun AppNavHost(
                 onOpenFolder = { uri, name -> nav.navigate(Routes.folder(uri, name)) },
                 onTool = { nav.navigate(Routes.tool(it)) },
                 onOpenTabs = { toWorkspace(nav, null) },
+                onTemplates = { nav.navigate(Routes.TEMPLATES) },
                 requestedTab = requestedHomeTab,
                 onTabRequestHandled = { requestedHomeTab = null },
             )
@@ -114,6 +116,14 @@ fun AppNavHost(
                 onBack = { nav.popBackStack() },
                 onOpen = { nav.navigate(Routes.open(it)) },
                 onOpenInViewer = { uri, t -> nav.navigate(Routes.open(uri, t)) { popUpTo(Routes.TOOL) { inclusive = true } } },
+            )
+        }
+        composable(Routes.TEMPLATES) {
+            com.office.app.ui.templates.TemplatesScreen(
+                container = container,
+                onBack = { nav.popBackStack() },
+                onOpenDraft = { nav.navigate(Routes.draft(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
+                onOpen = { nav.navigate(Routes.open(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
             )
         }
         composable(Routes.SCAN) {

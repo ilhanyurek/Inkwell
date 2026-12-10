@@ -198,37 +198,61 @@ object PptxSlides {
         return layouts.firstOrNull()
     }
 
-    private fun textBody(paragraphs: List<String>): String {
+    private fun textBody(paragraphs: List<String>, color: String? = null, runAttrs: String = ""): String {
+        val fill = color?.let { """<a:solidFill><a:srgbClr val="$it"/></a:solidFill>""" }.orEmpty()
+        val rPr = if (fill.isEmpty()) """<a:rPr lang="en-US"$runAttrs dirty="0"/>""" else """<a:rPr lang="en-US"$runAttrs dirty="0">$fill</a:rPr>"""
         val ps = paragraphs.ifEmpty { listOf("") }.joinToString("") { t ->
-            val run = if (t.isEmpty()) "" else """<a:r><a:rPr lang="en-US" dirty="0"/><a:t>${xmlEscape(t)}</a:t></a:r>"""
+            val run = if (t.isEmpty()) "" else """<a:r>$rPr<a:t>${xmlEscape(t)}</a:t></a:r>"""
             "<a:p>$run<a:endParaRPr lang=\"en-US\" dirty=\"0\"/></a:p>"
         }
         return "<p:txBody><a:bodyPr/><a:lstStyle/>$ps</p:txBody>"
     }
 
-    private fun placeholder(id: Int, name: String, ph: String, x: Long, y: Long, cx: Long, cy: Long, paragraphs: List<String>) =
+    private fun placeholder(id: Int, name: String, ph: String, x: Long, y: Long, cx: Long, cy: Long, paragraphs: List<String>, color: String? = null, runAttrs: String = "") =
         """<p:sp><p:nvSpPr><p:cNvPr id="$id" name="$name"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr>$ph</p:nvPr></p:nvSpPr>""" +
-            """<p:spPr><a:xfrm><a:off x="$x" y="$y"/><a:ext cx="$cx" cy="$cy"/></a:xfrm></p:spPr>${textBody(paragraphs)}</p:sp>"""
+            """<p:spPr><a:xfrm><a:off x="$x" y="$y"/><a:ext cx="$cx" cy="$cy"/></a:xfrm></p:spPr>${textBody(paragraphs, color, runAttrs)}</p:sp>"""
+
+    /** A filled rectangle without text, for theme accents. */
+    private fun bar(id: Int, x: Long, y: Long, cx: Long, cy: Long, color: String) =
+        """<p:sp><p:nvSpPr><p:cNvPr id="$id" name="Accent $id"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="$x" y="$y"/><a:ext cx="$cx" cy="$cy"/></a:xfrm>""" +
+            """<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="$color"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>"""
+
+    private fun background(color: String) =
+        """<p:bg><p:bgPr><a:solidFill><a:srgbClr val="$color"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>"""
 
     private const val TREE_START = """<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>"""
     private const val TREE_END = """</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"""
 
-    private fun contentSlide(w: Long, h: Long, title: String, body: List<String>): String =
-        """$DECL<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">$TREE_START""" +
-            placeholder(2, "Title 1", """<p:ph type="title"/>""", w / 20, h / 20, w * 9 / 10, h * 15 / 100, listOf(title)) +
-            placeholder(3, "Content Placeholder 2", """<p:ph idx="1"/>""", w / 20, h * 23 / 100, w * 9 / 10, h * 70 / 100, body) +
+    private fun treeStart(theme: SlideTheme?) =
+        if (theme == null) TREE_START else TREE_START.replace("<p:cSld>", "<p:cSld>" + background(theme.background))
+
+    private fun contentSlide(w: Long, h: Long, title: String, body: List<String>, theme: SlideTheme? = null): String =
+        """$DECL<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">${treeStart(theme)}""" +
+            placeholder(2, "Title 1", """<p:ph type="title"/>""", w / 20, h / 20, w * 9 / 10, h * 15 / 100, listOf(title), theme?.text, if (theme == null) "" else """ sz="3600" b="1"""") +
+            placeholder(3, "Content Placeholder 2", """<p:ph idx="1"/>""", w / 20, h * 23 / 100, w * 9 / 10, h * 70 / 100, body, theme?.text) +
+            (theme?.let { bar(4, w / 20, h * 20 / 100, w / 10, h / 90, it.accent) }.orEmpty()) +
             """$TREE_END</p:sld>"""
 
-    private fun titleSlide(w: Long, h: Long, title: String, subtitle: String): String =
-        """$DECL<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">$TREE_START""" +
-            placeholder(2, "Title 1", """<p:ph type="ctrTitle"/>""", w / 10, h * 30 / 100, w * 8 / 10, h * 22 / 100, listOf(title)) +
-            placeholder(3, "Subtitle 2", """<p:ph type="subTitle" idx="1"/>""", w / 10, h * 54 / 100, w * 8 / 10, h * 14 / 100, listOf(subtitle)) +
+    private fun titleSlide(w: Long, h: Long, title: String, subtitle: String, theme: SlideTheme? = null): String =
+        """$DECL<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P">${treeStart(theme)}""" +
+            (theme?.let { bar(4, 0, 0, w / 40, h, it.accent) + bar(5, w / 10, h * 52 / 100, w / 6, h / 80, it.accent) }.orEmpty()) +
+            placeholder(2, "Title 1", """<p:ph type="ctrTitle"/>""", w / 10, h * 30 / 100, w * 8 / 10, h * 22 / 100, listOf(title), theme?.text, if (theme == null) "" else """ sz="5400" b="1"""") +
+            placeholder(3, "Subtitle 2", """<p:ph type="subTitle" idx="1"/>""", w / 10, h * 54 / 100, w * 8 / 10, h * 14 / 100, listOf(subtitle), theme?.muted) +
             """$TREE_END</p:sld>"""
 
-    /** A new 16:9 presentation with one title slide and the title and content layouts. */
-    fun newPresentation(title: String, subtitle: String): ByteArray {
+    /**
+     * A new 16:9 presentation with a title slide, then one "Title and Content" slide per entry of [slides]
+     * (title to bullet points), coloured by [theme] when given.
+     */
+    fun newPresentation(
+        title: String,
+        subtitle: String,
+        theme: SlideTheme? = null,
+        slides: List<Pair<String, List<String>>> = emptyList(),
+    ): ByteArray {
         val w = 12192000L
         val h = 6858000L
+        val count = 1 + slides.size
         val parts = ArrayList<Pair<String, String>>()
         parts += "[Content_Types].xml" to DECL + """<Types xmlns="$CT"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>""" +
             """<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>""" +
@@ -236,19 +260,20 @@ object PptxSlides {
             """<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>""" +
             """<Override PartName="/ppt/slideLayouts/slideLayout2.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>""" +
             """<Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>""" +
-            """<Override PartName="/ppt/slides/slide1.xml" ContentType="$SLIDE_CT"/>""" +
+            (1..count).joinToString("") { """<Override PartName="/ppt/slides/slide$it.xml" ContentType="$SLIDE_CT"/>""" } +
             """<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>"""
         parts += "_rels/.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/officeDocument" Target="ppt/presentation.xml"/><Relationship Id="rId2" Type="$ODR/extended-properties" Target="docProps/app.xml"/></Relationships>"""
         parts += "docProps/app.xml" to DECL + """<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Inkwell</Application></Properties>"""
-        parts += "ppt/presentation.xml" to DECL + """<p:presentation xmlns:a="$A" xmlns:r="$R" xmlns:p="$P" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId3"/></p:sldIdLst><p:sldSz cx="$w" cy="$h"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"""
-        parts += "ppt/_rels/presentation.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="$ODR/theme" Target="theme/theme1.xml"/><Relationship Id="rId3" Type="$ODR/slide" Target="slides/slide1.xml"/></Relationships>"""
+        parts += "ppt/presentation.xml" to DECL + """<p:presentation xmlns:a="$A" xmlns:r="$R" xmlns:p="$P" saveSubsetFonts="1"><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>${(1..count).joinToString("") { """<p:sldId id="${255 + it}" r:id="rId${2 + it}"/>""" }}</p:sldIdLst><p:sldSz cx="$w" cy="$h"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>"""
+        parts += "ppt/_rels/presentation.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="slideMasters/slideMaster1.xml"/><Relationship Id="rId2" Type="$ODR/theme" Target="theme/theme1.xml"/>${(1..count).joinToString("") { """<Relationship Id="rId${2 + it}" Type="$ODR/slide" Target="slides/slide$it.xml"/>""" }}</Relationships>"""
 
         val masterShapes = placeholder(2, "Title Placeholder 1", """<p:ph type="title"/>""", w / 20, h / 20, w * 9 / 10, h * 15 / 100, emptyList()) +
             placeholder(3, "Text Placeholder 2", """<p:ph type="body" idx="1"/>""", w / 20, h * 23 / 100, w * 9 / 10, h * 70 / 100, emptyList())
-        val txStyles = """<p:txStyles><p:titleStyle><a:lvl1pPr algn="l"><a:defRPr sz="4000" b="1"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle>""" +
-            """<p:bodyStyle><a:lvl1pPr marL="342900" indent="-342900"><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="2400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr>""" +
+        val textFill = if (theme == null) """<a:solidFill><a:schemeClr val="tx1"/></a:solidFill>""" else """<a:solidFill><a:srgbClr val="${theme.text}"/></a:solidFill>"""
+        val txStyles = """<p:txStyles><p:titleStyle><a:lvl1pPr algn="l"><a:defRPr sz="4000" b="1">$textFill<a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle>""" +
+            """<p:bodyStyle><a:lvl1pPr marL="342900" indent="-342900"><a:buFont typeface="Arial"/><a:buChar char="•"/><a:defRPr sz="2400">$textFill<a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr>""" +
             """<a:lvl2pPr marL="742950" indent="-285750"><a:buFont typeface="Arial"/><a:buChar char="–"/><a:defRPr sz="2000"/></a:lvl2pPr></p:bodyStyle><p:otherStyle><a:defPPr><a:defRPr lang="en-US"/></a:defPPr></p:otherStyle></p:txStyles>"""
-        parts += "ppt/slideMasters/slideMaster1.xml" to DECL + """<p:sldMaster xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>""" +
+        parts += "ppt/slideMasters/slideMaster1.xml" to DECL + """<p:sldMaster xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld>${theme?.let { background(it.background) } ?: """<p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg>"""}""" +
             TREE_START.removePrefix("<p:cSld>") + masterShapes + "</p:spTree></p:cSld>" +
             """<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>""" +
             """<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/><p:sldLayoutId id="2147483650" r:id="rId2"/></p:sldLayoutIdLst>$txStyles</p:sldMaster>"""
@@ -265,10 +290,21 @@ object PptxSlides {
             parts += "ppt/slideLayouts/_rels/slideLayout$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>"""
         }
         parts += "ppt/theme/theme1.xml" to DECL + PptxWriter.THEME
-        parts += "ppt/slides/slide1.xml" to titleSlide(w, h, title, subtitle)
-        parts += "ppt/slides/_rels/slide1.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>"""
+        parts += "ppt/slides/slide1.xml" to titleSlide(w, h, title, subtitle, theme)
+        slides.forEachIndexed { i, (t, body) -> parts += "ppt/slides/slide${i + 2}.xml" to contentSlide(w, h, t, body, theme) }
+        for (i in 1..count) {
+            val layout = if (i == 1) 1 else 2
+            parts += "ppt/slides/_rels/slide$i.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout$layout.xml"/></Relationships>"""
+        }
         val out = ByteArrayOutputStream()
         ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) })
         return out.toByteArray()
     }
+}
+
+/** Colours of a generated presentation, as RGB hex. */
+enum class SlideTheme(val background: String, val text: String, val muted: String, val accent: String) {
+    MIDNIGHT("10141F", "F5F7FA", "9AA4B2", "2DD4BF"),
+    PAPER("FBF7F0", "2B2522", "7A6E66", "C2410C"),
+    BOLD("FFFFFF", "1B1C1E", "5F6673", "2F56B8"),
 }

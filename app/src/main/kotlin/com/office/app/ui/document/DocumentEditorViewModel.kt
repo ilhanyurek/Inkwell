@@ -233,7 +233,8 @@ class DocumentEditorViewModel(
                     apply(doc)
                     undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
                     dirty = true
-                    if (fileName == null) fileName = draft.name.takeIf { draft.uri != null }
+                    // New documents from a template keep the template's name.
+                    if (fileName == null) fileName = draft.name.takeIf { draft.uri != null || !it.startsWith("Untitled.") }
                 }
             recoverableDraft = null
             loadState = LoadState.Ready
