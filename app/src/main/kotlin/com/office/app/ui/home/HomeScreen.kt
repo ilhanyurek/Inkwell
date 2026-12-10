@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -154,7 +157,11 @@ fun HomeScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .then(if (wide) Modifier else Modifier.consumeWindowInsets(WindowInsets.navigationBars)),
+                    // Phones: the bottom bar keeps clear of the navigation bar. Wide screens: the content does.
+                    .then(
+                        if (wide) Modifier.windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End))
+                        else Modifier.consumeWindowInsets(WindowInsets.navigationBars),
+                    ),
             ) {
                 when (tab) {
                     ShellTab.HOME -> HomeTab(
@@ -520,7 +527,12 @@ private fun FileLine(container: AppContainer, file: RecentFile, onOpen: (Uri) ->
                 maxLines = 1,
             )
             IconButton(onClick = openMenu, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(
+                    Icons.Rounded.MoreVert,
+                    contentDescription = stringResource(R.string.action_more),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }
