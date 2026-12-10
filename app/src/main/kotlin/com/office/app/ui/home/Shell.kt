@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.theme.LocalAppearance
-import com.office.app.ui.theme.SpaceGrotesk
 
 /** The four places of the main screen; the create button sits between Files and Tools. */
 enum class ShellTab(val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, val tag: String) {
@@ -78,7 +77,7 @@ fun Wordmark(modifier: Modifier = Modifier, size: Int = 24) {
             append("inkwell")
             withStyle(SpanStyle(color = accent)) { append(".") }
         },
-        fontFamily = SpaceGrotesk,
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
         fontSize = size.sp,
         letterSpacing = (-0.01 * size).sp,

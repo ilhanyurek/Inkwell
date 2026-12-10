@@ -5,7 +5,8 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 ## [2.0.0] - 2026-12-10
 
 ### Changed
-- New "Midnight Pro" design: dark first, with a teal accent, new typefaces and bottom navigation with Home, Files, Tools and Settings. A + button creates documents, sheets, slides, scans and files from templates
+- New "Midnight Pro" design: dark first, with a turquoise accent you can change (blue, violet, pink, orange, green or your wallpaper colours), the system font and bottom navigation with Home, Files, Tools and Settings. A + button creates documents, sheets, slides, scans and files from templates
+- Settings are grouped into Appearance, Language, Documents, Security and About, each on its own page
 - Tablets and foldables show the file list beside the open file
 - Two builds from the same code: the open-source build for GitHub and Zapstore, and a Google Play build. Neither has ads or tracking, and neither connects to the internet
 

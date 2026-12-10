@@ -43,6 +43,8 @@ class AppLockFlowTest {
         val scenario = ActivityScenario.launch(MainActivity::class.java)
         wait("tab_settings")
         rule.onNodeWithTag("tab_settings").performClick()
+        wait("settings_group_security")
+        rule.onNodeWithTag("settings_group_security").performClick()
         wait("setting_app_lock")
         rule.onNodeWithTag("setting_app_lock").performScrollTo().performClick()
         wait("pin_dialog")

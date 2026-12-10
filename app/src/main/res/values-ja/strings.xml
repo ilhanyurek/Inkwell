@@ -747,6 +747,18 @@
     <string name="widget_scan">スキャン</string>
     <string name="widget_hidden">アプリのロックがオンの間、最近のファイルは表示されません。</string>
     <string name="widget_empty">開いたファイルがここに表示されます。</string>
+    <string name="settings_theme">テーマ</string>
+    <string name="settings_accent">アクセントカラー</string>
+    <string name="accent_turquoise">ターコイズ</string>
+    <string name="accent_blue">ブルー</string>
+    <string name="accent_violet">バイオレット</string>
+    <string name="accent_pink">ピンク</string>
+    <string name="accent_orange">オレンジ</string>
+    <string name="accent_green">グリーン</string>
+    <string name="settings_documents">ドキュメント</string>
+    <string name="settings_documents_desc">文字サイズ、保存、ファイル検索</string>
+    <string name="settings_on">オン</string>
+    <string name="settings_off">オフ</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

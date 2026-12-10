@@ -747,6 +747,18 @@
     <string name="widget_scan">Pindai</string>
     <string name="widget_hidden">File terbaru disembunyikan selama kunci aplikasi aktif.</string>
     <string name="widget_empty">File yang Anda buka muncul di sini.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_accent">Warna aksen</string>
+    <string name="accent_turquoise">Toska</string>
+    <string name="accent_blue">Biru</string>
+    <string name="accent_violet">Ungu</string>
+    <string name="accent_pink">Merah muda</string>
+    <string name="accent_orange">Oranye</string>
+    <string name="accent_green">Hijau</string>
+    <string name="settings_documents">Dokumen</string>
+    <string name="settings_documents_desc">Ukuran teks, penyimpanan, mencari file</string>
+    <string name="settings_on">Aktif</string>
+    <string name="settings_off">Nonaktif</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

@@ -37,7 +37,7 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 - Several files open at once: Back goes Home and leaves them open, the number in the top bar lists them. Can be turned off in Settings for one file at a time.
 - A short welcome tour on first start shows the main settings, each with a button that opens it, and what you can do with each kind of file. Settings > Show the tour opens it again.
 - Tablet and foldable layout with the file list beside the open file.
-- Light, dark and true black themes, Material You colours; the app icon follows the wallpaper palette and themed icons.
+- Light, dark and true black themes with a turquoise accent you can change to blue, violet, pink, orange, green or your wallpaper colours; the app icon follows the wallpaper palette and themed icons.
 
 ## Download
 
@@ -99,4 +99,4 @@ app/    Android app: Compose UI, file access (SAF), PDF (PdfRenderer + PdfBox-An
 
 Inkwell is free software under the [GNU General Public License v3.0 or later](LICENSE).
 It uses PdfBox-Android (Apache License 2.0) and AndroidX libraries.
-The interface uses the Inter typeface by Rasmus Andersson and the Space Grotesk typeface by Florian Karsten; edited PDF text uses the Figtree typeface by Erik Kennedy. All three are under the SIL Open Font License 1.1, see [docs/licenses](docs/licenses).
+The interface uses the system font; edited PDF text uses the Figtree typeface by Erik Kennedy, under the SIL Open Font License 1.1, see [docs/licenses](docs/licenses).

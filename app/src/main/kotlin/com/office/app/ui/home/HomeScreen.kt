@@ -115,7 +115,6 @@ import com.office.app.ui.design.cardColor
 import com.office.app.ui.pdf.PdfTools
 import com.office.app.ui.settings.SettingsScreen
 import com.office.app.ui.theme.LocalKindColors
-import com.office.app.ui.theme.SpaceGrotesk
 import com.office.app.ui.tools.ToolId
 import com.office.app.ui.tools.ToolsTab
 import com.office.core.FileKind
@@ -463,7 +462,7 @@ fun KindLabel(kind: FileKind, modifier: Modifier = Modifier, name: String? = nul
     Text(
         ext ?: kind.badgeLabel(),
         color = LocalKindColors.current.of(kind),
-        fontFamily = SpaceGrotesk,
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
         fontWeight = FontWeight.Bold,
         fontSize = 11.sp,
         letterSpacing = 0.3.sp,

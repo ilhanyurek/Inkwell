@@ -450,7 +450,7 @@
     <string name="tabs_close_saved">Close all saved files</string>
     <string name="tabs_home">Home</string>
     <string name="tabs_unsaved">Unsaved changes</string>
-    <string name="settings_font_license" translatable="false">Inter, Space Grotesk and Figtree typefaces, SIL Open Font License 1.1</string>
+    <string name="settings_font_license" translatable="false">Figtree typeface (PDF export), SIL Open Font License 1.1</string>
     <string name="settings_keep_files_open">Keep several files open</string>
     <string name="settings_keep_files_open_desc">Back goes Home and files stay open; the number in the top bar lists them. When off, one file is open at a time and Back closes it.</string>
     <string name="pdf_tool_edit_text">Edit text</string>
@@ -776,4 +776,16 @@
     <string name="widget_scan">Scan</string>
     <string name="widget_hidden">Recent files are hidden while the app lock is on.</string>
     <string name="widget_empty">Files you open appear here.</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_accent">Accent colour</string>
+    <string name="accent_turquoise">Turquoise</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_violet">Violet</string>
+    <string name="accent_pink">Pink</string>
+    <string name="accent_orange">Orange</string>
+    <string name="accent_green">Green</string>
+    <string name="settings_documents">Documents</string>
+    <string name="settings_documents_desc">Text size, saving, finding files</string>
+    <string name="settings_on">On</string>
+    <string name="settings_off">Off</string>
 </resources>

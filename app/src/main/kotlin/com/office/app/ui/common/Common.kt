@@ -77,7 +77,7 @@ fun KindBadge(kind: FileKind, size: Dp = 40.dp) {
             color = color,
             fontSize = (size.value * 0.27f).sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = com.office.app.ui.theme.SpaceGrotesk,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
             letterSpacing = 0.3.sp,
         )
     }

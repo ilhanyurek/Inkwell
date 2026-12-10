@@ -775,4 +775,16 @@
     <string name="widget_scan">Tara</string>
     <string name="widget_hidden">Uygulama kilidi açıkken son dosyalar gizlenir.</string>
     <string name="widget_empty">Açtığınız dosyalar burada görünür.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_accent">Vurgu rengi</string>
+    <string name="accent_turquoise">Turkuaz</string>
+    <string name="accent_blue">Mavi</string>
+    <string name="accent_violet">Mor</string>
+    <string name="accent_pink">Pembe</string>
+    <string name="accent_orange">Turuncu</string>
+    <string name="accent_green">Yeşil</string>
+    <string name="settings_documents">Belgeler</string>
+    <string name="settings_documents_desc">Yazı boyutu, kaydetme, dosya bulma</string>
+    <string name="settings_on">Açık</string>
+    <string name="settings_off">Kapalı</string>
 </resources>

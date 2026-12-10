@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
             val locked by container.lock.locked.collectAsStateWithLifecycle()
-            OfficeTheme(themeMode = settings.theme, dynamicColor = settings.dynamicColor) {
+            OfficeTheme(themeMode = settings.theme, accent = settings.accent) {
                 Box(Modifier.fillMaxSize()) {
                     // The app stays composed under the lock, so open files keep their state.
                     Box(if (locked) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {

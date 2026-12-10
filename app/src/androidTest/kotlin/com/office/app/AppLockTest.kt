@@ -34,6 +34,8 @@ class AppLockTest {
         try {
             waitTag("tab_settings")
             rule.onNodeWithTag("tab_settings").performClick()
+            waitTag("settings_group_security")
+            rule.onNodeWithTag("settings_group_security").performClick()
             waitTag("setting_app_lock")
             rule.onNodeWithTag("setting_app_lock").performScrollTo().performClick()
             waitTag("pin_dialog")

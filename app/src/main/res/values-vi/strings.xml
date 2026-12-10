@@ -747,6 +747,18 @@
     <string name="widget_scan">Quét</string>
     <string name="widget_hidden">Tệp gần đây bị ẩn khi khóa ứng dụng đang bật.</string>
     <string name="widget_empty">Các tệp bạn mở sẽ hiện ở đây.</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="settings_accent">Màu nhấn</string>
+    <string name="accent_turquoise">Xanh ngọc</string>
+    <string name="accent_blue">Xanh dương</string>
+    <string name="accent_violet">Tím</string>
+    <string name="accent_pink">Hồng</string>
+    <string name="accent_orange">Cam</string>
+    <string name="accent_green">Xanh lá</string>
+    <string name="settings_documents">Tài liệu</string>
+    <string name="settings_documents_desc">Cỡ chữ, lưu, tìm tệp</string>
+    <string name="settings_on">Bật</string>
+    <string name="settings_off">Tắt</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

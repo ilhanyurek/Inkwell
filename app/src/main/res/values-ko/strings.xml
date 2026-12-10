@@ -747,6 +747,18 @@
     <string name="widget_scan">스캔</string>
     <string name="widget_hidden">앱 잠금이 켜져 있으면 최근 파일이 숨겨집니다.</string>
     <string name="widget_empty">연 파일이 여기에 표시됩니다.</string>
+    <string name="settings_theme">테마</string>
+    <string name="settings_accent">강조 색상</string>
+    <string name="accent_turquoise">청록색</string>
+    <string name="accent_blue">파란색</string>
+    <string name="accent_violet">보라색</string>
+    <string name="accent_pink">분홍색</string>
+    <string name="accent_orange">주황색</string>
+    <string name="accent_green">초록색</string>
+    <string name="settings_documents">문서</string>
+    <string name="settings_documents_desc">글자 크기, 저장, 파일 찾기</string>
+    <string name="settings_on">켜짐</string>
+    <string name="settings_off">꺼짐</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

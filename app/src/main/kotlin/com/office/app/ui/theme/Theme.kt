@@ -21,13 +21,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.office.app.R
+import com.office.app.data.Accent
 import com.office.app.data.ThemeMode
 import com.office.core.FileKind
 
@@ -132,6 +131,35 @@ private val BlackColors = DarkColors.copy(
     outlineVariant = Color(0xFF1F242D),
 )
 
+/** One accent colour in both themes: the bright dark-theme tone and the deeper light-theme tone. */
+private class AccentPalette(
+    val dark: Color, val onDark: Color, val darkContainer: Color, val onDarkContainer: Color,
+    val light: Color, val lightContainer: Color, val onLightContainer: Color,
+)
+
+private val Palettes = mapOf(
+    Accent.TURQUOISE to AccentPalette(Teal, Color(0xFF04201C), Color(0xFF173A38), Color(0xFF99F6E4), TealDeep, Color(0xFFCCFBF1), Color(0xFF134E4A)),
+    Accent.BLUE to AccentPalette(Color(0xFF60A5FA), Color(0xFF0B1B33), Color(0xFF172B4A), Color(0xFFBFDBFE), Color(0xFF1D4ED8), Color(0xFFDBEAFE), Color(0xFF1E3A8A)),
+    Accent.VIOLET to AccentPalette(Violet, Color(0xFF1E1240), Color(0xFF2E2650), Color(0xFFE9E5FF), Color(0xFF6D28D9), Color(0xFFEDE9FE), Color(0xFF3B0764)),
+    Accent.PINK to AccentPalette(Color(0xFFF472B6), Color(0xFF3B0A24), Color(0xFF4A1D35), Color(0xFFFBCFE8), Color(0xFFBE185D), Color(0xFFFCE7F3), Color(0xFF831843)),
+    Accent.ORANGE to AccentPalette(Color(0xFFFB923C), Color(0xFF3A1604), Color(0xFF4A2A14), Color(0xFFFED7AA), Color(0xFFC2410C), Color(0xFFFFEDD5), Color(0xFF7C2D12)),
+    Accent.GREEN to AccentPalette(Color(0xFF4ADE80), Color(0xFF052E16), Color(0xFF163A24), Color(0xFFBBF7D0), Color(0xFF15803D), Color(0xFFDCFCE7), Color(0xFF14532D)),
+)
+
+/** The swatch shown for [accent] in settings (null for the wallpaper option). */
+fun accentSwatch(accent: Accent, dark: Boolean): Color? = Palettes[accent]?.let { if (dark) it.dark else it.light }
+
+private fun ColorScheme.withAccent(accent: Accent, dark: Boolean): ColorScheme {
+    val p = Palettes[accent] ?: return this
+    return if (dark) copy(
+        primary = p.dark, onPrimary = p.onDark, primaryContainer = p.darkContainer, onPrimaryContainer = p.onDarkContainer,
+        inversePrimary = p.light, secondaryContainer = p.darkContainer, onSecondaryContainer = p.onDarkContainer, surfaceTint = p.dark,
+    ) else copy(
+        primary = p.light, onPrimary = Color.White, primaryContainer = p.lightContainer, onPrimaryContainer = p.onLightContainer,
+        inversePrimary = p.dark, secondaryContainer = p.lightContainer, onSecondaryContainer = p.onLightContainer, surfaceTint = p.light,
+    )
+}
+
 @Immutable
 data class KindColors(val document: Color, val sheet: Color, val pdf: Color, val slides: Color, val text: Color, val ebook: Color) {
     fun of(kind: FileKind): Color = when (kind) {
@@ -163,19 +191,8 @@ data class Appearance(
 
 val LocalAppearance = staticCompositionLocalOf { Appearance(cardBorder = null, dark = true, black = false) }
 
-/** Headings and the wordmark. */
-val SpaceGrotesk = FontFamily(
-    Font(R.font.space_grotesk_semibold, FontWeight.SemiBold),
-    Font(R.font.space_grotesk_bold, FontWeight.Bold),
-)
-
-/** Everything else. */
-val Inter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold),
-)
+/** The system font everywhere; headings only change weight and size. */
+private val SystemFont = FontFamily.Default
 
 private val AppTypography = Typography().let { t ->
     fun TextStyle.f(
@@ -192,21 +209,21 @@ private val AppTypography = Typography().let { t ->
         letterSpacing = spacing?.sp ?: letterSpacing,
     )
     Typography(
-        displayLarge = t.displayLarge.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.5),
-        displayMedium = t.displayMedium.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.5),
-        displaySmall = t.displaySmall.f(SpaceGrotesk, FontWeight.Bold, spacing = -0.4),
-        headlineLarge = t.headlineLarge.f(SpaceGrotesk, FontWeight.Bold, size = 30, line = 36, spacing = -0.4),
-        headlineMedium = t.headlineMedium.f(SpaceGrotesk, FontWeight.Bold, size = 24, line = 30, spacing = -0.25),
-        headlineSmall = t.headlineSmall.f(SpaceGrotesk, FontWeight.Bold, size = 21, line = 27, spacing = -0.2),
-        titleLarge = t.titleLarge.f(SpaceGrotesk, FontWeight.SemiBold, size = 19, line = 25, spacing = -0.1),
-        titleMedium = t.titleMedium.f(Inter, FontWeight.SemiBold, size = 15, line = 21, spacing = 0.0),
-        titleSmall = t.titleSmall.f(Inter, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
-        bodyLarge = t.bodyLarge.f(Inter, FontWeight.Normal, size = 15, line = 22, spacing = 0.0),
-        bodyMedium = t.bodyMedium.f(Inter, FontWeight.Normal, size = 14, line = 20, spacing = 0.0),
-        bodySmall = t.bodySmall.f(Inter, FontWeight.Normal, size = 12, line = 16, spacing = 0.0),
-        labelLarge = t.labelLarge.f(Inter, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
-        labelMedium = t.labelMedium.f(Inter, FontWeight.SemiBold, size = 12, line = 16, spacing = 0.96),
-        labelSmall = t.labelSmall.f(Inter, FontWeight.Medium, size = 11, line = 16, spacing = 0.2),
+        displayLarge = t.displayLarge.f(SystemFont, FontWeight.Bold, spacing = -0.5),
+        displayMedium = t.displayMedium.f(SystemFont, FontWeight.Bold, spacing = -0.5),
+        displaySmall = t.displaySmall.f(SystemFont, FontWeight.Bold, spacing = -0.4),
+        headlineLarge = t.headlineLarge.f(SystemFont, FontWeight.Bold, size = 30, line = 36, spacing = -0.4),
+        headlineMedium = t.headlineMedium.f(SystemFont, FontWeight.Bold, size = 24, line = 30, spacing = -0.25),
+        headlineSmall = t.headlineSmall.f(SystemFont, FontWeight.Bold, size = 21, line = 27, spacing = -0.2),
+        titleLarge = t.titleLarge.f(SystemFont, FontWeight.SemiBold, size = 19, line = 25, spacing = -0.1),
+        titleMedium = t.titleMedium.f(SystemFont, FontWeight.SemiBold, size = 15, line = 21, spacing = 0.0),
+        titleSmall = t.titleSmall.f(SystemFont, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
+        bodyLarge = t.bodyLarge.f(SystemFont, FontWeight.Normal, size = 15, line = 22, spacing = 0.0),
+        bodyMedium = t.bodyMedium.f(SystemFont, FontWeight.Normal, size = 14, line = 20, spacing = 0.0),
+        bodySmall = t.bodySmall.f(SystemFont, FontWeight.Normal, size = 12, line = 16, spacing = 0.0),
+        labelLarge = t.labelLarge.f(SystemFont, FontWeight.SemiBold, size = 14, line = 20, spacing = 0.0),
+        labelMedium = t.labelMedium.f(SystemFont, FontWeight.SemiBold, size = 12, line = 16, spacing = 0.96),
+        labelSmall = t.labelSmall.f(SystemFont, FontWeight.Medium, size = 11, line = 16, spacing = 0.2),
     )
 }
 
@@ -231,7 +248,7 @@ val MonoStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 13.sp)
 @Composable
 fun OfficeTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
-    dynamicColor: Boolean = false,
+    accent: Accent = Accent.TURQUOISE,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -244,8 +261,8 @@ fun OfficeTheme(
         black -> BlackColors
         dark -> DarkColors
         else -> LightColors
-    }
-    val colors = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    }.withAccent(accent, dark)
+    val colors = if (accent == Accent.WALLPAPER && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         // Wallpaper colours only replace the accent; the page and cards keep the app's own greys.
         val ctx = LocalContext.current
         val dyn = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)

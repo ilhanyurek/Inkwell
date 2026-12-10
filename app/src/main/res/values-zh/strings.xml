@@ -747,6 +747,18 @@
     <string name="widget_scan">扫描</string>
     <string name="widget_hidden">开启应用锁时，最近文件会被隐藏。</string>
     <string name="widget_empty">你打开的文件会显示在这里。</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_accent">强调色</string>
+    <string name="accent_turquoise">青绿色</string>
+    <string name="accent_blue">蓝色</string>
+    <string name="accent_violet">紫色</string>
+    <string name="accent_pink">粉色</string>
+    <string name="accent_orange">橙色</string>
+    <string name="accent_green">绿色</string>
+    <string name="settings_documents">文档</string>
+    <string name="settings_documents_desc">文字大小、保存、查找文件</string>
+    <string name="settings_on">开启</string>
+    <string name="settings_off">关闭</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

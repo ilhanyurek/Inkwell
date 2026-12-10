@@ -11,9 +11,12 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK, BLACK }
 
+/** The app's accent colour; turquoise is the brand colour, WALLPAPER follows the wallpaper (Android 12+). */
+enum class Accent { TURQUOISE, BLUE, VIOLET, PINK, ORANGE, GREEN, WALLPAPER }
+
 data class Settings(
     val theme: ThemeMode = ThemeMode.DARK,
-    val dynamicColor: Boolean = false,
+    val accent: Accent = Accent.TURQUOISE,
     /** Multiplier applied to editor text, 0.8–1.6. */
     val editorTextScale: Float = 1f,
     /** Also write autosaved changes straight to the file (drafts are always kept). */
@@ -35,6 +38,7 @@ private val Context.settingsStore by preferencesDataStore("settings")
 class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
     private val dynamicKey = booleanPreferencesKey("dynamic_color")
+    private val accentKey = stringPreferencesKey("accent")
     private val scaleKey = floatPreferencesKey("editor_scale")
     private val autoSaveKey = booleanPreferencesKey("autosave_to_file")
     private val paperKey = booleanPreferencesKey("white_paper")
@@ -46,7 +50,8 @@ class SettingsStore(private val context: Context) {
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
             theme = p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK,
-            dynamicColor = p[dynamicKey] ?: false,
+            accent = p[accentKey]?.let { runCatching { Accent.valueOf(it) }.getOrNull() }
+                ?: if (p[dynamicKey] == true) Accent.WALLPAPER else Accent.TURQUOISE,
             editorTextScale = p[scaleKey] ?: 1f,
             autoSaveToFile = p[autoSaveKey] ?: false,
             whitePaper = p[paperKey] ?: true,
@@ -58,7 +63,7 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun setTheme(mode: ThemeMode) = context.settingsStore.edit { it[themeKey] = mode.name }
-    suspend fun setDynamicColor(enabled: Boolean) = context.settingsStore.edit { it[dynamicKey] = enabled }
+    suspend fun setAccent(accent: Accent) = context.settingsStore.edit { it[accentKey] = accent.name; it.remove(dynamicKey) }
     suspend fun setWhitePaper(enabled: Boolean) = context.settingsStore.edit { it[paperKey] = enabled }
     suspend fun setKeepFilesOpen(enabled: Boolean) = context.settingsStore.edit { it[keepOpenKey] = enabled }
     suspend fun setTourSeen(seen: Boolean) = context.settingsStore.edit { it[tourKey] = seen }
