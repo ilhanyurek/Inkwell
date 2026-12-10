@@ -35,6 +35,7 @@ class AppContainer(app: Application) {
     val folders = com.office.app.data.FolderStore(app)
     val thumbnails = com.office.app.data.ThumbnailStore(app)
     val tabs = com.office.app.data.OpenTabs(app)
+    val reading = com.office.app.data.ReadingStore(app)
 
     /** Outlives screens, so drafts can still be written while an editor is closing. */
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)

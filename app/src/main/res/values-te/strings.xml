@@ -589,6 +589,17 @@
     <string name="color_orange">నారింజ</string>
     <string name="color_yellow">పసుపు</string>
     <string name="color_pink">గులాబీ</string>
+    <string name="pdf_pages">పేజీలు</string>
+    <string name="pdf_pages_all">అన్ని పేజీలు</string>
+    <string name="pdf_bookmarks_count">బుక్‌మార్క్‌లు (%1$d)</string>
+    <string name="pdf_bookmarks_empty">ఇంకా బుక్‌మార్క్‌లు లేవు. చదువుతున్నప్పుడు పేజీని గుర్తించడానికి పైన ఉన్న బుక్‌మార్క్‌ను నొక్కండి.</string>
+    <string name="pdf_bookmark_add">ఈ పేజీని బుక్‌మార్క్ చేయి</string>
+    <string name="pdf_bookmark_remove">బుక్‌మార్క్ తీసివేయి</string>
+    <string name="pdf_bookmarked">బుక్‌మార్క్ చేయబడింది</string>
+    <string name="pdf_page_number">పేజీ %1$d</string>
+    <string name="pdf_page_move_earlier">ముందుకు జరుపు</string>
+    <string name="pdf_page_move_later">వెనక్కి జరుపు</string>
+    <string name="pdf_resumed">పేజీ %1$dకి తిరిగి వచ్చారు</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

@@ -589,6 +589,17 @@
     <string name="color_orange">برتقالي</string>
     <string name="color_yellow">أصفر</string>
     <string name="color_pink">وردي</string>
+    <string name="pdf_pages">الصفحات</string>
+    <string name="pdf_pages_all">كل الصفحات</string>
+    <string name="pdf_bookmarks_count">الإشارات المرجعية (%1$d)</string>
+    <string name="pdf_bookmarks_empty">لا توجد إشارات مرجعية بعد. أثناء القراءة، انقر على الإشارة المرجعية في الأعلى لتمييز صفحة.</string>
+    <string name="pdf_bookmark_add">إضافة إشارة مرجعية</string>
+    <string name="pdf_bookmark_remove">إزالة الإشارة المرجعية</string>
+    <string name="pdf_bookmarked">عليها إشارة مرجعية</string>
+    <string name="pdf_page_number">الصفحة %1$d</string>
+    <string name="pdf_page_move_earlier">نقل إلى الأمام</string>
+    <string name="pdf_page_move_later">نقل إلى الخلف</string>
+    <string name="pdf_resumed">عدت إلى الصفحة %1$d</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

@@ -133,6 +133,9 @@ object PdfTools {
         page.rotation = ((page.rotation + degrees) % 360 + 360) % 360
     }
 
+    /** Any change to the pages of [file], written back in place. */
+    suspend fun editPages(file: File, block: (PDDocument) -> Unit) = edit(file, null) { doc -> block(doc) }
+
     suspend fun deletePage(file: File, pageIndex: Int) = edit(file, null) { doc ->
         if (doc.numberOfPages > 1) doc.removePage(pageIndex)
     }

@@ -589,6 +589,17 @@
     <string name="color_orange">オレンジ</string>
     <string name="color_yellow">黄</string>
     <string name="color_pink">ピンク</string>
+    <string name="pdf_pages">ページ</string>
+    <string name="pdf_pages_all">すべてのページ</string>
+    <string name="pdf_bookmarks_count">しおり (%1$d)</string>
+    <string name="pdf_bookmarks_empty">しおりはまだありません。読んでいるときに上部のしおりをタップするとページに印を付けられます。</string>
+    <string name="pdf_bookmark_add">このページにしおりを挟む</string>
+    <string name="pdf_bookmark_remove">しおりを外す</string>
+    <string name="pdf_bookmarked">しおりあり</string>
+    <string name="pdf_page_number">%1$d ページ</string>
+    <string name="pdf_page_move_earlier">前へ移動</string>
+    <string name="pdf_page_move_later">後ろへ移動</string>
+    <string name="pdf_resumed">%1$d ページに戻りました</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

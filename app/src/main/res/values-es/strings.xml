@@ -589,6 +589,17 @@
     <string name="color_orange">Naranja</string>
     <string name="color_yellow">Amarillo</string>
     <string name="color_pink">Rosa</string>
+    <string name="pdf_pages">Páginas</string>
+    <string name="pdf_pages_all">Todas las páginas</string>
+    <string name="pdf_bookmarks_count">Marcadores (%1$d)</string>
+    <string name="pdf_bookmarks_empty">Aún no hay marcadores. Mientras lees, toca el marcador de arriba para marcar una página.</string>
+    <string name="pdf_bookmark_add">Añadir marcador</string>
+    <string name="pdf_bookmark_remove">Quitar marcador</string>
+    <string name="pdf_bookmarked">con marcador</string>
+    <string name="pdf_page_number">Página %1$d</string>
+    <string name="pdf_page_move_earlier">Mover antes</string>
+    <string name="pdf_page_move_later">Mover después</string>
+    <string name="pdf_resumed">De vuelta en la página %1$d</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

@@ -589,6 +589,17 @@
     <string name="color_orange">Orange</string>
     <string name="color_yellow">Jaune</string>
     <string name="color_pink">Rose</string>
+    <string name="pdf_pages">Pages</string>
+    <string name="pdf_pages_all">Toutes les pages</string>
+    <string name="pdf_bookmarks_count">Signets (%1$d)</string>
+    <string name="pdf_bookmarks_empty">Aucun signet pour l\'instant. Pendant la lecture, touchez le signet en haut pour marquer une page.</string>
+    <string name="pdf_bookmark_add">Ajouter un signet</string>
+    <string name="pdf_bookmark_remove">Retirer le signet</string>
+    <string name="pdf_bookmarked">avec signet</string>
+    <string name="pdf_page_number">Page %1$d</string>
+    <string name="pdf_page_move_earlier">Avancer</string>
+    <string name="pdf_page_move_later">Reculer</string>
+    <string name="pdf_resumed">Retour à la page %1$d</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

@@ -77,7 +77,7 @@ class PdfViewerViewModel(
      * Snapshot of the working file plus the id of the state it captured. [content] tells whether the change made
      * from it touched the pages themselves, or only their annotations (which the renderer does not draw).
      */
-    private data class Snapshot(val file: File, val stateId: Int, val content: Boolean)
+    private data class Snapshot(val file: File, val stateId: Int, val content: Boolean, val bookmarks: List<Int>? = null)
 
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
@@ -111,6 +111,24 @@ class PdfViewerViewModel(
 
     var recoverableDraft by mutableStateOf<Draft?>(null)
         private set
+
+    /** The page the reader was on last time, to go back to when the file opens. */
+    val startPage: Int = container.reading.get(uri).page
+
+    /** Bookmarked pages, in page order. They move with their pages, and come back with undo. */
+    var bookmarks by mutableStateOf(container.reading.get(uri).bookmarks)
+        private set
+
+    fun toggleBookmark(page: Int) {
+        storeBookmarks(if (page in bookmarks) bookmarks - page else bookmarks + page)
+    }
+
+    private fun storeBookmarks(pages: List<Int>) {
+        bookmarks = pages.filter { it >= 0 }.distinct().sorted()
+        container.reading.setBookmarks(uri, bookmarks)
+    }
+
+    fun rememberPage(page: Int) = container.reading.setPage(uri, page)
 
     init {
         viewModelScope.launch {
@@ -228,10 +246,10 @@ class PdfViewerViewModel(
 
     private fun historyDir(): File = File(working!!.parentFile, "pdf_history").apply { mkdirs() }
 
-    private fun snapshot(content: Boolean): Snapshot {
+    private fun snapshot(content: Boolean, bookmarks: List<Int>? = null): Snapshot {
         val copy = File(historyDir(), "s_${System.nanoTime()}.pdf")
         working!!.copyTo(copy, overwrite = true)
-        return Snapshot(copy, stateId, content)
+        return Snapshot(copy, stateId, content, bookmarks)
     }
 
     /**
@@ -289,8 +307,8 @@ class PdfViewerViewModel(
     }
 
     /** A change to the pages themselves: they are rendered again afterwards. */
-    private fun modify(block: suspend (File) -> Unit, onError: (Throwable) -> Unit = {}) =
-        enqueue(content = true, onError = onError) { file -> block(file); null }
+    private fun modify(block: suspend (File) -> Unit, onError: (Throwable) -> Unit = {}, pages: ((Int) -> Int?)? = null) =
+        enqueue(content = true, onError = onError, pages = pages) { file -> block(file); null }
 
     /** A change to annotations only: quick, and the rendered pages stay as they are. */
     private fun editMarks(onError: (Throwable) -> Unit = {}, onSettled: () -> Unit = {}, commitFirst: Boolean = true, block: (PDDocument) -> Unit) {
@@ -303,6 +321,7 @@ class PdfViewerViewModel(
         content: Boolean,
         onError: (Throwable) -> Unit = {},
         onSettled: () -> Unit = {},
+        pages: ((Int) -> Int?)? = null,
         block: suspend (File) -> List<AnnotationInfo>?,
     ) {
         val file = working ?: return onSettled()
@@ -312,7 +331,7 @@ class PdfViewerViewModel(
         }
         viewModelScope.launch {
             try {
-                editLock.withLock { runEdit(file, content, block, onError, onSettled) }
+                editLock.withLock { runEdit(file, content, block, onError, onSettled, pages) }
             } finally {
                 if (content) jobs--
             }
@@ -325,8 +344,11 @@ class PdfViewerViewModel(
         block: suspend (File) -> List<AnnotationInfo>?,
         onError: (Throwable) -> Unit,
         onSettled: () -> Unit,
+        /** For edits that move or remove pages: where each old page went, null when it is gone. */
+        pages: ((Int) -> Int?)? = null,
     ) {
-        val before = withContext(Dispatchers.IO) { runCatching { snapshot(content) }.getOrNull() }
+        val marked = bookmarks
+        val before = withContext(Dispatchers.IO) { runCatching { snapshot(content, marked.takeIf { pages != null }) }.getOrNull() }
         // Release the renderer's handle while the pages are rewritten.
         if (content) renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
         val result = runCatching { block(file) }
@@ -339,6 +361,7 @@ class PdfViewerViewModel(
             redoStack.clear()
             stateId = nextStateId++
             if (content) pageTexts = null
+            if (pages != null) storeBookmarks(bookmarks.mapNotNull(pages))
             // Set in the same step as onSettled, so marks never flicker between the old and the new list.
             if (marks != null) annotations = marks
         }.onFailure {
@@ -386,10 +409,11 @@ class PdfViewerViewModel(
                     if (content) renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
                     runCatching {
                         withContext(Dispatchers.IO) {
-                            to.addLast(snapshot(content))
+                            to.addLast(snapshot(content, bookmarks.takeIf { target.bookmarks != null }))
                             replaceWorking(file, target.file)
                         }
                         stateId = target.stateId
+                        target.bookmarks?.let(::storeBookmarks)
                     }
                     if (content) {
                         pageTexts = null
@@ -637,7 +661,14 @@ class PdfViewerViewModel(
 
     fun deletePage(page: Int) {
         if (pageSizes.size <= 1) return
-        modify({ PdfTools.deletePage(it, page) })
+        modify({ PdfTools.deletePage(it, page) }, pages = { p -> if (p == page) null else if (p > page) p - 1 else p })
+    }
+
+    /** Puts the pages in [order]: old page indexes, each once, in their new order. */
+    fun movePages(order: List<Int>) {
+        if (order == order.indices.toList() || order.size != pageSizes.size) return
+        val position = IntArray(order.size).also { a -> order.forEachIndexed { at, old -> a[old] = at } }
+        modify({ file -> PdfTools.editPages(file) { PdfMarks.reorder(it, order) } }, pages = { p -> position.getOrNull(p) })
     }
 
     fun extract(from: Int, to: Int, output: Uri, onDone: (Throwable?) -> Unit) {

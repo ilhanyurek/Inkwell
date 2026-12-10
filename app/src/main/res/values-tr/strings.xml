@@ -616,4 +616,15 @@
     <string name="color_orange">Turuncu</string>
     <string name="color_yellow">Sarı</string>
     <string name="color_pink">Pembe</string>
+    <string name="pdf_pages">Sayfalar</string>
+    <string name="pdf_pages_all">Tüm sayfalar</string>
+    <string name="pdf_bookmarks_count">Yer imleri (%1$d)</string>
+    <string name="pdf_bookmarks_empty">Henüz yer imi yok. Okurken bir sayfayı işaretlemek için üstteki yer imine dokunun.</string>
+    <string name="pdf_bookmark_add">Bu sayfaya yer imi koy</string>
+    <string name="pdf_bookmark_remove">Yer imini kaldır</string>
+    <string name="pdf_bookmarked">yer imli</string>
+    <string name="pdf_page_number">Sayfa %1$d</string>
+    <string name="pdf_page_move_earlier">Öne taşı</string>
+    <string name="pdf_page_move_later">Arkaya taşı</string>
+    <string name="pdf_resumed">Sayfa %1$d konumuna dönüldü</string>
 </resources>

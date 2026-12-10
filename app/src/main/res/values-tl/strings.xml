@@ -589,6 +589,17 @@
     <string name="color_orange">Kahel</string>
     <string name="color_yellow">Dilaw</string>
     <string name="color_pink">Rosas</string>
+    <string name="pdf_pages">Mga pahina</string>
+    <string name="pdf_pages_all">Lahat ng pahina</string>
+    <string name="pdf_bookmarks_count">Mga bookmark (%1$d)</string>
+    <string name="pdf_bookmarks_empty">Wala pang bookmark. Habang nagbabasa, i-tap ang bookmark sa itaas para markahan ang isang pahina.</string>
+    <string name="pdf_bookmark_add">I-bookmark ang pahinang ito</string>
+    <string name="pdf_bookmark_remove">Alisin ang bookmark</string>
+    <string name="pdf_bookmarked">naka-bookmark</string>
+    <string name="pdf_page_number">Pahina %1$d</string>
+    <string name="pdf_page_move_earlier">Ilipat pauna</string>
+    <string name="pdf_page_move_later">Ilipat pahuli</string>
+    <string name="pdf_resumed">Bumalik sa pahina %1$d</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

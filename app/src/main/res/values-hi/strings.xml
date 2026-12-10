@@ -589,6 +589,17 @@
     <string name="color_orange">नारंगी</string>
     <string name="color_yellow">पीला</string>
     <string name="color_pink">गुलाबी</string>
+    <string name="pdf_pages">पेज</string>
+    <string name="pdf_pages_all">सभी पेज</string>
+    <string name="pdf_bookmarks_count">बुकमार्क (%1$d)</string>
+    <string name="pdf_bookmarks_empty">अभी कोई बुकमार्क नहीं है। पढ़ते समय किसी पेज को चिह्नित करने के लिए ऊपर बुकमार्क पर टैप करें।</string>
+    <string name="pdf_bookmark_add">इस पेज को बुकमार्क करें</string>
+    <string name="pdf_bookmark_remove">बुकमार्क हटाएँ</string>
+    <string name="pdf_bookmarked">बुकमार्क किया गया</string>
+    <string name="pdf_page_number">पेज %1$d</string>
+    <string name="pdf_page_move_earlier">पहले ले जाएँ</string>
+    <string name="pdf_page_move_later">बाद में ले जाएँ</string>
+    <string name="pdf_resumed">पेज %1$d पर वापस</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

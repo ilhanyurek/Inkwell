@@ -589,6 +589,17 @@
     <string name="color_orange">橙色</string>
     <string name="color_yellow">黄色</string>
     <string name="color_pink">粉色</string>
+    <string name="pdf_pages">页面</string>
+    <string name="pdf_pages_all">全部页面</string>
+    <string name="pdf_bookmarks_count">书签 (%1$d)</string>
+    <string name="pdf_bookmarks_empty">还没有书签。阅读时点按顶部的书签即可标记页面。</string>
+    <string name="pdf_bookmark_add">为此页添加书签</string>
+    <string name="pdf_bookmark_remove">删除书签</string>
+    <string name="pdf_bookmarked">已加书签</string>
+    <string name="pdf_page_number">第 %1$d 页</string>
+    <string name="pdf_page_move_earlier">前移</string>
+    <string name="pdf_page_move_later">后移</string>
+    <string name="pdf_resumed">已回到第 %1$d 页</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

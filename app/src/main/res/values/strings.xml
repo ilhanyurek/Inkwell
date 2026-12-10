@@ -617,4 +617,15 @@
     <string name="color_orange">Orange</string>
     <string name="color_yellow">Yellow</string>
     <string name="color_pink">Pink</string>
+    <string name="pdf_pages">Pages</string>
+    <string name="pdf_pages_all">All pages</string>
+    <string name="pdf_bookmarks_count">Bookmarks (%1$d)</string>
+    <string name="pdf_bookmarks_empty">No bookmarks yet. Tap the bookmark at the top while reading to mark a page.</string>
+    <string name="pdf_bookmark_add">Bookmark this page</string>
+    <string name="pdf_bookmark_remove">Remove bookmark</string>
+    <string name="pdf_bookmarked">bookmarked</string>
+    <string name="pdf_page_number">Page %1$d</string>
+    <string name="pdf_page_move_earlier">Move earlier</string>
+    <string name="pdf_page_move_later">Move later</string>
+    <string name="pdf_resumed">Back to page %1$d</string>
 </resources>

@@ -589,6 +589,17 @@
     <string name="color_orange">نارنجی</string>
     <string name="color_yellow">پیلا</string>
     <string name="color_pink">گلابی</string>
+    <string name="pdf_pages">صفحات</string>
+    <string name="pdf_pages_all">تمام صفحات</string>
+    <string name="pdf_bookmarks_count">بُک مارکس (%1$d)</string>
+    <string name="pdf_bookmarks_empty">ابھی کوئی بُک مارک نہیں۔ پڑھتے وقت کسی صفحے پر نشان لگانے کے لیے اوپر بُک مارک پر ٹیپ کریں۔</string>
+    <string name="pdf_bookmark_add">اس صفحے کو بُک مارک کریں</string>
+    <string name="pdf_bookmark_remove">بُک مارک ہٹائیں</string>
+    <string name="pdf_bookmarked">بُک مارک شدہ</string>
+    <string name="pdf_page_number">صفحہ %1$d</string>
+    <string name="pdf_page_move_earlier">پہلے منتقل کریں</string>
+    <string name="pdf_page_move_later">بعد میں منتقل کریں</string>
+    <string name="pdf_resumed">صفحہ %1$d پر واپس</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

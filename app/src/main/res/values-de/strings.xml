@@ -589,6 +589,17 @@
     <string name="color_orange">Orange</string>
     <string name="color_yellow">Gelb</string>
     <string name="color_pink">Rosa</string>
+    <string name="pdf_pages">Seiten</string>
+    <string name="pdf_pages_all">Alle Seiten</string>
+    <string name="pdf_bookmarks_count">Lesezeichen (%1$d)</string>
+    <string name="pdf_bookmarks_empty">Noch keine Lesezeichen. Tippe beim Lesen oben auf das Lesezeichen, um eine Seite zu markieren.</string>
+    <string name="pdf_bookmark_add">Lesezeichen setzen</string>
+    <string name="pdf_bookmark_remove">Lesezeichen entfernen</string>
+    <string name="pdf_bookmarked">mit Lesezeichen</string>
+    <string name="pdf_page_number">Seite %1$d</string>
+    <string name="pdf_page_move_earlier">Nach vorne</string>
+    <string name="pdf_page_move_later">Nach hinten</string>
+    <string name="pdf_resumed">Zurück auf Seite %1$d</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

@@ -1,5 +1,9 @@
 package com.office.app.ui.pdf
 
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.filled.Bookmark
 import com.office.app.ui.design.ButtonShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.imePadding
@@ -211,6 +215,8 @@ fun PdfViewerScreen(
     var deleteCandidate by remember { mutableStateOf<AnnotationInfo?>(null) }
     var selection by remember { mutableStateOf<TextSelection?>(null) }
     var showOutline by remember { mutableStateOf(false) }
+    var showPages by remember { mutableStateOf(false) }
+    var resumed by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<BlockEdit?>(null) }
     val noTextMsg = stringResource(R.string.pdf_edit_text_none)
     val drawHint = stringResource(R.string.pdf_mark_two_fingers)
@@ -219,6 +225,23 @@ fun PdfViewerScreen(
     val currentStamp = stampSpec(markOptions.stamp, markOptions.stampDate)
 
     val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    // Open where the reader left off, then keep track of the page they are on.
+    val resumedMsg = stringResource(R.string.pdf_resumed, vm.startPage + 1)
+    LaunchedEffect(vm.pageSizes.size) {
+        if (resumed || vm.pageSizes.isEmpty()) return@LaunchedEffect
+        if (vm.startPage in 1 until vm.pageSizes.size) {
+            listState.scrollToItem(vm.startPage)
+            toast(context, resumedMsg)
+        }
+        resumed = true
+    }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { if (resumed) currentPage else -1 }.collectLatest { page ->
+            if (page < 0) return@collectLatest
+            kotlinx.coroutines.delay(600)
+            vm.rememberPage(page)
+        }
+    }
     val savedMsg = stringResource(R.string.saved)
     val failedMsg = stringResource(R.string.error_save_failed)
 
@@ -309,6 +332,16 @@ fun PdfViewerScreen(
                         }
                     },
                     actions = {
+                        if (vm.pageSizes.isNotEmpty()) {
+                            val marked = currentPage in vm.bookmarks
+                            IconButton(onClick = { vm.toggleBookmark(currentPage) }, modifier = Modifier.testTag("pdf_bookmark_toggle")) {
+                                Icon(
+                                    if (marked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
+                                    stringResource(if (marked) R.string.pdf_bookmark_remove else R.string.pdf_bookmark_add),
+                                    tint = if (marked) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
+                                )
+                            }
+                        }
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
                         if (vm.dirty) {
                             IconButton(onClick = ::requestSave, enabled = !vm.busy) { Icon(Icons.Outlined.Save, stringResource(R.string.action_save)) }
@@ -422,6 +455,7 @@ fun PdfViewerScreen(
                     tool = tool,
                     onAnnotate = { chooseTool(Tool.ANNOTATE) },
                     onEditText = { chooseTool(if (tool == Tool.EDIT_TEXT) Tool.VIEW else Tool.EDIT_TEXT) },
+                    onPages = { vm.commitInk(); showPages = true },
                     scale = scale,
                     onZoom = { scale = it.coerceIn(1f, 4f) },
                 )
@@ -597,6 +631,14 @@ fun PdfViewerScreen(
             store = vm.signatures,
             onPick = { bmp -> signature = bmp; placement = Placement(page, point, 0.3f); pickSignatureAt = null },
             onDismiss = { pickSignatureAt = null },
+        )
+    }
+    if (showPages) {
+        PageGrid(
+            vm = vm,
+            current = currentPage,
+            onGoTo = { page -> showPages = false; scope.launch { listState.scrollToItem(page) } },
+            onDismiss = { showPages = false },
         )
     }
     if (showStampPicker) {
@@ -1015,7 +1057,15 @@ private fun PdfPage(
 
 /** Undo and redo, the way into annotating and editing text, and zoom. */
 @Composable
-private fun ViewBar(vm: PdfViewerViewModel, tool: Tool, onAnnotate: () -> Unit, onEditText: () -> Unit, scale: Float, onZoom: (Float) -> Unit) {
+private fun ViewBar(
+    vm: PdfViewerViewModel,
+    tool: Tool,
+    onAnnotate: () -> Unit,
+    onEditText: () -> Unit,
+    onPages: () -> Unit,
+    scale: Float,
+    onZoom: (Float) -> Unit,
+) {
     com.office.app.ui.design.FloatingBar(Modifier.navigationBarsPadding()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 4.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
@@ -1027,6 +1077,11 @@ private fun ViewBar(vm: PdfViewerViewModel, tool: Tool, onAnnotate: () -> Unit, 
                 stringResource(R.string.pdf_annotate), false, onAnnotate,
                 icon = MarkIcons.Pen,
                 modifier = Modifier.testTag("pdf_annotate"),
+            )
+            PillChip(
+                stringResource(R.string.pdf_pages), false, onPages,
+                icon = Icons.Outlined.GridView,
+                modifier = Modifier.testTag("pdf_pages"),
             )
             PillChip(
                 stringResource(R.string.pdf_tool_edit_text), tool == Tool.EDIT_TEXT, onEditText,
