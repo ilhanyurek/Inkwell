@@ -50,19 +50,17 @@ jobs:
       - name: Core unit tests
         run: ./gradlew :core:test
 
-      # The open-source build is the APK for GitHub and Zapstore; the Google Play build is the bundle
-      # for uploading to Play.
-      - name: Build release APK and Play bundle
+      # The open-source build is the APK for GitHub and Zapstore.
+      - name: Build release APK
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleFossRelease :app:bundlePlayRelease \
+          ./gradlew :app:assembleFossRelease \
             -PversionName=${{ steps.version.outputs.version }} \
             -PversionCode=${{ github.run_number }}
           cp app/build/outputs/apk/foss/release/app-foss-release.apk "Inkwell-${{ steps.version.outputs.version }}.apk"
-          cp app/build/outputs/bundle/playRelease/app-play-release.aab "Inkwell-${{ steps.version.outputs.version }}-play.aab"
 
       # Re-running the same version replaces that release (and moves its tag to this commit).
       - name: Remove existing release of this version
@@ -84,8 +82,6 @@ jobs:
             awk -v v="$VERSION" '/^## \[/ { p = index($0, "[" v "]") > 0; next } p' CHANGELOG.md | sed 's/^### /#### /'
             echo
             echo "Requires Android 8.0 or later."
-            echo
-            echo "Inkwell-$VERSION-play.aab is the bundle for Google Play. It cannot be installed on a phone; use the APK."
           } > release-notes.md
           cat release-notes.md
 
@@ -97,5 +93,4 @@ jobs:
           name: Inkwell ${{ steps.version.outputs.version }}
           files: |
             Inkwell-${{ steps.version.outputs.version }}.apk
-            Inkwell-${{ steps.version.outputs.version }}-play.aab
           body_path: release-notes.md
