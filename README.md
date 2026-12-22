@@ -20,7 +20,9 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 | **DOC / XLS** | ✓ Word and Excel 97-2003 files: text, formatting, headings, lists, tables, sheets and values | Same editors as DOCX and XLSX | DOCX, XLSX (a new copy), PDF |
 | **ODT / ODS / ODP** | ✓ | Same editors as DOCX and XLSX; ODP is view only | ODT, ODS, PDF |
 
-- **Tools tab** with 29 offline tools: merge, split, organize, rotate and delete pages; compress and repair;
+- **Notes tab** for handwriting with a pen or a finger: five pens, marker, eraser, shapes, lasso, text and pictures in any colour; the hand can rest on the screen while you write; line smoothing and clean shapes; lined, squared, dotted and other papers; folders, search, trash, backup and PDF export.
+- **Write on a PDF** with the same pens. The ink is saved in the file as real annotations.
+- **Tools tab** with 32 offline tools: merge, split, organize, rotate and delete pages; compress and repair;
   images, camera scans, Word, Excel, PowerPoint and text to PDF; PDF to images, Word, PowerPoint and text;
   sign, watermark, page numbers, password protect/unlock, redact, crop, fill form, flatten, properties,
   extract images and compare.

@@ -51,16 +51,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.office.app.R
 import com.office.app.ui.theme.LocalAppearance
+import kotlin.math.roundToInt
 
 /** Corner radius of card groups. */
 val CardRadius = 14.dp
@@ -340,11 +343,13 @@ fun ChoiceRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleMaxLines: Int = 2,
     icon: ImageVector? = null,
 ) {
     ListRow(
         title = title,
         subtitle = subtitle,
+        subtitleMaxLines = subtitleMaxLines,
         modifier = modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         leading = icon?.let { { IconTile(it, selected = selected) } },
         trailing = {
@@ -468,4 +473,19 @@ fun FloatingBar(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
         shadowElevation = if (dark) 0.dp else 2.dp,
         content = content,
     )
+}
+
+/** One line that gets smaller when there is no room for it, but never below [least] of its size. */
+fun Modifier.shrinkToFit(least: Float = 0.72f): Modifier = layout { measurable, room ->
+    val widest = if (room.hasBoundedWidth) (room.maxWidth / least).toInt() else Constraints.Infinity
+    val line = measurable.measure(room.copy(minWidth = 0, maxWidth = widest))
+    val scale = if (room.hasBoundedWidth && line.width > room.maxWidth) room.maxWidth / line.width.toFloat() else 1f
+    val width = (line.width * scale).roundToInt()
+    layout(width, line.height) {
+        // It shrinks around its middle.
+        line.placeWithLayer((width - line.width) / 2, 0) {
+            scaleX = scale
+            scaleY = scale
+        }
+    }
 }

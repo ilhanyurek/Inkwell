@@ -171,13 +171,13 @@ internal fun PenAndTouch(settings: InkSettings, onDismiss: () -> Unit) {
             Text(stringResource(R.string.pen_settings), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.pen_palm_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Heading(R.string.pen_finger)
-            ChoiceLine(stringResource(R.string.pen_finger_auto), stringResource(R.string.pen_finger_auto_desc), prefs.fingerDraws == null, "pen_finger_auto") { settings.update { copy(fingerDraws = null) } }
-            ChoiceLine(stringResource(R.string.pen_finger_always), stringResource(R.string.pen_finger_always_desc), prefs.fingerDraws == true, "pen_finger_always") { settings.update { copy(fingerDraws = true) } }
-            ChoiceLine(stringResource(R.string.pen_finger_never), stringResource(R.string.pen_finger_never_desc), prefs.fingerDraws == false, "pen_finger_never") { settings.update { copy(fingerDraws = false) } }
+            for (use in FingerUse.entries) {
+                ChoiceLine(stringResource(use.title), stringResource(use.detail), prefs.fingerDraws == use.draws, "pen_finger_${use.name.lowercase()}") { settings.update { copy(fingerDraws = use.draws) } }
+            }
             Heading(R.string.pen_button)
-            ChoiceLine(stringResource(R.string.pdf_mark_erase), null, prefs.button == PenButton.ERASER, "pen_button_eraser") { settings.update { copy(button = PenButton.ERASER) } }
-            ChoiceLine(stringResource(R.string.ink_select), null, prefs.button == PenButton.LASSO, "pen_button_select") { settings.update { copy(button = PenButton.LASSO) } }
-            ChoiceLine(stringResource(R.string.pen_button_nothing), null, prefs.button == PenButton.NOTHING, "pen_button_nothing") { settings.update { copy(button = PenButton.NOTHING) } }
+            for (does in PenButton.entries) {
+                ChoiceLine(stringResource(does.title), null, prefs.button == does, "pen_button_${does.name.lowercase()}") { settings.update { copy(button = does) } }
+            }
         }
     }
 }

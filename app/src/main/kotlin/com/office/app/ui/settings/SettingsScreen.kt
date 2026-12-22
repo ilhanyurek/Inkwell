@@ -41,6 +41,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Info
@@ -92,11 +93,14 @@ import com.office.app.ui.design.PageScaffold
 import com.office.app.ui.design.SectionHeader
 import com.office.app.ui.design.SegmentedPills
 import com.office.app.ui.design.SwitchRow
+import com.office.app.ui.ink.FingerUse
+import com.office.app.ui.ink.InkSettings
+import com.office.app.ui.ink.PenButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** The groups the settings page is split into; each opens its own page. */
-internal enum class SettingsGroup { APPEARANCE, LANGUAGE, DOCUMENTS, SECURITY, ABOUT }
+internal enum class SettingsGroup { APPEARANCE, LANGUAGE, DOCUMENTS, PEN, SECURITY, ABOUT }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -132,6 +136,7 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
         SettingsGroup.APPEARANCE -> R.string.settings_appearance
         SettingsGroup.LANGUAGE -> R.string.settings_language
         SettingsGroup.DOCUMENTS -> R.string.settings_documents
+        SettingsGroup.PEN -> R.string.pen_settings
         SettingsGroup.SECURITY -> R.string.settings_security
         SettingsGroup.ABOUT -> R.string.settings_about
     }
@@ -249,6 +254,7 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
                         FindFilesRow(container)
                     }
                 }
+                SettingsGroup.PEN -> PenSection(container.ink)
                 SettingsGroup.SECURITY -> SecuritySection(container)
                 SettingsGroup.ABOUT -> {
                     val version = appVersion()
@@ -311,6 +317,11 @@ private fun GroupList(container: AppContainer, settings: Settings, open: (Settin
         row(SettingsGroup.LANGUAGE, Icons.Outlined.Language, R.string.settings_language, currentLanguageName() ?: stringResource(R.string.language_system))
         CardDivider()
         row(SettingsGroup.DOCUMENTS, Icons.Outlined.Description, R.string.settings_documents, stringResource(R.string.settings_documents_desc))
+        CardDivider()
+        row(
+            SettingsGroup.PEN, Icons.Outlined.Draw, R.string.pen_settings,
+            stringResource(R.string.pen_finger) + " · " + stringResource(FingerUse.entries.first { it.draws == container.ink.prefs.fingerDraws }.title),
+        )
         CardDivider()
         row(
             SettingsGroup.SECURITY, Icons.Outlined.Lock, R.string.settings_security,
@@ -454,6 +465,43 @@ private val LANGUAGES = listOf(
     listOf("fa") to "فارسی",
     listOf("sw") to "Kiswahili",
 )
+
+/** Who draws on notes and PDFs, the finger or only the pen, and what the button on the pen does. */
+@Composable
+private fun PenSection(ink: InkSettings) {
+    Text(
+        stringResource(R.string.pen_palm_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 28.dp),
+    )
+    SectionHeader(stringResource(R.string.pen_finger))
+    CardGroup {
+        FingerUse.entries.forEachIndexed { i, use ->
+            if (i > 0) CardDivider(inset = 16.dp)
+            ChoiceRow(
+                title = stringResource(use.title),
+                subtitle = stringResource(use.detail),
+                subtitleMaxLines = 5,
+                selected = ink.prefs.fingerDraws == use.draws,
+                onClick = { ink.update { copy(fingerDraws = use.draws) } },
+                modifier = Modifier.testTag("setting_finger_${use.name.lowercase()}"),
+            )
+        }
+    }
+    SectionHeader(stringResource(R.string.pen_button))
+    CardGroup {
+        PenButton.entries.forEachIndexed { i, does ->
+            if (i > 0) CardDivider(inset = 16.dp)
+            ChoiceRow(
+                title = stringResource(does.title),
+                selected = ink.prefs.button == does,
+                onClick = { ink.update { copy(button = does) } },
+                modifier = Modifier.testTag("setting_pen_button_${does.name.lowercase()}"),
+            )
+        }
+    }
+}
 
 /** App lock: on/off with a PIN, change PIN, fingerprint or face, and when to lock again. */
 @Composable

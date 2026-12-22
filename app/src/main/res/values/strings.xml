@@ -34,7 +34,7 @@
     <string name="action_share">Share</string>
     <string name="action_undo">Undo</string>
     <string name="action_unpin">Unpin</string>
-    <string name="align_center">Align center</string>
+    <string name="align_center">Align centre</string>
     <string name="align_justify">Justify</string>
     <string name="align_left">Align left</string>
     <string name="align_right">Align right</string>
@@ -363,13 +363,13 @@
     <string name="tool_size">Size</string>
     <string name="tool_opacity">Opacity</string>
     <string name="tool_angle">Angle</string>
-    <string name="tool_color">Color</string>
+    <string name="tool_color">Colour</string>
     <string name="tool_position">Position</string>
     <string name="tool_pos_top_left">Top left</string>
-    <string name="tool_pos_top_center">Top center</string>
+    <string name="tool_pos_top_center">Top centre</string>
     <string name="tool_pos_top_right">Top right</string>
     <string name="tool_pos_bottom_left">Bottom left</string>
-    <string name="tool_pos_bottom_center">Bottom center</string>
+    <string name="tool_pos_bottom_center">Bottom centre</string>
     <string name="tool_pos_bottom_right">Bottom right</string>
     <string name="tool_number_format">Format</string>
     <string name="tool_number_page_word">Page</string>
@@ -485,7 +485,7 @@
     <string name="tour_slides_title">Presentations</string>
     <string name="tour_slides_body">Edit the text of a slide with the pencil\nAdd, duplicate, reorder and delete slides\nPresent full screen with your speaker notes\nExport the presentation to PDF</string>
     <string name="tour_tools_title">Tools</string>
-    <string name="tour_tools_body">The Tools tab on Home has 29 tools that work offline\nMerge, split, compress and repair PDFs\nRotate, reorder and delete pages, add a watermark\nScan paper into a PDF with the camera</string>
+    <string name="tour_tools_body">The Tools tab on Home has 32 tools that work offline\nMerge, split, compress and repair PDFs\nRotate, reorder and delete pages, add a watermark\nScan paper into a PDF with the camera</string>
     <string name="tour_safe_title">Your work is safe</string>
     <string name="tour_safe_body">Changes are kept as a draft a few seconds after you type\nIf the app closes, Home offers to bring them back\nUndo and redo in every editor\nOpen this tour again from Settings</string>
     <string name="settings_show_tour">Show the tour</string>
@@ -908,4 +908,6 @@
     <string name="note_handwritten">Handwritten note</string>
     <string name="notes_restore_nothing">All notes of this backup are already here.</string>
     <string name="notes_folder_more">Folder options</string>
+    <string name="tour_notes_body">Write with a pen on lined, squared or blank paper, or straight onto a PDF\nSeveral pens, marker, eraser, shapes, lasso and any colour\nYour hand can rest on the screen while you write\nKeep notes in folders, search them and export them as PDF</string>
+    <string name="time_just_now">Just now</string>
 </resources>

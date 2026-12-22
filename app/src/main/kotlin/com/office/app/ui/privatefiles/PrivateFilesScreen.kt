@@ -1,7 +1,6 @@
 package com.office.app.ui.privatefiles
 
 import android.net.Uri
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.ui.common.KindBadge
+import com.office.app.ui.common.formatRelative
 import com.office.app.ui.common.toast
 import com.office.app.ui.design.CardDivider
 import com.office.app.ui.design.CardGroup
@@ -191,8 +191,7 @@ private fun PrivateRow(file: File, onOpen: () -> Unit, onExport: () -> Unit, onD
     val kind = FileKind.detect(file.name, null)
     ListRow(
         title = file.name,
-        subtitle = Formatter.formatShortFileSize(context, file.length()) + " · " +
-            DateUtils.getRelativeTimeSpanString(file.lastModified(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
+        subtitle = Formatter.formatShortFileSize(context, file.length()) + " · " + formatRelative(file.lastModified()),
         leading = { if (kind != null) KindBadge(kind) else IconTile(Icons.Outlined.Lock) },
         trailing = {
             Box {

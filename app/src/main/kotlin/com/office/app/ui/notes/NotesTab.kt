@@ -503,7 +503,7 @@ private fun EmptyNotes(onNew: () -> Unit, onPdf: () -> Unit) {
 @Composable
 internal fun WaitDialog(text: String? = null) {
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface) {
             Row(Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
                 if (text != null) Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 18.dp))

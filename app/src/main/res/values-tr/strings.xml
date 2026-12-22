@@ -484,7 +484,7 @@
     <string name="tour_slides_title">Sunumlar</string>
     <string name="tour_slides_body">Kalem simgesiyle slayt metnini düzenleyin\nSlayt ekleyin, çoğaltın, sıralayın ve silin\nKonuşmacı notlarınızla tam ekran sunun\nSunumu PDF\'e aktarın</string>
     <string name="tour_tools_title">Araçlar</string>
-    <string name="tour_tools_body">Ana sayfadaki Araçlar sekmesinde internetsiz çalışan 29 araç var\nPDF birleştirin, bölün, sıkıştırın ve onarın\nSayfaları döndürün, sıralayın ve silin, filigran ekleyin\nKamerayla kâğıdı tarayıp PDF yapın</string>
+    <string name="tour_tools_body">Ana sayfadaki Araçlar sekmesinde internetsiz çalışan 32 araç var\nPDF birleştirin, bölün, sıkıştırın ve onarın\nSayfaları döndürün, sıralayın ve silin, filigran ekleyin\nKamerayla kâğıdı tarayıp PDF yapın</string>
     <string name="tour_safe_title">Çalışmanız güvende</string>
     <string name="tour_safe_body">Değişiklikler yazdıktan birkaç saniye sonra taslak olarak saklanır\nUygulama kapanırsa Ana sayfa onları geri getirmeyi önerir\nHer düzenleyicide geri alma ve yineleme\nBu tanıtımı Ayarlar\'dan yeniden açabilirsiniz</string>
     <string name="settings_show_tour">Tanıtımı göster</string>
@@ -907,4 +907,6 @@
     <string name="note_handwritten">El yazısı not</string>
     <string name="notes_restore_nothing">Bu yedekteki notların hepsi zaten burada.</string>
     <string name="notes_folder_more">Klasör seçenekleri</string>
+    <string name="tour_notes_body">Kalemle çizgili, kareli ya da boş kâğıda veya doğrudan bir PDF\'in üzerine yazın\nBirçok kalem türü, fosforlu, silgi, şekiller, kement ve dilediğiniz renk\nYazarken elinizi ekrana koyabilirsiniz\nNotları klasörleyin, arayın ve PDF olarak dışa aktarın</string>
+    <string name="time_just_now">Az önce</string>
 </resources>

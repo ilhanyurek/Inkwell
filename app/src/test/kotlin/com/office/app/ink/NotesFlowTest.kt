@@ -317,7 +317,7 @@ class NotesFlowTest {
         click("note_menu")
         click("note_menu_pen")
         click("pen_finger_always")
-        rule.onNodeWithTag("pen_button_select").performScrollTo().performClick()
+        rule.onNodeWithTag("pen_button_lasso").performScrollTo().performClick()
         assertEquals(true, app.container.ink.prefs.fingerDraws)
         // Beside the sheet.
         rule.onNodeWithContentDescription("Close sheet").performSemanticsAction(SemanticsActions.OnClick)

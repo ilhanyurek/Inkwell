@@ -56,7 +56,7 @@ class WelcomeTourTest {
                 runBlocking { settings.setKeepFilesOpen(true) }
 
                 // Through the feature pages to the end.
-                repeat(6) { i ->
+                repeat(7) { i ->
                     waitForTag("tour_next")
                     rule.onNodeWithTag("tour_next").performClick()
                     waitForTag("tour_page_${i + 1}")

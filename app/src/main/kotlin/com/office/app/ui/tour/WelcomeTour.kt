@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.History
@@ -72,6 +73,7 @@ private val FEATURES = listOf(
     FeaturePage(Icons.Outlined.Description, R.string.tour_word_title, R.string.tour_word_body),
     FeaturePage(Icons.Outlined.TableChart, R.string.tour_sheet_title, R.string.tour_sheet_body),
     FeaturePage(Icons.Outlined.PictureAsPdf, R.string.tour_pdf_title, R.string.tour_pdf_body),
+    FeaturePage(Icons.Outlined.Draw, R.string.notes_title, R.string.tour_notes_body),
     FeaturePage(Icons.Outlined.Slideshow, R.string.tour_slides_title, R.string.tour_slides_body),
     FeaturePage(Icons.Outlined.Handyman, R.string.tour_tools_title, R.string.tour_tools_body),
     FeaturePage(Icons.Outlined.History, R.string.tour_safe_title, R.string.tour_safe_body),

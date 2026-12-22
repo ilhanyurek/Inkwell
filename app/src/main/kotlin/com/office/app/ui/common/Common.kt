@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.theme.LocalKindColors
 import com.office.core.FileKind
+import kotlin.math.abs
 
 fun FileKind.badgeLabel(): String = when (this) {
     FileKind.DOCUMENT -> "DOC"
@@ -157,8 +158,14 @@ fun UnsavedChangesDialog(onSave: () -> Unit, onDiscard: () -> Unit, onDismiss: (
 
 fun formatSize(context: Context, size: Long?): String = size?.let { Formatter.formatShortFileSize(context, it) }.orEmpty()
 
-fun formatRelative(time: Long): String =
-    DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+/** "Just now", "5 min. ago", "Yesterday" or a date. */
+@Composable
+fun formatRelative(time: Long): String {
+    val now = System.currentTimeMillis()
+    // Android would say "0 min. ago".
+    if (abs(now - time) < DateUtils.MINUTE_IN_MILLIS) return stringResource(R.string.time_just_now)
+    return DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
+}
 
 /** Other apps cannot read file: addresses; files found on the phone are handed over through Inkwell's provider. */
 fun shareableUri(context: Context, address: Uri): Uri {

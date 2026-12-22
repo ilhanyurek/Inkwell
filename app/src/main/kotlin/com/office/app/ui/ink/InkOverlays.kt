@@ -143,7 +143,7 @@ private fun Beside(frame: () -> FloatArray?, content: @Composable () -> Unit) {
 @Composable
 private fun BarSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
-        modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shadowElevation = 6.dp,
     ) { Row(Modifier.horizontalScroll(rememberScrollState()).padding(3.dp), verticalAlignment = Alignment.CenterVertically) { content() } }
 }

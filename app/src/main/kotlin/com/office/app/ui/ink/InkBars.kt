@@ -31,12 +31,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.design.appSwitchColors
+import com.office.app.ui.design.shrinkToFit
 import com.office.app.ui.pdf.MarkIcons
 import com.office.core.ink.Dash
 import com.office.core.ink.Paper
@@ -281,7 +284,10 @@ internal fun InkPopover(onDismiss: () -> Unit, width: Dp = 344.dp, content: @Com
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.width(width).testTag("ink_popover"),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        // In the dark themes Material takes this colour for surfaceVariant, whose text is grey.
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        }
     }
 }
 
@@ -553,7 +559,7 @@ internal fun ColumnScope.PenSettings(settings: InkSettings, paper: Int) {
                 )
                 Text(
                     stringResource(p.label), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = if (on) scheme.primary else scheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).shrinkToFit(),
                 )
             }
         }

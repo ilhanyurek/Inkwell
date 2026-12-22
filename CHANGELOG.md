@@ -2,6 +2,30 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.0] - Unreleased
+
+### Added
+- Notes: a new tab for handwritten notes, with folders, favourites, search, sorting and a trash that keeps notes for 30 days
+- Pens: ballpoint, fountain, brush, calligraphy and pencil, each with its own thickness, colour, line smoothing and solid, dashed or dotted lines. Lines follow the pressure and tilt of the pen
+- Marker, an eraser that rubs out only what it touches or whole lines, shapes, typed text, pictures and a laser pointer
+- Palm rejection: while you write with a pen, your hand can rest on the screen. It leaves no marks and does not move the page. Fingers scroll and zoom
+- Line correction: smoothing for every pen, hold the pen still for a straight line or a clean circle, rectangle or triangle, and straighten handwriting you have selected
+- Lasso: circle anything to move, resize, turn, recolour, copy, duplicate or delete it, also from one note to another
+- Colours: a palette, any colour you mix yourself, and favourite pens to switch between with one tap
+- Paper: blank, lined, squared, dots, Cornell, to-do and music, in several colours, upright or sideways
+- Write on a PDF: open a PDF and take the same pens to its pages. What you write is saved in the PDF as real annotations that other apps show, and Inkwell can change it again later. A PDF can also become a note, with blank pages between its own
+- Notes can be shared or exported as a PDF, a page as a picture, and all notes can be backed up to one file and restored
+- Pen and touch settings: whether a finger draws, and what the button on the pen does
+
+### Changed
+- Settings are now behind the gear on Home. Their place in the bottom bar went to Notes
+
+### Fixed
+- The small pictures of PDF pages show only the marks of their own page
+- The bookmark button of a PDF can be seen in the dark themes
+- A PDF opened from the Tools tab no longer opens that tool again each time you come back to the file
+- Something changed less than a minute ago says "Just now" instead of "0 min. ago"
+
 ## [2.0.1] - 2026-12-22
 
 ### Fixed

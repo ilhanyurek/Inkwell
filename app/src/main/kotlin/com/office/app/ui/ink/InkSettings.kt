@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.office.app.R
 import com.office.core.ink.Dash
 import com.office.core.ink.Paper
 import com.office.core.ink.PaperStyle
@@ -24,7 +25,18 @@ enum class EraserKind {
 enum class ShapeChoice { AUTO, LINE, ARROW, RECTANGLE, ELLIPSE, TRIANGLE }
 
 /** What the button on the pen does while it is held. */
-enum class PenButton { ERASER, LASSO, NOTHING }
+enum class PenButton(val title: Int) {
+    ERASER(R.string.pdf_mark_erase),
+    LASSO(R.string.ink_select),
+    NOTHING(R.string.pen_button_nothing),
+}
+
+/** What one finger does on a page, as the user chooses it: see [InkPrefs.fingerDraws]. */
+enum class FingerUse(val draws: Boolean?, val title: Int, val detail: Int) {
+    AUTO(null, R.string.pen_finger_auto, R.string.pen_finger_auto_desc),
+    ALWAYS(true, R.string.pen_finger_always, R.string.pen_finger_always_desc),
+    NEVER(false, R.string.pen_finger_never, R.string.pen_finger_never_desc),
+}
 
 /** The sheets a note can have, in points. */
 enum class PageSize(val width: Float, val height: Float) {
