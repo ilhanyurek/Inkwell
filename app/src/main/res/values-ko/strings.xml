@@ -869,6 +869,10 @@
     <string name="pen_seen">펜을 감지했습니다. 이제 손가락으로 스크롤하고 확대/축소합니다.</string>
     <string name="tour_notes_body">줄, 모눈, 빈 종이나 PDF 위에 펜으로 바로 쓰기\n여러 가지 펜, 형광펜, 지우개, 도형, 올가미와 원하는 모든 색\n쓰는 동안 손을 화면에 올려 두어도 됩니다\n노트를 폴더에 정리하고 검색하고 PDF로 내보내기</string>
     <string name="time_just_now">방금</string>
+    <string name="pen_quick_menu">빠른 메뉴</string>
+    <string name="pen_quick_menu_desc">펜을 페이지 위에 띄운 채 버튼을 누르거나, 버튼을 누른 채 페이지를 탭하세요. 펜, 색상 등이 펜 끝에서 열립니다.</string>
+    <string name="pen_quick_menu_note">대신 기기의 자체 메뉴가 열리면 기기의 펜 설정에서 끄세요.</string>
+    <string name="pen_button_held">누른 채로 쓸 때</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

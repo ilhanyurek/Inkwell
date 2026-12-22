@@ -869,6 +869,10 @@
     <string name="pen_seen">Stylet détecté : les doigts font maintenant défiler et zooment.</string>
     <string name="tour_notes_body">Écrivez au stylet sur du papier ligné, quadrillé ou blanc, ou directement sur un PDF\nPlusieurs stylos, surligneur, gomme, formes, lasso et toutes les couleurs\nVotre main peut reposer sur l\'écran pendant que vous écrivez\nRangez les notes dans des dossiers, recherchez-les et exportez-les en PDF</string>
     <string name="time_just_now">À l\'instant</string>
+    <string name="pen_quick_menu">Menu rapide</string>
+    <string name="pen_quick_menu_desc">Appuyez sur le bouton lorsque le stylet est au-dessus de la page, ou touchez la page en le maintenant enfoncé. Stylos, couleurs et plus s\'ouvrent à la pointe du stylet.</string>
+    <string name="pen_quick_menu_note">Si votre appareil ouvre son propre menu à la place, désactivez-le dans les réglages du stylet de l\'appareil.</string>
+    <string name="pen_button_held">Maintenu enfoncé pendant l\'écriture</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

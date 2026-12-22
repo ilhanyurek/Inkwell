@@ -24,7 +24,7 @@ enum class EraserKind {
 
 enum class ShapeChoice { AUTO, LINE, ARROW, RECTANGLE, ELLIPSE, TRIANGLE }
 
-/** What the button on the pen does while it is held. */
+/** What the pen does on the page while its button is held. */
 enum class PenButton(val title: Int) {
     ERASER(R.string.pdf_mark_erase),
     LASSO(R.string.ink_select),
@@ -51,6 +51,10 @@ enum class NoteOrder { CHANGED, CREATED, NAME }
 @Immutable
 data class PenStyle(val pen: Pen, val color: Int, val width: Float, val dash: Dash = Dash.SOLID)
 
+/** A colour to choose, and how it looks on the page: black ink is white on a dark sheet. */
+@Immutable
+data class InkColor(val rgb: Int, val shown: Int)
+
 /** How the writing tools are set. */
 @Immutable
 data class InkPrefs(
@@ -66,6 +70,8 @@ data class InkPrefs(
     val eraseHighlighterOnly: Boolean = false,
     val shape: ShapeChoice = ShapeChoice.AUTO,
     val shapeFill: Boolean = false,
+    /** The line of the shapes. They have their own, so that a red frame does not leave the pen red. */
+    val shapeStyle: PenStyle = PenStyle(Pen.BALLPOINT, 0x1A1D23, 1.2f),
     val straightHighlighter: Boolean = false,
     /** 0 to 1: how strongly shaky lines are smoothed. */
     val smoothing: Float = 0.35f,
@@ -75,6 +81,8 @@ data class InkPrefs(
     val fingerDraws: Boolean? = null,
     val penSeen: Boolean = false,
     val button: PenButton = PenButton.ERASER,
+    /** A click of the button opens a menu at the tip of the pen. */
+    val quickMenu: Boolean = true,
     val textSize: Float = 16f,
     val textColor: Int = 0x1A1D23,
     val textBold: Boolean = false,
@@ -93,13 +101,37 @@ data class InkPrefs(
     val style: PenStyle get() = pens[pen] ?: DEFAULT_PENS.getValue(pen)
     val marker: PenStyle get() = pens[Pen.HIGHLIGHTER] ?: DEFAULT_PENS.getValue(Pen.HIGHLIGHTER)
 
-    /** The pen in use: the shape tool draws with the chosen pen. */
-    val active: PenStyle get() = if (tool == InkTool.HIGHLIGHTER) marker else style
+    /** The line that the tool in hand draws; null for the tools that draw none. */
+    val drawn: PenStyle? get() = when (tool) {
+        InkTool.PEN -> style
+        InkTool.HIGHLIGHTER -> marker
+        InkTool.SHAPE -> shapeStyle
+        else -> null
+    }
+
+    /** Changes the line in hand. With a tool that draws none it is the pen's, and the pen is taken in hand. */
+    fun drawing(change: PenStyle.() -> PenStyle): InkPrefs = when (tool) {
+        InkTool.HIGHLIGHTER -> withStyle(marker.change())
+        InkTool.SHAPE -> copy(shapeStyle = shapeStyle.change())
+        else -> withStyle(style.change()).copy(tool = InkTool.PEN)
+    }
+
+    /** The colour of what is written next. */
+    val color: Int? get() = if (tool == InkTool.TEXT) textColor else drawn?.color
+    fun colored(rgb: Int): InkPrefs = if (tool == InkTool.TEXT) copy(textColor = rgb) else drawing { copy(color = rgb) }
 
     fun withStyle(s: PenStyle): InkPrefs = copy(pens = pens + (s.pen to s))
 
     /** Takes a pen in hand. */
     fun using(s: PenStyle): InkPrefs = withStyle(s).let { if (s.pen == Pen.HIGHLIGHTER) it.copy(tool = InkTool.HIGHLIGHTER) else it.copy(tool = InkTool.PEN, pen = s.pen) }
+
+    /** The colours to choose from for the tool in hand, on a sheet of this colour. */
+    fun palette(paper: Int): List<InkColor> =
+        if (tool == InkTool.HIGHLIGHTER) (among(MARKER_COLORS, marker.color)).map { InkColor(it, it) }
+        else onPaper(among(COLORS, color), color, paper)
+
+    /** The user's own colours first, and the one in use even if it is neither theirs nor the app's. */
+    private fun among(colors: List<Int>, now: Int?): List<Int> = (listOfNotNull(now.takeIf { it !in ownColors }) + ownColors).filter { it !in colors } + colors
 
     /** Remembers a colour picked with the colour wheel. */
     fun withOwnColor(rgb: Int): InkPrefs = copy(ownColors = (listOf(rgb) + (ownColors - rgb)).take(OWN_COLORS))
@@ -111,6 +143,12 @@ data class InkPrefs(
             0x0EA5E9, 0x2563EB, 0x1E3A8A, 0x7C3AED, 0xDB2777, 0x92400E,
         )
         val MARKER_COLORS = listOf(0xFFE14D, 0x8CE99A, 0x7DD3FC, 0xFDA4AF, 0xFDBA74, 0xD8B4FE)
+
+        /** How colours look on a sheet of this colour. A dark one has no second white beside the black that turned white. */
+        fun onPaper(colors: List<Int>, now: Int?, paper: Int): List<InkColor> {
+            val dark = Paper(color = paper).dark
+            return colors.filter { !dark || it != Paper.WHITE || it == now }.map { InkColor(it, if (dark) Paper.readable(it, paper) else it) }
+        }
 
         val DEFAULT_PENS = mapOf(
             Pen.BALLPOINT to PenStyle(Pen.BALLPOINT, 0x1A1D23, 1.2f),
@@ -169,10 +207,10 @@ class InkSettings(context: Context) {
         put("pens", JSONArray(p.pens.values.map(::style)))
         put("favourites", JSONArray(p.favourites.map(::style)))
         put("eraser", p.eraser.name); put("eraserSize", p.eraserSize.toDouble()); put("markerOnly", p.eraseHighlighterOnly)
-        put("shape", p.shape.name); put("fill", p.shapeFill); put("straight", p.straightHighlighter)
+        put("shape", p.shape.name); put("fill", p.shapeFill); put("shapeStyle", style(p.shapeStyle)); put("straight", p.straightHighlighter)
         put("smoothing", p.smoothing.toDouble()); put("hold", p.holdForShape)
         p.fingerDraws?.let { put("finger", it) }
-        put("penSeen", p.penSeen); put("button", p.button.name)
+        put("penSeen", p.penSeen); put("button", p.button.name); put("quick", p.quickMenu)
         put("textSize", p.textSize.toDouble()); put("textColor", p.textColor); put("textBold", p.textBold)
         put("own", JSONArray(p.ownColors))
         put("paper", p.paper.style.name); put("paperColor", p.paper.color); put("spacing", p.paper.spacing.toDouble())
@@ -198,12 +236,14 @@ class InkSettings(context: Context) {
             eraseHighlighterOnly = o.optBoolean("markerOnly"),
             shape = named("shape", ShapeChoice.entries, d.shape),
             shapeFill = o.optBoolean("fill"),
+            shapeStyle = o.optJSONObject("shapeStyle")?.let(::style) ?: d.shapeStyle,
             straightHighlighter = o.optBoolean("straight"),
             smoothing = o.optDouble("smoothing", d.smoothing.toDouble()).toFloat().coerceIn(0f, 1f),
             holdForShape = o.optBoolean("hold", d.holdForShape),
             fingerDraws = if (o.has("finger")) o.getBoolean("finger") else null,
             penSeen = o.optBoolean("penSeen"),
             button = named("button", PenButton.entries, d.button),
+            quickMenu = o.optBoolean("quick", d.quickMenu),
             textSize = o.optDouble("textSize", d.textSize.toDouble()).toFloat(),
             textColor = o.optInt("textColor", d.textColor),
             textBold = o.optBoolean("textBold"),

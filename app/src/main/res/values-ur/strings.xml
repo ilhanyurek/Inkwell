@@ -869,6 +869,10 @@
     <string name="pen_seen">قلم مل گیا: انگلیاں اب اسکرول اور زوم کرتی ہیں۔</string>
     <string name="tour_notes_body">لکیر دار، خانے دار یا خالی کاغذ پر، یا سیدھا PDF پر قلم سے لکھیں\nکئی طرح کے قلم، مارکر، ربڑ، شکلیں، لاسو اور ہر رنگ\nلکھتے وقت آپ کا ہاتھ اسکرین پر رکھا رہ سکتا ہے\nنوٹس فولڈروں میں رکھیں، تلاش کریں اور PDF کے طور پر برآمد کریں</string>
     <string name="time_just_now">ابھی ابھی</string>
+    <string name="pen_quick_menu">فوری مینو</string>
+    <string name="pen_quick_menu_desc">قلم صفحے کے اوپر ہو تو بٹن دبائیں، یا بٹن دبائے رکھ کر صفحے کو چھوئیں۔ قلم، رنگ اور مزید چیزیں قلم کی نوک پر کھلتی ہیں۔</string>
+    <string name="pen_quick_menu_note">اگر اس کی جگہ آلے کا اپنا مینو کھلے تو اسے آلے کی قلم کی ترتیبات میں بند کریں۔</string>
+    <string name="pen_button_held">دبائے رکھ کر لکھتے وقت</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

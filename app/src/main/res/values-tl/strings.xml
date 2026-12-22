@@ -869,6 +869,10 @@
     <string name="pen_seen">May natukoy na panulat: nag-i-scroll at nagzu-zoom na ngayon ang mga daliri.</string>
     <string name="tour_notes_body">Sumulat gamit ang panulat sa papel na may linya, parisukat o blangko, o direkta sa PDF\nIba\'t ibang panulat, marker, pambura, hugis, lasso at kahit anong kulay\nPuwedeng nakapatong ang kamay mo sa screen habang sumusulat\nIlagay ang mga tala sa folder, hanapin ang mga ito at i-export bilang PDF</string>
     <string name="time_just_now">Ngayon lang</string>
+    <string name="pen_quick_menu">Mabilisang menu</string>
+    <string name="pen_quick_menu_desc">Pindutin ang button habang nasa ibabaw ng page ang panulat, o i-tap ang page habang nakapindot ito. Bubukas sa dulo ng panulat ang mga panulat, kulay at iba pa.</string>
+    <string name="pen_quick_menu_note">Kung sariling menu ng device ang bumubukas, i-off iyon sa mga setting ng panulat ng device.</string>
+    <string name="pen_button_held">Habang pinipindot ito at sumusulat</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

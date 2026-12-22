@@ -869,6 +869,10 @@
     <string name="pen_seen">Lápiz detectado: ahora los dedos sirven para desplazarte y hacer zoom.</string>
     <string name="tour_notes_body">Escribe con el lápiz en papel rayado, cuadriculado o en blanco, o directamente en un PDF\nVarios tipos de lápiz, marcador, goma, formas, lazo y cualquier color\nPuedes apoyar la mano en la pantalla mientras escribes\nGuarda las notas en carpetas, búscalas y expórtalas como PDF</string>
     <string name="time_just_now">Ahora mismo</string>
+    <string name="pen_quick_menu">Menú rápido</string>
+    <string name="pen_quick_menu_desc">Pulsa el botón con el lápiz sobre la página, o toca la página mientras lo mantienes pulsado. Los lápices, colores y más se abren junto a la punta.</string>
+    <string name="pen_quick_menu_note">Si tu dispositivo abre su propio menú, desactívalo en los ajustes del lápiz del dispositivo.</string>
+    <string name="pen_button_held">Al mantenerlo pulsado y escribir</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

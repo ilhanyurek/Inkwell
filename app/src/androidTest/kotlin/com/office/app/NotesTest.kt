@@ -10,6 +10,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -29,6 +31,8 @@ import com.office.app.ui.ink.InkCanvasView
 import com.office.app.ui.ink.InkPrefs
 import com.office.app.ui.ink.PenButton
 import com.office.core.ink.PaperStyle
+import com.office.core.ink.Pen
+import com.office.core.ink.Stroke
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -85,32 +89,34 @@ class NotesTest {
     /** How much is on the page on the screen; null while it is being read. */
     private fun lines(): Int? = rule.runOnIdle { view.editor.doc.let { it.items(it.pages[view.editor.currentPage].id)?.size } }
 
-    /** Draws a line, through the whole input system. The places are shares of the canvas. */
-    private fun draw(tool: Int, from: Offset, to: Offset) {
+    /** Sends an event through the whole input system. The place is a share of the canvas. */
+    private fun send(tool: Int, action: Int, start: Long, at: Offset, buttons: Int = 0) {
         val corner = IntArray(2)
         rule.runOnIdle { view.getLocationOnScreen(corner) }
-        val start = SystemClock.uptimeMillis()
-        fun send(action: Int, part: Float) {
-            val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
-            val place = MotionEvent.PointerCoords().apply {
-                x = corner[0] + view.width * (from.x + (to.x - from.x) * part)
-                y = corner[1] + view.height * (from.y + (to.y - from.y) * part)
-                pressure = 0.5f
-                size = 0.02f
-            }
-            val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_TOUCHSCREEN
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1, arrayOf(pointer), arrayOf(place), 0, 0, 1f, 1f, 0, 0, source, 0)
-            instrumentation.sendPointerSync(event)
-            event.recycle()
+        val pointer = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
+        val place = MotionEvent.PointerCoords().apply {
+            x = corner[0] + view.width * at.x
+            y = corner[1] + view.height * at.y
+            pressure = 0.5f
+            size = 0.02f
         }
-        send(MotionEvent.ACTION_DOWN, 0f)
-        for (i in 1..20) { SystemClock.sleep(8); send(MotionEvent.ACTION_MOVE, i / 20f) }
+        val source = if (tool == MotionEvent.TOOL_TYPE_STYLUS) InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_TOUCHSCREEN
+        val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, 1, arrayOf(pointer), arrayOf(place), 0, buttons, 1f, 1f, 0, 0, source, 0)
+        instrumentation.sendPointerSync(event)
+        event.recycle()
+    }
+
+    /** Draws a line. */
+    private fun draw(tool: Int, from: Offset, to: Offset, buttons: Int = 0) {
+        val start = SystemClock.uptimeMillis()
+        send(tool, MotionEvent.ACTION_DOWN, start, from, buttons)
+        for (i in 1..20) { SystemClock.sleep(8); send(tool, MotionEvent.ACTION_MOVE, start, from + (to - from) * (i / 20f), buttons) }
         SystemClock.sleep(8)
-        send(MotionEvent.ACTION_UP, 1f)
+        send(tool, MotionEvent.ACTION_UP, start, to, buttons)
         rule.waitForIdle()
     }
 
-    private fun pen(from: Offset, to: Offset) = draw(MotionEvent.TOOL_TYPE_STYLUS, from, to)
+    private fun pen(from: Offset, to: Offset, buttons: Int = 0) = draw(MotionEvent.TOOL_TYPE_STYLUS, from, to, buttons)
     private fun finger(from: Offset, to: Offset) = draw(MotionEvent.TOOL_TYPE_FINGER, from, to)
 
     private fun newNote(paper: String) {
@@ -214,13 +220,63 @@ class NotesTest {
     }
 
     @Test
+    fun pensAndColoursChangeWhileWriting() = rule.explainFailure {
+        fun pick(colour: Int, within: String) { rule.onNode(hasContentDescription(str(colour)) and hasAnyAncestor(hasTestTag(within))).performClick(); rule.waitForIdle() }
+        fun last() = rule.runOnIdle { view.editor.doc.let { it.items(it.pages[0].id)!!.last() as Stroke } }
+        val button = MotionEvent.BUTTON_STYLUS_PRIMARY
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario.use {
+            newNote("ruled")
+            pen(Offset(0.2f, 0.2f), Offset(0.8f, 0.2f))
+            // The card of the pen lies over the page; a line beside it is written and closes it.
+            click("ink_tool_pen")
+            wait("ink_popover")
+            click("ink_pen_brush")
+            pick(R.string.color_red, "ink_popover")
+            rule.screenshot("46_pen_card")
+            pen(Offset(0.2f, 0.7f), Offset(0.8f, 0.7f))
+            assertEquals(2, lines())
+            assertTrue("closed", !there("ink_popover"))
+            assertEquals(Pen.BRUSH, last().pen)
+            assertEquals(0xD93A2B, last().color)
+
+            // The pen taps the page with its button held.
+            pen(Offset(0.5f, 0.7f), Offset(0.5f, 0.7f), button)
+            wait("ink_quick")
+            rule.screenshot("47_pen_menu")
+            click("ink_quick_fountain")
+            pick(R.string.color_green, "ink_quick_colors")
+            SystemClock.sleep(700)
+            pen(Offset(0.2f, 0.75f), Offset(0.8f, 0.75f))
+            assertEquals(3, lines())
+            assertTrue("closed", !there("ink_quick"))
+            assertEquals(0x16A34A, last().color)
+
+            // It presses the button in the air.
+            SystemClock.sleep(700)
+            val start = SystemClock.uptimeMillis()
+            val place = Offset(0.5f, 0.7f)
+            send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_HOVER_ENTER, start, place)
+            for (b in listOf(0, button, button, 0)) { SystemClock.sleep(20); send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_HOVER_MOVE, start, place, b) }
+            wait("ink_quick")
+            send(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.ACTION_HOVER_EXIT, start, place)
+            click("ink_quick_undo")
+            assertEquals(2, lines())
+            pressBack()
+            rule.waitUntil(10_000) { !there("ink_quick") }
+            assertTrue("only the menu was closed", there("ink_canvas"))
+        }
+    }
+
+    @Test
     fun onlyThePenDraws() = rule.explainFailure {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         scenario.use {
             click("tab_settings")
             click("settings_group_pen")
             click("setting_finger_never")
-            click("setting_pen_button_lasso")
+            wait("setting_pen_quick_menu")
+            rule.onNodeWithTag("setting_pen_button_lasso").performScrollTo().performClick()
             rule.screenshot("45_pen_settings")
             val prefs = rule.runOnIdle { app.container.ink.prefs }
             assertEquals(false, prefs.fingerDraws)

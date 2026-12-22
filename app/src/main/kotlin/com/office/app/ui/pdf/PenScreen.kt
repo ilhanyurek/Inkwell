@@ -42,7 +42,6 @@ import com.office.app.ui.ink.InkTools
 import com.office.app.ui.ink.InkTopBar
 import com.office.app.ui.ink.InkUndoRedo
 import com.office.app.ui.ink.PenAndTouch
-import com.office.app.ui.ink.pasteHere
 import com.office.core.ink.Paper
 
 /** The tools for writing on a PDF. Text has a tool of its own among the annotations. */
@@ -66,7 +65,6 @@ internal fun PenScreen(
     onLeave: () -> Unit,
 ) {
     val editor = pen.editor
-    val page = editor.doc.pages.getOrNull(editor.currentPage)?.id.orEmpty()
     var penOpen by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceDim).testTag("pdf_pen_screen")) {
         InkTopBar(view) {
@@ -89,12 +87,9 @@ internal fun PenScreen(
             }
         }
         BesideCutout {
-            InkTools(
-                editor, penDown = { view.penDown }, paper = Paper.WHITE, tools = PDF_PENS,
-                onPaste = view::pasteHere, onSelectAll = { editor.selectAll(page) }, onClearPage = { editor.clearPage(page) },
-            )
+            InkTools(view, paper = Paper.WHITE, tools = PDF_PENS)
         }
-        InkSurface(view, Modifier.weight(1f).fillMaxWidth(), onLeave = onLeave) {
+        InkSurface(view, Modifier.weight(1f).fillMaxWidth(), onLeave = onLeave, onPenSettings = { penOpen = true }) {
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             InkPageChip(editor)
             InkNotices(editor, pen.failed)

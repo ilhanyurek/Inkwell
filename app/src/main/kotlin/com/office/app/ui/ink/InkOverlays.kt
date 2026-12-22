@@ -1,11 +1,12 @@
 package com.office.app.ui.ink
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,46 +63,66 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.office.app.R
 import com.office.app.ui.pdf.MarkIcons
+import com.office.core.ink.ImageItem
+import com.office.core.ink.InkItem
 import com.office.core.ink.Paper
 import com.office.core.ink.Pen
 import com.office.core.ink.Stroke as InkStroke
+import com.office.core.ink.TextItem
 import kotlin.math.roundToInt
 
 /** The bar over what is selected: change it, copy it, throw it away. Moves aside while something is moved. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InkSelectionBar(editor: InkEditor, view: InkCanvasView, onDuplicate: () -> Unit = editor::duplicateSelection) {
     val s = editor.selection ?: return
     if (view.busy || editor.typing != null) return
-    val settings = editor.settings
     val writing = s.items.any { it is InkStroke && !it.straight && !it.closed && it.pen != Pen.HIGHLIGHTER }
     var colors by remember(s.page) { mutableStateOf(false) }
     Beside({ view.selectionBounds(view.viewport)?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) } }) {
         BarSurface(Modifier.palmSafe { view.penDown }.testTag("ink_selection_bar")) {
-            if (s.items.any { it !is com.office.core.ink.ImageItem }) {
-                Box {
-                    val now = s.items.firstNotNullOfOrNull { (it as? InkStroke)?.color ?: (it as? com.office.core.ink.TextItem)?.color } ?: 0
-                    Box(
-                        Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.tool_color)) { colors = true }.testTag("ink_sel_color"),
-                        contentAlignment = Alignment.Center,
-                    ) { ColorSpot(now) }
-                    if (colors) InkPopover({ colors = false }, width = 296.dp) {
-                        FlowRow { ColorRow(settings, InkPrefs.COLORS + InkPrefs.MARKER_COLORS, now, settings.prefs.ownColors) { editor.recolor(it) } }
-                    }
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                if (s.items.any { it !is ImageItem }) Box(
+                    Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(if (colors) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f) else Color.Transparent)
+                        .clickable(role = Role.Button, onClickLabel = stringResource(R.string.tool_color)) { colors = !colors }.testTag("ink_sel_color"),
+                    contentAlignment = Alignment.Center,
+                ) { ColorSpot(s.items.firstNotNullOfOrNull { it.ink } ?: 0) }
+                if (s.strokes.isNotEmpty()) {
+                    SelIcon(InkIcons.Thinner, stringResource(R.string.ink_thinner)) { editor.thicken(1 / 1.25f) }
+                    SelIcon(InkIcons.Thicker, stringResource(R.string.ink_thicker)) { editor.thicken(1.25f) }
                 }
+                if (writing) SelIcon(InkIcons.Straighten, stringResource(R.string.ink_straighten), "ink_sel_straighten") { editor.straighten() }
+                s.text?.let { t -> SelIcon(InkIcons.Edit, stringResource(R.string.slide_edit_text), "ink_sel_edit") { editor.startTyping(s.page, t, t.left, t.top) } }
+                SelIcon(InkIcons.Copy, stringResource(R.string.sheet_copy), "ink_sel_copy") { editor.copySelection(); editor.clearSelection() }
+                SelIcon(InkIcons.Cut, stringResource(R.string.sheet_cut), "ink_sel_cut") { editor.cutSelection() }
+                SelIcon(InkIcons.Twin, stringResource(R.string.tool_duplicate), "ink_sel_duplicate", onClick = onDuplicate)
+                SelIcon(InkIcons.Trash, stringResource(R.string.action_delete), "ink_sel_delete", MaterialTheme.colorScheme.error) { editor.deleteSelection() }
             }
-            if (s.strokes.isNotEmpty()) {
-                SelIcon(InkIcons.Thinner, stringResource(R.string.ink_thinner)) { editor.thicken(1 / 1.25f) }
-                SelIcon(InkIcons.Thicker, stringResource(R.string.ink_thicker)) { editor.thicken(1.25f) }
-            }
-            if (writing) SelIcon(InkIcons.Straighten, stringResource(R.string.ink_straighten), "ink_sel_straighten") { editor.straighten() }
-            s.text?.let { t -> SelIcon(InkIcons.Edit, stringResource(R.string.slide_edit_text), "ink_sel_edit") { editor.startTyping(s.page, t, t.left, t.top) } }
-            SelIcon(InkIcons.Copy, stringResource(R.string.sheet_copy), "ink_sel_copy") { editor.copySelection(); editor.clearSelection() }
-            SelIcon(InkIcons.Cut, stringResource(R.string.sheet_cut), "ink_sel_cut") { editor.cutSelection() }
-            SelIcon(InkIcons.Twin, stringResource(R.string.tool_duplicate), "ink_sel_duplicate", onClick = onDuplicate)
-            SelIcon(InkIcons.Trash, stringResource(R.string.action_delete), "ink_sel_delete", MaterialTheme.colorScheme.error) { editor.deleteSelection() }
+            if (colors) SelectionColors(editor, s)
         }
     }
+}
+
+private val InkItem.ink: Int? get() = when (this) {
+    is InkStroke -> color
+    is TextItem -> color
+    is ImageItem -> null
+}
+
+/** The colours for what is selected: those of the marker for what was marked, the others for what was written. */
+@Composable
+private fun SelectionColors(editor: InkEditor, s: InkSelection) {
+    val paper = editor.doc.page(s.page).sheetColor()
+    val marked = s.items.any { it is InkStroke && it.pen == Pen.HIGHLIGHTER }
+    val written = s.items.any { it is TextItem || (it is InkStroke && it.pen != Pen.HIGHLIGHTER) }
+    val now = s.items.firstNotNullOfOrNull { it.ink }
+    val choice = buildList {
+        val own = editor.settings.prefs.ownColors
+        if (written) addAll(InkPrefs.onPaper(own.filter { it !in InkPrefs.COLORS } + InkPrefs.COLORS, now, paper))
+        else own.forEach { add(InkColor(it, it)) }
+        if (marked) InkPrefs.MARKER_COLORS.forEach { add(InkColor(it, it)) }
+    }.distinctBy { it.rgb }
+    HorizontalDivider(Modifier.padding(vertical = 3.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    ColorGrid(editor.settings, choice, (choice.firstOrNull { it.shown == now })?.rgb ?: now, 8, modifier = Modifier.testTag("ink_sel_colors")) { editor.recolor(it) }
 }
 
 /** Offers to paste where the user tapped an empty place with the selection tool. */
@@ -145,7 +167,7 @@ private fun BarSurface(modifier: Modifier = Modifier, content: @Composable () ->
     Surface(
         modifier, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), shadowElevation = 6.dp,
-    ) { Row(Modifier.horizontalScroll(rememberScrollState()).padding(3.dp), verticalAlignment = Alignment.CenterVertically) { content() } }
+    ) { Column(Modifier.padding(3.dp).width(IntrinsicSize.Max)) { content() } }
 }
 
 @Composable

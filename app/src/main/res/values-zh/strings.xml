@@ -869,6 +869,10 @@
     <string name="pen_seen">已检测到笔：手指现在用于滚动和缩放。</string>
     <string name="tour_notes_body">用笔在横线、方格或空白纸上书写，或直接写在 PDF 上\n多种笔、荧光笔、橡皮擦、形状、套索和任意颜色\n书写时手可以放在屏幕上\n将笔记放入文件夹、搜索并导出为 PDF</string>
     <string name="time_just_now">刚刚</string>
+    <string name="pen_quick_menu">快捷菜单</string>
+    <string name="pen_quick_menu_desc">将笔悬停在页面上方时按下按钮，或按住按钮轻点页面。笔、颜色等选项会在笔尖处打开。</string>
+    <string name="pen_quick_menu_note">如果设备打开的是自带菜单，请在设备的笔设置中将其关闭。</string>
+    <string name="pen_button_held">按住并书写时</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

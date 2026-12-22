@@ -910,4 +910,8 @@
     <string name="notes_folder_more">Folder options</string>
     <string name="tour_notes_body">Write with a pen on lined, squared or blank paper, or straight onto a PDF\nSeveral pens, marker, eraser, shapes, lasso and any colour\nYour hand can rest on the screen while you write\nKeep notes in folders, search them and export them as PDF</string>
     <string name="time_just_now">Just now</string>
+    <string name="pen_quick_menu">Quick menu</string>
+    <string name="pen_quick_menu_desc">Press the button while the pen is over the page, or tap the page while you hold it. Pens, colours and more open at the tip.</string>
+    <string name="pen_quick_menu_note">If your device opens a menu of its own instead, turn that off in its pen settings.</string>
+    <string name="pen_button_held">While you hold it and write</string>
 </resources>

@@ -37,10 +37,18 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /**
  * The pages with everything that floats over them: the text being typed, the bar over a selection, the offer to
- * paste. When the app is left, what the pen is doing is finished first and then [onLeave] is called.
+ * paste, the card of a tool, the menu of the pen's button. When the app is left, what the pen is doing is finished
+ * first and then [onLeave] is called.
  */
 @Composable
-fun InkSurface(view: InkCanvasView, modifier: Modifier = Modifier, onLeave: () -> Unit = {}, overlay: @Composable BoxScope.() -> Unit = {}) {
+fun InkSurface(
+    view: InkCanvasView,
+    modifier: Modifier = Modifier,
+    onLeave: () -> Unit = {},
+    /** Opens the settings of pen and touch from the menu of the pen's button. */
+    onPenSettings: (() -> Unit)? = null,
+    overlay: @Composable BoxScope.() -> Unit = {},
+) {
     val editor = view.editor
     val density = LocalDensity.current
     val desk = MaterialTheme.colorScheme.surfaceDim.toArgb()
@@ -52,7 +60,7 @@ fun InkSurface(view: InkCanvasView, modifier: Modifier = Modifier, onLeave: () -
         var ended = false
         view.onTouched = { ended = editor.endTyping() }
         view.onText = { page, item, x, y -> if (item != null || !ended) editor.startTyping(page, item, x, y) }
-        onDispose { view.onTouched = {}; view.onText = { _, _, _, _ -> } }
+        onDispose { view.onTouched = {}; view.onText = { _, _, _, _ -> }; view.closeCards() }
     }
     SideEffect {
         view.deskColor = desk
@@ -67,6 +75,7 @@ fun InkSurface(view: InkCanvasView, modifier: Modifier = Modifier, onLeave: () -
         }
     }
     BackHandler(enabled = editor.typing != null || editor.selection != null) { if (!editor.endTyping()) editor.clearSelection() }
+    BackHandler(enabled = view.card != null || view.quick != null) { view.closeCards() }
     val focus = remember { FocusRequester() }
     val typing = editor.typing != null
     LaunchedEffect(typing) { if (!typing) runCatching { focus.requestFocus() } }
@@ -76,6 +85,8 @@ fun InkSurface(view: InkCanvasView, modifier: Modifier = Modifier, onLeave: () -
         InkSelectionBar(editor, view)
         InkPasteBubble(editor, view)
         overlay()
+        InkCardOverPage(view)
+        InkQuickMenu(view, onPenSettings)
     }
 }
 
@@ -98,6 +109,7 @@ private fun shortcut(e: KeyEvent, editor: InkEditor, view: InkCanvasView): Boole
         }
         return true
     }
+    if (e.key == Key.Escape && view.closeCards()) return true
     if (editor.selection == null) return false
     when (e.key) {
         Key.Delete, Key.Backspace -> editor.deleteSelection()

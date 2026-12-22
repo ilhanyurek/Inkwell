@@ -63,7 +63,6 @@ import com.office.app.ui.ink.InkTools
 import com.office.app.ui.ink.InkTopBar
 import com.office.app.ui.ink.InkUndoRedo
 import com.office.app.ui.ink.PenAndTouch
-import com.office.app.ui.ink.pasteHere
 import com.office.app.ui.ink.sheetColor
 import com.office.app.ui.pdf.MarkIcons
 import kotlinx.coroutines.CancellationException
@@ -213,12 +212,9 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
             }
         }
         if (!vm.reading) BesideCutout {
-            InkTools(
-                editor, penDown = { view.penDown }, paper = page.sheetColor(),
-                onPicture = ::picture, onPaste = view::pasteHere, onSelectAll = { editor.selectAll(page.id) }, onClearPage = { editor.clearPage(page.id) },
-            )
+            InkTools(view, paper = page.sheetColor(), onPicture = ::picture)
         } else HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        InkSurface(view, Modifier.weight(1f).fillMaxWidth(), onLeave = { vm.save() }) {
+        InkSurface(view, Modifier.weight(1f).fillMaxWidth(), onLeave = { vm.save() }, onPenSettings = { penOpen = true }) {
             if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
             InkPageChip(editor)
             InkNotices(editor, vm.saveFailed)

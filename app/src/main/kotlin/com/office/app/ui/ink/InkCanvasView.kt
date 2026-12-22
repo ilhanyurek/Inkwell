@@ -66,6 +66,10 @@ data class InkPlace(val page: Int = 0, val above: Float = 0f, val left: Float = 
 @Immutable
 data class InkSpot(val page: String, val x: Float, val y: Float)
 
+/** Where the tip of the pen was when its button opened the menu, in pixels of the view. */
+@Immutable
+data class InkQuick(val x: Float, val y: Float)
+
 /**
  * The sheet of paper: shows the pages of an [InkEditor] and turns what pen and fingers do into ink. A pen always
  * writes. Fingers write until a pen is used; from then on they scroll and zoom, and a hand resting on the screen is
@@ -99,7 +103,7 @@ class InkCanvasView(
 
     /** Pen and fingers only move the page. */
     var readOnly = false
-        set(v) { if (field != v) { finishNow(); field = v; hovering = false; invalidate() } }
+        set(v) { if (field != v) { finishNow(); closeCards(); field = v; hovering = false; invalidate() } }
 
     /** The user tapped with the text tool: on [item], or on an empty place. */
     var onText: (page: String, item: TextItem?, x: Float, y: Float) -> Unit = { _, _, _, _ -> }
@@ -125,6 +129,46 @@ class InkCanvasView(
     /** Something is being drawn, moved or erased: controls step aside. */
     var busy by mutableStateOf(false)
         private set
+
+    // What is open over the page. Using the page closes it: a line is drawn at once, a tap does no more than close.
+
+    /** The card under a writing tool. */
+    var card: InkCard? by mutableStateOf(null)
+        private set
+
+    /** The menu at the tip of the pen, which its button opens. */
+    var quick: InkQuick? by mutableStateOf(null)
+        private set
+
+    /** Where the card or the menu lies, in pixels of the view. */
+    internal var openFrame: RectF? = null
+
+    /** Something was picked in the menu: it closes when the pen leaves it. */
+    internal var quickUsed = false
+
+    /** Opens a card, or closes it when it is open already. */
+    fun toggle(next: InkCard) {
+        quick = null
+        openFrame = null
+        card = next.takeIf { it.key != card?.key }
+    }
+
+    /** Returns whether anything was open. */
+    fun closeCards(): Boolean {
+        val open = card != null || quick != null
+        card = null
+        quick = null
+        return open
+    }
+
+    private fun openQuick(x: Float, y: Float) {
+        if (!prefs.quickMenu || readOnly) return
+        card = null
+        openFrame = null
+        quickUsed = false
+        quick = InkQuick(x, y)
+        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+    }
 
     // Geometry. Pages lie under each other; positions are in points, the first page starts at 0.
 
@@ -194,6 +238,9 @@ class InkCanvasView(
         }
         invalidate()
     }
+
+    /** The page that most of the view shows. */
+    val pageInView: String? get() = doc.pages.getOrNull(editor.currentPage)?.id
 
     /** The page's corner on the screen, for controls placed over it. */
     fun origin(page: String): Pair<Float, Float>? {
@@ -370,6 +417,11 @@ class InkCanvasView(
             } else if (items != null) {
                 requestLayers()
             }
+            if (items != null && early.isNotEmpty()) {
+                val here = early.filter { it.page == id }
+                early -= here.toSet()
+                here.forEach { it.catchUp() }
+            }
             invalidate()
         }
     }
@@ -492,12 +544,18 @@ class InkCanvasView(
     private var hoverY = 0f
     private var hovering = false
 
+    /** Shows what would be written or rubbed out here: the colour and the thickness of the line, the size of the eraser. */
     private fun drawHover(canvas: Canvas) {
         if (!hovering || session != null || readOnly) return
-        val r = when (prefs.tool) {
-            InkTool.ERASER -> prefs.eraserSize / 2 * density
-            InkTool.PEN, InkTool.HIGHLIGHTER, InkTool.SHAPE -> max(prefs.active.width * scale / 2, 1.5f * density)
-            else -> 3f * density
+        val line = prefs.drawn
+        var r = if (prefs.tool == InkTool.ERASER) prefs.eraserSize / 2 * density else 3f * density
+        if (line != null) {
+            r = max(line.width * scale / 2, 1.5f * density)
+            val marks = line.pen == Pen.HIGHLIGHTER
+            val color = if (marks) line.color else pageAt(hoverX, hoverY)?.let { pages[it].visible(line.color) } ?: line.color
+            fill.color = ((if (marks) 0x90 else 0xFF) shl 24) or color
+            canvas.drawCircle(hoverX, hoverY, r, fill)
+            r += density
         }
         edge.pathEffect = null
         edge.strokeWidth = density
@@ -507,6 +565,7 @@ class InkCanvasView(
 
     /** The pen comes near, moves above the screen or goes away. */
     fun penHover(action: Int, x: Float, y: Float, time: Long) {
+        penX = x; penY = y
         if (readOnly) return
         val near = action != MotionEvent.ACTION_HOVER_EXIT
         val over = near && x >= 0 && y >= 0 && x < width && y < height
@@ -518,20 +577,76 @@ class InkCanvasView(
         hovering = over
         hoverX = x
         hoverY = y
+        if (near && quick != null && quickUsed && !penAtOpen(28f)) quick = null
+    }
+
+    // Where the pen is or was last, also when that is outside the view.
+    private var penX = 0f
+    private var penY = 0f
+
+    /** The pen is over what is open, or no further from it than this. */
+    private fun penAtOpen(room: Float): Boolean {
+        val f = openFrame ?: return true
+        val r = room * density
+        return penX >= f.left - r && penX <= f.right + r && penY >= f.top - r && penY <= f.bottom + r
+    }
+
+    // The button of a pen in the air. A click counts when it is let go: held down until the pen writes, it is something else.
+
+    private var pressed = false
+    private var clicking = false
+    private var airTime = 0L
+
+    /** The pen has just been away or on the page: how its button is now says nothing about a click. */
+    private var newInAir = true
+
+    private fun buttonInAir(e: MotionEvent, x: Float, y: Float) {
+        // Some screens say that the pen went and came back when only its button changed.
+        if (e.actionMasked == MotionEvent.ACTION_HOVER_ENTER && e.eventTime - airTime > 200) newInAir = true
+        airTime = e.eventTime
+        val now = when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_EXIT -> return
+            MotionEvent.ACTION_BUTTON_PRESS -> true
+            MotionEvent.ACTION_BUTTON_RELEASE -> false
+            else -> e.buttonState and PEN_BUTTONS != 0
+        }
+        if (newInAir) clicking = false
+        else if (now && !pressed) clicking = x >= 0 && y >= 0 && x < width && y < height
+        else if (!now && pressed && clicking) {
+            clicking = false
+            if (quick != null) quick = null else if (session == null) openQuick(x, y)
+        }
+        newInAir = false
+        pressed = now
     }
 
     private val at = IntArray(2)
 
     /** Hears of the pen before anything else does, also when it is over the controls. */
     private val penInWindow: (MotionEvent) -> Unit = { e ->
-        when (e.actionMasked) {
-            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT -> {
-                getLocationInWindow(at)
-                penHover(e.actionMasked, e.x - at[0], e.y - at[1], e.eventTime)
+        getLocationInWindow(at)
+        val x = e.x - at[0]
+        val y = e.y - at[1]
+        when (val action = e.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT,
+            MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
+                if (action != MotionEvent.ACTION_BUTTON_PRESS && action != MotionEvent.ACTION_BUTTON_RELEASE) penHover(action, x, y, e.eventTime)
+                buttonInAir(e, x, y)
             }
-            MotionEvent.ACTION_DOWN -> if (!readOnly) { guard.hover(e.eventTime, true); stopTouches(e.eventTime) }
+            MotionEvent.ACTION_DOWN -> {
+                newInAir = true
+                penX = x; penY = y
+                if (!readOnly) {
+                    // The end of the last line may have got lost: the pen is up when it comes down, also on the controls.
+                    if (touch != Touch.TOOL) end()
+                    guard.pen(e.eventTime, false)
+                    guard.hover(e.eventTime, true)
+                    stopTouches(e.eventTime)
+                }
+            }
             MotionEvent.ACTION_MOVE -> guard.hover(e.eventTime, true)
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> guard.hover(e.eventTime, false)
+            // Whoever gets the event, the pen is up.
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> guard.pen(e.eventTime, false)
         }
     }
 
@@ -627,6 +742,12 @@ class InkCanvasView(
     /** The pen is on the page: a hand resting on the controls must not press them. */
     val penDown: Boolean get() = guard.penDown
 
+    /** The pen is writing, or over what is open to pick something: what else touches that is the hand that holds the pen. */
+    val handRests: Boolean get() = guard.penDown || (guard.blocks(SystemClock.uptimeMillis()) && penAtOpen(0f))
+
+    /** Something was open over the page when it was touched. */
+    private var closes = false
+
     private fun onPen(e: MotionEvent, action: Int, real: Boolean) {
         if (real) runCatching { predictor?.record(e) }
         removeCallbacks(penLost)
@@ -641,14 +762,18 @@ class InkCanvasView(
                 scroller.forceFinished(true)
                 emptySpot = null
                 val erasing = e.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER
-                val button = e.buttonState and (MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0 || SPen.button
+                val button = e.buttonState and PEN_BUTTONS != 0 || SPen.button
                 val tool = when {
                     erasing -> InkTool.ERASER
                     button && prefs.button == PenButton.ERASER -> InkTool.ERASER
                     button && prefs.button == PenButton.LASSO -> InkTool.LASSO
                     else -> prefs.tool
                 }
-                session = begin(e.x, e.y, tool, real && e.pressure < 0.98f, pen = true)
+                closes = closeCards()
+                val pressure = real && e.pressure < 0.98f
+                val x = e.x
+                val y = e.y
+                session = if (button && !erasing && prefs.quickMenu) Held(x, y) { begin(x, y, tool, pressure, pen = true) } else begin(x, y, tool, pressure, pen = true)
                 feed(e, 0)
             }
             MotionEvent.ACTION_MOVE -> { if (real) guard.pen(e.eventTime, true); feed(e, 0) }
@@ -707,10 +832,7 @@ class InkCanvasView(
                 velocity = VelocityTracker.obtain().apply { addMovement(e) }
                 // Text is put down with a tap, so a moving finger can scroll.
                 val tools = !readOnly && !flying && (prefs.drawsWithFinger && prefs.tool != InkTool.TEXT || onSelection(e.x, e.y))
-                if (tools && addArea()?.contains(e.x, e.y) != true) {
-                    session = begin(e.x, e.y, prefs.tool, pressure = false, pen = false)
-                    if (session != null) { touch = Touch.TOOL; feed(e, 0) }
-                }
+                if (tools && addArea()?.contains(e.x, e.y) != true) draw(e, 0)
             }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val i = e.actionIndex
@@ -719,8 +841,7 @@ class InkCanvasView(
                         // The palm was first; now the finger or a simple pen it belongs to comes down.
                         if (finger == -1 && !readOnly && prefs.drawsWithFinger && !guard.blocks(now) && !guard.large(e, i)) {
                             finger = e.getPointerId(i)
-                            session = begin(e.getX(i), e.getY(i), prefs.tool, pressure = false, pen = false)
-                            if (session != null) { touch = Touch.TOOL; feed(e, i) }
+                            draw(e, i)
                         }
                     }
                     Touch.TOOL -> {
@@ -782,6 +903,14 @@ class InkCanvasView(
         }
     }
 
+    /** A finger starts to draw. */
+    private fun draw(e: MotionEvent, i: Int) {
+        session = begin(e.getX(i), e.getY(i), prefs.tool, pressure = false, pen = false) ?: return
+        closes = closeCards()
+        touch = Touch.TOOL
+        feed(e, i)
+    }
+
     private fun cancelled(e: MotionEvent) = Build.VERSION.SDK_INT >= 33 && e.flags and MotionEvent.FLAG_CANCELED != 0
 
     private fun pan(e: MotionEvent) {
@@ -793,6 +922,7 @@ class InkCanvasView(
         if (!dragging) {
             if (hypot(x - downX, y - downY) < slop) return
             dragging = true
+            closeCards()
             lastX = x; lastY = y
         }
         tx += x - lastX
@@ -832,6 +962,7 @@ class InkCanvasView(
         val a = e.findPointerIndex(finger)
         if (a < 0) { touch = Touch.IGNORED; return }
         touch = Touch.PINCH
+        closeCards()
         span = hypot(e.getX(a) - e.getX(i), e.getY(a) - e.getY(i))
         spanStart = span
         dragging = false
@@ -868,6 +999,7 @@ class InkCanvasView(
 
     /** A short touch of a finger that does not write. */
     private fun tap(x: Float, y: Float, now: Long) {
+        if (closeCards()) return
         if (addArea()?.contains(x, y) == true) { onAddPage?.invoke(); return }
         if (now - lastTap < 320 && abs(scale / fit - 1) > 0.02f) { zoomToFit(); lastTap = 0; return }
         lastTap = now
@@ -897,13 +1029,12 @@ class InkCanvasView(
     // Sessions
 
     private fun feed(e: MotionEvent, i: Int) {
-        val s = session ?: return
         // A finger's touch still flattens when it lifts; the pen's last point is where it was anyway.
         for (h in 0 until e.historySize) {
-            s.move(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalPressure(i, h), e.getHistoricalAxisValue(MotionEvent.AXIS_TILT, i, h), e.getHistoricalEventTime(h))
+            session?.move(e.getHistoricalX(i, h), e.getHistoricalY(i, h), e.getHistoricalPressure(i, h), e.getHistoricalAxisValue(MotionEvent.AXIS_TILT, i, h), e.getHistoricalEventTime(h))
         }
-        s.move(e.getX(i), e.getY(i), e.getPressure(i), e.getAxisValue(MotionEvent.AXIS_TILT, i), e.eventTime)
-        s.moved()
+        session?.move(e.getX(i), e.getY(i), e.getPressure(i), e.getAxisValue(MotionEvent.AXIS_TILT, i), e.eventTime)
+        session?.moved()
         invalidate()
     }
 
@@ -911,7 +1042,7 @@ class InkCanvasView(
         removeCallbacks(hold)
         val s = session ?: return
         session = null
-        val line = s.finish()
+        val line = if (closes && s.small()) { s.abort(); null } else s.finish()
         fingerLine = line.takeIf { byFinger }
         fingerLineTime = now
         invalidate()
@@ -922,12 +1053,13 @@ class InkCanvasView(
         handleAt(x, y)?.let { return Transform(it, x, y) }
         val i = pageAt(x, y) ?: return if (pen) Pan(x, y) else null
         if (tool != InkTool.LASSO) editor.clearSelection()
-        // Still being read from its file.
-        if (doc.editable(pages[i].id) == null) return Pan(x, y)
+        val id = pages[i].id
+        if (doc.isUnreadable(id)) return Pan(x, y)
+        if (doc.items(id) == null) return Early(id) { begin(x, y, tool, pressure, pen) }
         return when (tool) {
             InkTool.PEN -> Writing(i, prefs.style, pressure)
             InkTool.HIGHLIGHTER -> Writing(i, prefs.marker, false, line = prefs.straightHighlighter)
-            InkTool.SHAPE -> if (prefs.shape == ShapeChoice.AUTO) Writing(i, prefs.style, pressure, shape = true) else ShapeDrag(i, prefs.shape)
+            InkTool.SHAPE -> if (prefs.shape == ShapeChoice.AUTO) Writing(i, prefs.shapeStyle, pressure, shape = true) else ShapeDrag(i, prefs.shape)
             InkTool.ERASER -> Erasing(i)
             InkTool.LASSO -> Lasso(i)
             InkTool.TEXT -> Press { val px = (x - pageX(i)) / scale; val py = (y - pageY(i)) / scale; onText(pages[i].id, textAt(i, px, py), px, py) }
@@ -964,6 +1096,49 @@ class InkCanvasView(
         override fun small() = !far
         override fun finish(): InkItem? { if (!far) action(); return null }
     }
+
+    /** The pen touches the page with its button held: a tap opens the menu, a pen that moves does what the button stands for. */
+    private inner class Held(val x0: Float, val y0: Float, val begin: () -> Session?) : Session() {
+        private var force0 = Float.NaN
+        private var tilt0 = 0f
+        private var time0 = 0L
+        override fun move(x: Float, y: Float, force: Float, tilt: Float, time: Long) {
+            if (force0.isNaN()) { force0 = force; tilt0 = tilt; time0 = time }
+            if (hypot(x - x0, y - y0) < slop / 2) return
+            session = begin()
+            session?.move(x0, y0, force0, tilt0, time0)
+            session?.move(x, y, force, tilt, time)
+        }
+        override fun small() = true
+        override fun finish(): InkItem? { openQuick(x0, y0); return null }
+    }
+
+    /** The page is still being read from its file. What the pen does until it is there is not lost: it is done then. */
+    private inner class Early(val page: String, val begin: () -> Session?) : Session() {
+        private val moves = ArrayList<(Session) -> Unit>()
+        private var x0 = Float.NaN
+        private var y0 = 0f
+        private var far = 0f
+        override fun move(x: Float, y: Float, force: Float, tilt: Float, time: Long) {
+            if (x0.isNaN()) { x0 = x; y0 = y }
+            far = max(far, hypot(x - x0, y - y0))
+            moves += { it.move(x, y, force, tilt, time) }
+            if (doc.items(page) != null) session = start()
+        }
+        private fun start(): Session? = begin()?.also { s -> moves.forEach { it(s) } }
+        override fun small() = far < slop
+        override fun finish(): InkItem? { early += this; return null }
+        fun catchUp() {
+            if (doc.isUnreadable(page)) return
+            val s = start() ?: return
+            removeCallbacks(hold)
+            s.moved()
+            s.finish()
+        }
+    }
+
+    /** What the pen has already done on pages that are not there yet. */
+    private val early = ArrayList<Early>()
 
     /** The pen moves the page. */
     private inner class Pan(private var x0: Float, private var y0: Float) : Session() {
@@ -1110,7 +1285,7 @@ class InkCanvasView(
                 ShapeChoice.TRIANGLE -> FoundShape(FoundShape.Kind.TRIANGLE, floatArrayOf((l + right) / 2, t, right, b, l, b))
                 else -> FoundShape.rectangle(l, t, right, b)
             }
-            val style = prefs.style.let { it.copy(color = pages[i].visible(it.color)) }
+            val style = prefs.shapeStyle.let { it.copy(color = pages[i].visible(it.color)) }
             return s.stroke(style.pen, style.color, evenWidth(style), style.dash, if (prefs.shapeFill) pages[i].inside(style.color) else null)
         }
 
@@ -1129,9 +1304,16 @@ class InkCanvasView(
         private var y = 0f
         private var sx = 0f
         private var sy = 0f
+        private var x0 = Float.NaN
+        private var y0 = 0f
+        private var far = 0f
+
+        override fun small() = far < 10 * density
 
         override fun move(x: Float, y: Float, force: Float, tilt: Float, time: Long) {
             sx = x; sy = y
+            if (x0.isNaN()) { x0 = x; y0 = y }
+            far = max(far, hypot(x - x0, y - y0))
             val nx = (x - pageX(i)) / scale
             val ny = (y - pageY(i)) / scale
             val ox = if (this.x.isNaN()) nx else this.x
@@ -1440,6 +1622,9 @@ class InkCanvasView(
         /** Between two pages, in points. */
         private const val GAP = 10f
         private const val ADD_HEIGHT = 48f
+
+        /** Pens call their button one or the other, or both at once. */
+        private const val PEN_BUTTONS = MotionEvent.BUTTON_STYLUS_PRIMARY or MotionEvent.BUTTON_SECONDARY
 
         /** Longer than a pause in writing, shorter than waiting. */
         private const val HOLD_MS = 480L

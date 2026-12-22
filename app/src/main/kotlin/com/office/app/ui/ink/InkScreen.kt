@@ -7,6 +7,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -54,6 +56,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -73,7 +77,9 @@ private val sides: WindowInsets @Composable get() = WindowInsets.systemBars.unio
 @Composable
 internal fun InkTopBar(view: InkCanvasView, content: @Composable RowScope.() -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface) {
-        Column(Modifier.palmSafe { view.penDown }.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)).windowInsetsPadding(sides)) {
+        // Whatever is tapped here has nothing to do with the card of a tool.
+        val closing = Modifier.pointerInput(view) { awaitEachGesture { awaitFirstDown(pass = PointerEventPass.Initial); view.closeCards() } }
+        Column(Modifier.palmSafe { view.penDown }.then(closing).windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top)).windowInsetsPadding(sides)) {
             Row(Modifier.fillMaxWidth().height(48.dp).padding(end = 2.dp), verticalAlignment = Alignment.CenterVertically, content = content)
         }
     }
@@ -175,6 +181,9 @@ internal fun PenAndTouch(settings: InkSettings, onDismiss: () -> Unit) {
                 ChoiceLine(stringResource(use.title), stringResource(use.detail), prefs.fingerDraws == use.draws, "pen_finger_${use.name.lowercase()}") { settings.update { copy(fingerDraws = use.draws) } }
             }
             Heading(R.string.pen_button)
+            SwitchLine(stringResource(R.string.pen_quick_menu), stringResource(R.string.pen_quick_menu_desc), prefs.quickMenu, "pen_quick_menu") { settings.update { copy(quickMenu = it) } }
+            if (prefs.quickMenu) Text(stringResource(R.string.pen_quick_menu_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.pen_button_held), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             for (does in PenButton.entries) {
                 ChoiceLine(stringResource(does.title), null, prefs.button == does, "pen_button_${does.name.lowercase()}") { settings.update { copy(button = does) } }
             }

@@ -869,6 +869,10 @@
     <string name="pen_seen">Đã nhận ra bút: giờ ngón tay sẽ cuộn và thu phóng.</string>
     <string name="tour_notes_body">Viết bằng bút trên giấy kẻ ngang, kẻ ô hoặc giấy trắng, hoặc ngay trên PDF\nNhiều loại bút, bút dạ quang, tẩy, hình, công cụ khoanh chọn và mọi màu sắc\nBạn có thể tì tay lên màn hình khi viết\nXếp ghi chú vào thư mục, tìm kiếm và xuất thành PDF</string>
     <string name="time_just_now">Vừa xong</string>
+    <string name="pen_quick_menu">Menu nhanh</string>
+    <string name="pen_quick_menu_desc">Nhấn nút khi bút ở phía trên trang, hoặc chạm vào trang trong lúc giữ nút. Bút, màu và nhiều thứ khác mở ra ở đầu bút.</string>
+    <string name="pen_quick_menu_note">Nếu thiết bị mở menu riêng thay vào đó, hãy tắt menu ấy trong phần cài đặt bút của thiết bị.</string>
+    <string name="pen_button_held">Khi giữ nút và viết</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

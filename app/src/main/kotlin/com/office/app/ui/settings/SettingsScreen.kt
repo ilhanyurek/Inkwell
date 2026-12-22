@@ -491,6 +491,23 @@ private fun PenSection(ink: InkSettings) {
     }
     SectionHeader(stringResource(R.string.pen_button))
     CardGroup {
+        SwitchRow(
+            title = stringResource(R.string.pen_quick_menu),
+            subtitle = stringResource(R.string.pen_quick_menu_desc),
+            subtitleMaxLines = 9,
+            checked = ink.prefs.quickMenu,
+            onChange = { ink.update { copy(quickMenu = it) } },
+            modifier = Modifier.testTag("setting_pen_quick_menu"),
+        )
+    }
+    if (ink.prefs.quickMenu) Text(
+        stringResource(R.string.pen_quick_menu_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 28.dp, end = 28.dp, top = 8.dp),
+    )
+    SectionHeader(stringResource(R.string.pen_button_held))
+    CardGroup {
         PenButton.entries.forEachIndexed { i, does ->
             if (i > 0) CardDivider(inset = 16.dp)
             ChoiceRow(

@@ -869,6 +869,10 @@
     <string name="pen_seen">قلم شناسایی شد: انگشت‌ها اکنون پیمایش و بزرگ‌نمایی می‌کنند.</string>
     <string name="tour_notes_body">با قلم روی کاغذ خط‌دار، شطرنجی یا سفید یا مستقیم روی PDF بنویسید\nچند نوع قلم، ماژیک هایلایت، پاک‌کن، شکل‌ها، کمند و هر رنگی که بخواهید\nهنگام نوشتن می‌توانید دستتان را روی صفحه‌نمایش بگذارید\nیادداشت‌ها را در پوشه‌ها نگه دارید، جست‌وجو کنید و به PDF صادر کنید</string>
     <string name="time_just_now">همین حالا</string>
+    <string name="pen_quick_menu">منوی سریع</string>
+    <string name="pen_quick_menu_desc">وقتی قلم بالای صفحه است دکمه را بزنید، یا با دکمهٔ فشرده صفحه را لمس کنید. قلم‌ها، رنگ‌ها و موارد دیگر کنار نوک قلم باز می‌شوند.</string>
+    <string name="pen_quick_menu_note">اگر به‌جای آن منوی خود دستگاه باز می‌شود، آن را در تنظیمات قلم دستگاه خاموش کنید.</string>
+    <string name="pen_button_held">هنگام نگه داشتن دکمه و نوشتن</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.office.app.R
 
 private fun rgbOf(hue: Float, saturation: Float, value: Float) = AndroidColor.HSVToColor(floatArrayOf(hue, saturation, value)) and 0xFFFFFF
@@ -60,6 +61,9 @@ fun ColorPickerDialog(initial: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit
     val rgb = rgbOf(hue, saturation, value)
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.penFirst(),
+        // A hand resting beside it must not close it.
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(stringResource(R.string.tool_color)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {

@@ -869,6 +869,10 @@
     <string name="pen_seen">Kalamu imetambuliwa: sasa vidole husogeza na kukuza.</string>
     <string name="tour_notes_body">Andika kwa kalamu kwenye karatasi yenye mistari, miraba au tupu, au moja kwa moja kwenye PDF\nKalamu kadhaa, kalamu ya kuangazia, kifutio, maumbo, kamba ya kuchagua na rangi yoyote\nMkono wako unaweza kukaa kwenye skrini unapoandika\nPanga madokezo kwenye folda, yatafute na uyahamishe kama PDF</string>
     <string name="time_just_now">Sasa hivi</string>
+    <string name="pen_quick_menu">Menyu ya haraka</string>
+    <string name="pen_quick_menu_desc">Bonyeza kitufe kalamu ikiwa juu ya ukurasa, au gusa ukurasa huku umekishikilia. Kalamu, rangi na zaidi hufunguka kwenye ncha ya kalamu.</string>
+    <string name="pen_quick_menu_note">Ikiwa kifaa chako kinafungua menyu yake badala yake, izime katika mipangilio ya kalamu ya kifaa.</string>
+    <string name="pen_button_held">Unapokishikilia na kuandika</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

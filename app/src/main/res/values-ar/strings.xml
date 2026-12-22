@@ -869,6 +869,10 @@
     <string name="pen_seen">تم رصد القلم: الأصابع الآن للتمرير والتكبير.</string>
     <string name="tour_notes_body">اكتب بالقلم على ورق مسطّر أو مربعات أو فارغ، أو مباشرة على ملف PDF\nعدة أقلام وقلم تمييز وممحاة وأشكال وأداة تحديد حر وأي لون تريده\nيمكنك إراحة يدك على الشاشة أثناء الكتابة\nنظّم الملاحظات في مجلدات وابحث فيها وصدّرها بتنسيق PDF</string>
     <string name="time_just_now">الآن</string>
+    <string name="pen_quick_menu">القائمة السريعة</string>
+    <string name="pen_quick_menu_desc">اضغط الزر والقلم فوق الصفحة، أو المس الصفحة وأنت تضغط عليه. تظهر الأقلام والألوان وغيرها عند رأس القلم.</string>
+    <string name="pen_quick_menu_note">إذا فتح جهازك قائمته الخاصة بدلاً من ذلك، فأوقفها من إعدادات القلم في الجهاز.</string>
+    <string name="pen_button_held">أثناء الضغط عليه والكتابة</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

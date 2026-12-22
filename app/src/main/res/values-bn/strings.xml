@@ -869,6 +869,10 @@
     <string name="pen_seen">কলম পাওয়া গেছে: এখন আঙুল স্ক্রল ও জুম করে।</string>
     <string name="tour_notes_body">রুল টানা, ছক কাটা বা সাদা কাগজে বা সরাসরি PDF-এর ওপর কলম দিয়ে লিখুন\nনানা ধরনের কলম, মার্কার, ইরেজার, আকার, ল্যাসো আর যেকোনো রং\nলেখার সময় হাত স্ক্রিনে রাখতে পারেন\nনোট ফোল্ডারে রাখুন, খুঁজুন আর PDF হিসেবে এক্সপোর্ট করুন</string>
     <string name="time_just_now">এইমাত্র</string>
+    <string name="pen_quick_menu">দ্রুত মেনু</string>
+    <string name="pen_quick_menu_desc">কলম পৃষ্ঠার ওপরে থাকতে বোতামটি চাপুন, অথবা চেপে ধরে পৃষ্ঠায় ছুঁয়ে দিন। কলমের ডগায় কলম, রং ও আরও অনেক কিছু খুলবে।</string>
+    <string name="pen_quick_menu_note">এর বদলে ডিভাইসের নিজের মেনু খুললে ডিভাইসের কলম সেটিংসে সেটি বন্ধ করুন।</string>
+    <string name="pen_button_held">চেপে ধরে লেখার সময়</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

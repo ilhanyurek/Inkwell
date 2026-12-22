@@ -10,8 +10,9 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Marker, an eraser that rubs out only what it touches or whole lines, shapes, typed text, pictures and a laser pointer
 - Palm rejection: while you write with a pen, your hand can rest on the screen. It leaves no marks and does not move the page. Fingers scroll and zoom
 - Line correction: smoothing for every pen, hold the pen still for a straight line or a clean circle, rectangle or triangle, and straighten handwriting you have selected
+- Quick menu: press the button on the pen and pens, colours, thickness, eraser, lasso and undo open right at its tip. It can be turned off
 - Lasso: circle anything to move, resize, turn, recolour, copy, duplicate or delete it, also from one note to another
-- Colours: a palette, any colour you mix yourself, and favourite pens to switch between with one tap
+- Colours: a palette, any colour you mix yourself, and favourite pens to switch between with one tap. On dark paper, dark colours turn light so that they can be read
 - Paper: blank, lined, squared, dots, Cornell, to-do and music, in several colours, upright or sideways
 - Write on a PDF: open a PDF and take the same pens to its pages. What you write is saved in the PDF as real annotations that other apps show, and Inkwell can change it again later. A PDF can also become a note, with blank pages between its own
 - Notes can be shared or exported as a PDF, a page as a picture, and all notes can be backed up to one file and restored

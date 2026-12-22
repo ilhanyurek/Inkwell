@@ -320,6 +320,7 @@ fun SwitchRow(
     onChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    subtitleMaxLines: Int = 4,
     icon: ImageVector? = null,
     enabled: Boolean = true,
 ) {
@@ -328,7 +329,7 @@ fun SwitchRow(
         subtitle = subtitle,
         enabled = enabled,
         titleMaxLines = 2,
-        subtitleMaxLines = 4,
+        subtitleMaxLines = subtitleMaxLines,
         modifier = modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
         leading = icon?.let { { IconTile(it) } },
         trailing = { Switch(checked = checked, onCheckedChange = null, enabled = enabled, colors = appSwitchColors()) },

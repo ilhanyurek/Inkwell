@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,26 +23,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,24 +55,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.design.appSwitchColors
-import com.office.app.ui.design.shrinkToFit
 import com.office.app.ui.pdf.MarkIcons
-import com.office.core.ink.Dash
 import com.office.core.ink.Paper
 import com.office.core.ink.Pen
 import com.office.core.ink.StrokeBuilder
@@ -115,126 +114,134 @@ internal fun rgb(c: Int) = Color(c or (0xFF shl 24))
 @Composable
 internal fun colorName(rgb: Int): String = when (rgb) {
     0x1A1D23, Paper.BLACK -> stringResource(R.string.color_black)
-    Paper.WHITE -> stringResource(R.string.color_white)
+    Paper.WHITE, 0xDCDFE5 -> stringResource(R.string.color_white)
     Paper.CREAM -> stringResource(R.string.color_cream)
-    0x5B6472, Paper.GREY -> stringResource(R.string.color_grey)
+    0x5B6472, 0xB8BDC5, Paper.GREY -> stringResource(R.string.color_grey)
     Paper.SLATE, 0x3A3F47 -> stringResource(R.string.color_dark_grey)
     0xD93A2B -> stringResource(R.string.color_red)
     0xF97316, 0xFDBA74 -> stringResource(R.string.color_orange)
     0xEAB308, 0xFFE14D -> stringResource(R.string.color_yellow)
     0x16A34A, 0x8CE99A -> stringResource(R.string.color_green)
     0x0F766E -> stringResource(R.string.accent_turquoise)
-    0x0EA5E9, 0x7DD3FC -> stringResource(R.string.color_light_blue)
+    0x0EA5E9, 0x7DD3FC, 0x7591E1 -> stringResource(R.string.color_light_blue)
     0x2563EB -> stringResource(R.string.color_blue)
     0x1E3A8A -> stringResource(R.string.color_navy)
-    0x92400E -> stringResource(R.string.color_brown)
+    0x92400E, 0xF19F6D -> stringResource(R.string.color_brown)
     0x7C3AED, 0xD8B4FE -> stringResource(R.string.color_violet)
     0xDB2777, 0xFDA4AF -> stringResource(R.string.color_pink)
     else -> String.format(Locale.ROOT, "#%06X", rgb)
 }
 
-/** A hand that rests on the controls while the pen writes must not press them. */
-fun Modifier.palmSafe(penDown: () -> Boolean): Modifier = pointerInput(penDown) {
-    awaitPointerEventScope {
-        while (true) {
-            val e = awaitPointerEvent(PointerEventPass.Initial)
-            if (penDown()) e.changes.forEach { if (it.type == PointerType.Touch) it.consume() }
-        }
-    }
-}
-
 /**
- * The writing tools with the options of the one in use: in one row on a wide screen, in two on a narrow one.
- * Tapping the tool in use opens what else can be set.
+ * The writing tools with the options of the one in use: in one row where they fit, in two elsewhere. Tapping the tool in
+ * use opens a card with everything that can be set for it.
  */
 @Composable
 fun InkTools(
-    editor: InkEditor,
-    penDown: () -> Boolean,
-    /** The colour of the page, so that samples look as they will. */
+    view: InkCanvasView,
+    /** The colour of the page, so that colours and samples look as they will. */
     paper: Int,
     modifier: Modifier = Modifier,
     tools: List<InkTool> = InkTool.entries,
     /** Null where pictures cannot be put in. */
     onPicture: ((camera: Boolean) -> Unit)? = null,
-    onPaste: (() -> Unit)? = null,
-    onSelectAll: () -> Unit = {},
-    onClearPage: () -> Unit = {},
 ) {
-    val line = MaterialTheme.colorScheme.outlineVariant
-    Surface(modifier.fillMaxWidth().palmSafe(penDown), color = MaterialTheme.colorScheme.surfaceContainer) {
-        BoxWithConstraints {
-            val narrow = maxWidth < 380.dp
-            if (maxWidth >= 720.dp) {
-                Row(Modifier.height(50.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ToolButtons(editor, paper, tools, onPicture, onClearPage)
-                    BarLine()
-                    Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                        Options(editor, paper, onPaste, onSelectAll)
+    val tool = view.editor.settings.prefs.tool
+    // Every tool finds its options where they were scrolled to.
+    val scroll = remember { InkTool.entries.associateWith { ScrollState(0) } }.getValue(tool)
+    val low = LocalConfiguration.current.screenHeightDp < 480
+    // A pen slides a little when it taps; that is not scrolling yet.
+    val usual = LocalViewConfiguration.current
+    val patient = remember(usual) { object : ViewConfiguration by usual { override val touchSlop get() = usual.touchSlop * 2 } }
+    Surface(modifier.fillMaxWidth().palmSafe { view.penDown }, color = MaterialTheme.colorScheme.surfaceContainer) {
+        CompositionLocalProvider(LocalViewConfiguration provides patient) {
+            BoxWithConstraints {
+                if (maxWidth >= 1100.dp || (low && maxWidth >= 600.dp)) {
+                    Row(Modifier.height(50.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ToolButtons(view, paper, tools, onPicture)
+                        BarLine()
+                        Row(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) { Options(view, paper, scroll, favourites = true) }
+                    }
+                } else {
+                    // The favourite pens go where there is room for them.
+                    val roomy = maxWidth >= 600.dp
+                    val narrow = maxWidth < 380.dp
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth().height(46.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ToolButtons(view, paper, tools, onPicture, width = if (narrow) 42.dp else 47.dp)
+                            if (roomy) { BarLine(); Favourites(view, paper) }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Row(
+                            Modifier.fillMaxWidth().height(46.dp).horizontalScroll(scroll).padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) { Options(view, paper, scroll, favourites = !roomy) }
                     }
                 }
-            } else {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().height(46.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) { ToolButtons(editor, paper, tools, onPicture, onClearPage, width = if (narrow) 42.dp else 47.dp) }
-                    HorizontalDivider(color = line)
-                    Row(
-                        Modifier.fillMaxWidth().height(46.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) { Options(editor, paper, onPaste, onSelectAll) }
-                }
+                HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = MaterialTheme.colorScheme.outlineVariant)
             }
-            HorizontalDivider(Modifier.align(Alignment.BottomCenter), color = line)
         }
     }
 }
 
+/** How a colour looks on a sheet of this colour. */
+private fun Int.on(paper: Int): Int = if (Paper(color = paper).dark) Paper.readable(this, paper) else this
+
 @Composable
-private fun ToolButtons(editor: InkEditor, paper: Int, tools: List<InkTool>, onPicture: ((camera: Boolean) -> Unit)?, onClearPage: () -> Unit, width: Dp = 46.dp) {
-    val settings = editor.settings
-    val prefs = settings.prefs
-    var open by remember { mutableStateOf<InkTool?>(null) }
-    var picture by remember { mutableStateOf(false) }
+private fun ToolButtons(view: InkCanvasView, paper: Int, tools: List<InkTool>, onPicture: ((camera: Boolean) -> Unit)?, width: Dp = 46.dp) {
+    val editor = view.editor
+    val prefs = editor.settings.prefs
     tools.forEach { t ->
-        Box {
-            val on = prefs.tool == t
-            ToolButton(
-                t.icon, stringResource(t.label), on,
-                color = when (t) { InkTool.PEN -> prefs.style.color; InkTool.HIGHLIGHTER -> prefs.marker.color; else -> null },
-                more = on && t.hasMore,
-                modifier = Modifier.width(width).testTag("ink_tool_${t.name.lowercase()}"),
-            ) {
-                if (on && t.hasMore) open = t
-                else {
-                    if (t != InkTool.TEXT) editor.endTyping()
-                    if (t != InkTool.LASSO) editor.clearSelection()
-                    settings.update { copy(tool = t) }
-                }
-            }
-            if (open == t) InkPopover({ open = null }) {
-                when (t) {
-                    InkTool.PEN -> PenSettings(settings, paper)
-                    InkTool.HIGHLIGHTER -> MarkerSettings(settings, paper)
-                    InkTool.ERASER -> EraserSettings(settings) { open = null; onClearPage() }
-                    InkTool.SHAPE -> ShapeSettings(settings, paper)
-                    else -> Unit
-                }
-            }
+        val on = prefs.tool == t
+        val title = stringResource(t.label)
+        val anchor = remember { Anchor() }
+        ToolButton(
+            t.icon, title, on,
+            color = when (t) {
+                InkTool.PEN -> prefs.style.color.on(paper)
+                InkTool.HIGHLIGHTER -> prefs.marker.color
+                InkTool.SHAPE -> prefs.shapeStyle.color.on(paper)
+                else -> null
+            },
+            more = on && t.hasMore,
+            modifier = Modifier.width(width).then(anchor.here).testTag("ink_tool_${t.name.lowercase()}"),
+        ) {
+            if (on && t.hasMore) view.toggle(settingsOf(t, title, anchor, view, paper))
+            else { view.closeCards(); view.take(t) }
         }
         // Pictures go between what is written and what only points.
         if (t == InkTool.TEXT && onPicture != null) {
-            Box {
-                ToolButton(InkIcons.Picture, stringResource(R.string.insert_image), false, modifier = Modifier.width(width).testTag("ink_picture")) { picture = true }
-                if (picture) InkPopover({ picture = false }, width = 250.dp) {
-                    Column {
-                        ActionLine(InkIcons.Picture, stringResource(R.string.scan_import), tag = "ink_picture_gallery") { picture = false; onPicture(false) }
-                        ActionLine(InkIcons.Camera, stringResource(R.string.tool_scan_add), tag = "ink_picture_camera") { picture = false; onPicture(true) }
-                    }
-                }
+            val name = stringResource(R.string.insert_image)
+            val under = remember { Anchor() }
+            ToolButton(InkIcons.Picture, name, false, modifier = Modifier.width(width).then(under.here).testTag("ink_picture")) {
+                view.toggle(InkCard("picture", name, under.x, width = 250.dp) {
+                    ActionLine(InkIcons.Picture, stringResource(R.string.scan_import), tag = "ink_picture_gallery") { view.closeCards(); onPicture(false) }
+                    ActionLine(InkIcons.Camera, stringResource(R.string.tool_scan_add), tag = "ink_picture_camera") { view.closeCards(); onPicture(true) }
+                })
             }
         }
+    }
+}
+
+/** Takes another tool in hand. */
+internal fun InkCanvasView.take(tool: InkTool) {
+    if (tool != InkTool.TEXT) editor.endTyping()
+    if (tool != InkTool.LASSO) editor.clearSelection()
+    editor.settings.update { copy(tool = tool) }
+}
+
+/** The card with everything that can be set for a tool. */
+private fun settingsOf(tool: InkTool, title: String, anchor: Anchor, view: InkCanvasView, paper: Int) = InkCard(tool, title, anchor.x) {
+    val settings = view.editor.settings
+    when (tool) {
+        InkTool.PEN -> PenSettings(settings, paper)
+        InkTool.HIGHLIGHTER -> MarkerSettings(settings, paper)
+        InkTool.ERASER -> EraserSettings(settings) { view.closeCards(); view.pageInView?.let { view.editor.clearPage(it) } }
+        InkTool.SHAPE -> ShapeSettings(settings, paper)
+        else -> Unit
     }
 }
 
@@ -273,48 +280,29 @@ internal fun BarLine() {
     Box(Modifier.padding(horizontal = 6.dp).width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/** A card that opens under a control. */
-@Composable
-internal fun InkPopover(onDismiss: () -> Unit, width: Dp = 344.dp, content: @Composable ColumnScope.() -> Unit) {
-    DropdownMenu(
-        expanded = true,
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(20.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.width(width).testTag("ink_popover"),
-    ) {
-        // In the dark themes Material takes this colour for surfaceVariant, whose text is grey.
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-        }
-    }
-}
-
 // The options of the tool in use
 
 @Composable
-private fun Options(editor: InkEditor, paper: Int, onPaste: (() -> Unit)?, onSelectAll: () -> Unit) {
-    val settings = editor.settings
+private fun Options(view: InkCanvasView, paper: Int, scroll: ScrollState, favourites: Boolean) {
+    val settings = view.editor.settings
     val prefs = settings.prefs
+    @Composable
+    fun colors() = ColorRow(settings, prefs.palette(paper), prefs.color, scroll) { settings.update { colored(it) } }
     when (prefs.tool) {
         InkTool.PEN -> {
-            val s = prefs.style
-            StyleChip(s, paper) { PenSettings(settings, paper) }
+            StyleChip(prefs.style, paper, view)
             BarLine()
-            ColorRow(settings, InkPrefs.COLORS, s.color, prefs.ownColors) { settings.update { withStyle(style.copy(color = it)) } }
+            colors()
             BarLine()
-            WidthDots(s) { settings.update { withStyle(style.copy(width = it)) } }
-            BarLine()
-            Favourites(settings, paper)
+            WidthDots(settings, prefs.style)
+            if (favourites) { BarLine(); Favourites(view, paper) }
         }
         InkTool.HIGHLIGHTER -> {
-            val s = prefs.marker
-            StyleChip(s, paper) { MarkerSettings(settings, paper) }
+            StyleChip(prefs.marker, paper, view)
             BarLine()
-            ColorRow(settings, InkPrefs.MARKER_COLORS, s.color, prefs.ownColors) { settings.update { withStyle(marker.copy(color = it)) } }
+            colors()
             BarLine()
-            WidthDots(s) { settings.update { withStyle(marker.copy(width = it)) } }
+            WidthDots(settings, prefs.marker)
             BarLine()
             BarToggle(MarkIcons.Line, stringResource(R.string.ink_marker_straight), prefs.straightHighlighter, "ink_marker_straight") { settings.update { copy(straightHighlighter = it) } }
         }
@@ -322,29 +310,26 @@ private fun Options(editor: InkEditor, paper: Int, onPaste: (() -> Unit)?, onSel
             BarChoice(stringResource(R.string.ink_eraser_precise), prefs.eraser == EraserKind.PRECISE, "ink_eraser_precise") { settings.update { copy(eraser = EraserKind.PRECISE) } }
             BarChoice(stringResource(R.string.ink_eraser_stroke), prefs.eraser == EraserKind.STROKE, "ink_eraser_stroke") { settings.update { copy(eraser = EraserKind.STROKE) } }
             BarLine()
-            ERASER_SIZES.forEachIndexed { i, d ->
-                Dot((6 + 5 * i).dp, stringResource(WIDTH_NAMES[i]), prefs.eraserSize == d) { settings.update { copy(eraserSize = d) } }
-            }
+            EraserDots(settings)
             BarLine()
             BarToggle(MarkIcons.Marker, stringResource(R.string.ink_erase_marker_only), prefs.eraseHighlighterOnly) { settings.update { copy(eraseHighlighterOnly = it) } }
         }
         InkTool.LASSO -> {
-            if (onPaste != null) BarChoice(stringResource(R.string.sheet_paste), false, "ink_paste", role = Role.Button, onClick = onPaste)
-            BarChoice(stringResource(R.string.sheet_filter_all), false, "ink_select_all", role = Role.Button, onClick = onSelectAll)
+            BarChoice(stringResource(R.string.sheet_paste), false, "ink_paste", role = Role.Button, onClick = view::pasteHere)
+            BarChoice(stringResource(R.string.sheet_filter_all), false, "ink_select_all", role = Role.Button) { view.pageInView?.let { view.editor.selectAll(it) } }
             BarLine()
             BarHint(R.string.ink_select_hint)
         }
         InkTool.SHAPE -> {
-            val s = prefs.style
             ShapeChoice.entries.forEach { c ->
                 BarIcon(c.icon, stringResource(c.label), prefs.shape == c, "ink_shape_${c.name.lowercase()}") { settings.update { copy(shape = c) } }
             }
             BarLine()
             BarToggle(InkIcons.Filled, stringResource(R.string.format_fill), prefs.shapeFill, "ink_shape_fill") { settings.update { copy(shapeFill = it) } }
             BarLine()
-            ColorRow(settings, InkPrefs.COLORS, s.color, prefs.ownColors) { settings.update { withStyle(style.copy(color = it)) } }
+            colors()
             BarLine()
-            WidthDots(s) { settings.update { withStyle(style.copy(width = it)) } }
+            WidthDots(settings, prefs.shapeStyle)
         }
         InkTool.TEXT -> {
             val sizes = TEXT_SIZES
@@ -356,7 +341,7 @@ private fun Options(editor: InkEditor, paper: Int, onPaste: (() -> Unit)?, onSel
             }
             BarChoice("B", prefs.textBold, "ink_text_bold", role = Role.Checkbox, description = stringResource(R.string.format_bold)) { settings.update { copy(textBold = !textBold) } }
             BarLine()
-            ColorRow(settings, InkPrefs.COLORS, prefs.textColor, prefs.ownColors) { settings.update { copy(textColor = it) } }
+            colors()
         }
         InkTool.LASER -> BarHint(R.string.ink_laser_hint)
     }
@@ -387,45 +372,81 @@ private val ShapeChoice.label: Int get() = when (this) {
 
 /** The pen in hand, drawn as it writes; opens its settings. */
 @Composable
-private fun StyleChip(style: PenStyle, paper: Int, settings: @Composable ColumnScope.() -> Unit) {
-    var open by remember { mutableStateOf(false) }
+private fun StyleChip(style: PenStyle, paper: Int, view: InkCanvasView) {
     val name = stringResource(style.pen.label)
-    Box {
-        PenSample(
-            style, paper,
-            Modifier.size(58.dp, 32.dp).clip(RoundedCornerShape(9.dp)).background(rgb(paper))
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
-                .clickable(role = Role.Button) { open = true }
-                .semantics { contentDescription = name }.testTag("ink_style"),
-        )
-        if (open) InkPopover({ open = false }, content = settings)
-    }
+    val tool = if (style.pen == Pen.HIGHLIGHTER) InkTool.HIGHLIGHTER else InkTool.PEN
+    val anchor = remember { Anchor() }
+    PenSample(
+        style, paper,
+        Modifier.size(58.dp, 32.dp).then(anchor.here).clip(RoundedCornerShape(9.dp)).background(rgb(paper))
+            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
+            .clickable(role = Role.Button) { view.toggle(settingsOf(tool, name, anchor, view, paper)) }
+            .semantics { contentDescription = name }.testTag("ink_style"),
+    )
 }
 
 @Composable
-private fun WidthDots(style: PenStyle, onPick: (Float) -> Unit) {
+internal fun WidthDots(settings: InkSettings, style: PenStyle, size: Dp = 36.dp, onPicked: () -> Unit = {}) {
     InkPrefs.presets(style.pen).forEachIndexed { i, w ->
-        Dot((5 + 4 * i).dp, stringResource(WIDTH_NAMES[i]), abs(style.width - w) < 0.01f) { onPick(w) }
+        Dot((5 + 4 * i).dp, stringResource(WIDTH_NAMES[i]), abs(style.width - w) < 0.01f, size) { settings.update { drawing { copy(width = w) } }; onPicked() }
     }
 }
 
 @Composable
-private fun Dot(size: Dp, name: String, on: Boolean, onClick: () -> Unit) {
+internal fun EraserDots(settings: InkSettings, size: Dp = 36.dp, onPicked: () -> Unit = {}) {
+    ERASER_SIZES.forEachIndexed { i, d ->
+        Dot((6 + 5 * i).dp, stringResource(WIDTH_NAMES[i]), settings.prefs.eraserSize == d, size) { settings.update { copy(eraserSize = d) }; onPicked() }
+    }
+}
+
+@Composable
+private fun Dot(dot: Dp, name: String, on: Boolean, size: Dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(36.dp).padding(1.dp).clip(CircleShape).background(if (on) scheme.primary.copy(alpha = 0.2f) else Color.Transparent)
+        Modifier.size(size).padding(1.dp).clip(CircleShape).background(if (on) scheme.primary.copy(alpha = 0.2f) else Color.Transparent)
             .selectable(selected = on, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.size(size).background(if (on) scheme.primary else scheme.onSurfaceVariant, CircleShape)) }
+    ) { Box(Modifier.size(dot).background(if (on) scheme.primary else scheme.onSurfaceVariant, CircleShape)) }
 }
 
-/** Colours to tap, the user's own ones among them, and the way to any other. */
+/** Colours to tap in a bar, and the way to any other. The one in use comes into sight when it was chosen elsewhere. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ColorRow(settings: InkSettings, colors: List<Int>, selected: Int, own: List<Int>, onPick: (Int) -> Unit) {
+private fun ColorRow(settings: InkSettings, colors: List<InkColor>, selected: Int?, scroll: ScrollState, onPick: (Int) -> Unit) {
+    val here = remember { BringIntoViewRequester() }
+    var seen by remember { mutableStateOf(selected.takeIf { scroll.value != 0 }) }
+    LaunchedEffect(selected) {
+        if (seen == selected) return@LaunchedEffect
+        seen = selected
+        withFrameNanos { }
+        here.bringIntoView()
+    }
+    colors.forEach { c ->
+        val on = c.rgb == selected
+        ColorDot(c.shown, on, modifier = if (on) Modifier.bringIntoViewRequester(here) else Modifier) { onPick(c.rgb) }
+    }
+    AnyColor(settings, selected, onPick = onPick)
+}
+
+/** The same in rows, for a card. */
+@Composable
+internal fun ColorGrid(settings: InkSettings, colors: List<InkColor>, selected: Int?, columns: Int, size: Dp = 36.dp, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+    Column(modifier) {
+        for (row in 0..colors.size / columns) Row(Modifier.fillMaxWidth()) {
+            for (k in row * columns until (row + 1) * columns) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (k < colors.size) colors[k].let { c -> ColorDot(c.shown, c.rgb == selected, size) { onPick(c.rgb) } }
+                else if (k == colors.size) AnyColor(settings, selected, size, onPick)
+            }
+        }
+    }
+}
+
+/** Opens the colour wheel, and remembers what is picked there. */
+@Composable
+private fun AnyColor(settings: InkSettings, selected: Int?, size: Dp = 36.dp, onPick: (Int) -> Unit) {
     var picking by remember { mutableStateOf(false) }
-    (own.filter { it !in colors } + colors).forEach { c -> ColorDot(c, c == selected) { onPick(c) } }
-    MoreColors { picking = true }
-    if (picking) ColorPickerDialog(selected, onDismiss = { picking = false }) { c ->
+    MoreColors(size) { picking = true }
+    if (picking) ColorPickerDialog(selected ?: settings.prefs.style.color, onDismiss = { picking = false }) { c ->
         picking = false
         settings.update { withOwnColor(c) }
         onPick(c)
@@ -433,11 +454,11 @@ internal fun ColorRow(settings: InkSettings, colors: List<Int>, selected: Int, o
 }
 
 @Composable
-internal fun ColorDot(color: Int, on: Boolean, size: Dp = 36.dp, onClick: () -> Unit) {
+internal fun ColorDot(color: Int, on: Boolean, size: Dp = 36.dp, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val name = colorName(color)
     Box(
-        Modifier.size(size).clip(CircleShape).selectable(selected = on, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name },
+        modifier.size(size).clip(CircleShape).selectable(selected = on, role = Role.RadioButton, onClick = onClick).semantics { contentDescription = name },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -458,36 +479,43 @@ internal fun MoreColors(size: Dp = 36.dp, onClick: () -> Unit) {
     ) { Box(Modifier.size(size - 13.dp).background(Rainbow, CircleShape)) }
 }
 
+/** Pens the user keeps at hand; a long press puts one away. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Favourites(settings: InkSettings, paper: Int) {
+private fun Favourites(view: InkCanvasView, paper: Int) {
+    val settings = view.editor.settings
     val prefs = settings.prefs
+    val now = if (prefs.tool == InkTool.SHAPE) null else prefs.drawn
     prefs.favourites.forEach { f ->
-        val on = prefs.active == f
-        val name = stringResource(f.pen.label) + ", " + colorName(f.color)
-        var menu by remember(f) { mutableStateOf(false) }
-        Box {
+        key(f) {
+            val on = now == f
+            val name = stringResource(f.pen.label) + ", " + colorName(f.color)
+            val anchor = remember { Anchor() }
             PenSample(
                 f, paper,
-                Modifier.padding(horizontal = 2.dp).size(40.dp, 32.dp).clip(RoundedCornerShape(9.dp)).background(rgb(paper))
+                Modifier.padding(horizontal = 2.dp).size(40.dp, 32.dp).then(anchor.here).clip(RoundedCornerShape(9.dp)).background(rgb(paper))
                     .border(if (on) 2.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, RoundedCornerShape(9.dp))
-                    .combinedClickable(role = Role.RadioButton, onLongClick = { menu = true }) { settings.update { using(f) } }
-                    .semantics { contentDescription = name },
+                    .combinedClickable(
+                        role = Role.RadioButton,
+                        onLongClick = {
+                            view.toggle(InkCard(f, name, anchor.x, width = 260.dp) {
+                                ActionLine(InkIcons.Trash, stringResource(R.string.ink_favourite_remove), tag = "ink_favourite_remove") { view.closeCards(); settings.update { copy(favourites = favourites - f) } }
+                            })
+                        },
+                    ) { view.closeCards(); view.take(InkTool.PEN); settings.update { using(f) } }
+                    .semantics { contentDescription = name }.testTag("ink_favourite"),
             )
-            if (menu) InkPopover({ menu = false }, width = 220.dp) {
-                ActionLine(InkIcons.Trash, stringResource(R.string.ink_favourite_remove)) { menu = false; settings.update { copy(favourites = favourites - f) } }
-            }
         }
     }
-    if (prefs.style !in prefs.favourites) {
-        BarIcon(InkIcons.Star, stringResource(R.string.ink_favourite_add), false, "ink_favourite_add") { settings.update { copy(favourites = (favourites + style).takeLast(MAX_FAVOURITES)) } }
+    if (now != null && now !in prefs.favourites) {
+        BarIcon(InkIcons.Star, stringResource(R.string.ink_favourite_add), false, "ink_favourite_add") { settings.update { copy(favourites = (favourites + now).takeLast(MAX_FAVOURITES)) } }
     }
 }
 
 private const val MAX_FAVOURITES = 10
 
 @Composable
-private fun BarIcon(icon: ImageVector, label: String, on: Boolean, tag: String = "", onClick: () -> Unit) {
+internal fun BarIcon(icon: ImageVector, label: String, on: Boolean, tag: String = "", onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
         Modifier.size(38.dp).padding(1.dp).clip(RoundedCornerShape(10.dp)).background(if (on) scheme.primary else Color.Transparent)
@@ -538,102 +566,6 @@ private fun Stepper(value: String, name: String, tag: String, onStep: (Int) -> U
     }
 }
 
-// What opens when the tool in use is tapped
-
-@Composable
-internal fun ColumnScope.PenSettings(settings: InkSettings, paper: Int) {
-    val prefs = settings.prefs
-    val s = prefs.style
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Pen.entries.filter { it != Pen.HIGHLIGHTER }.forEach { p ->
-            val on = p == prefs.pen
-            val scheme = MaterialTheme.colorScheme
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).selectable(selected = on, role = Role.RadioButton) { settings.update { copy(pen = p, tool = if (tool == InkTool.SHAPE) tool else InkTool.PEN) } }
-                    .testTag("ink_pen_${p.name.lowercase()}"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                PenSample(
-                    prefs.pens[p] ?: InkPrefs.DEFAULT_PENS.getValue(p), paper,
-                    Modifier.fillMaxWidth().height(44.dp).background(rgb(paper), RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) scheme.primary else scheme.outline, RoundedCornerShape(10.dp)),
-                )
-                Text(
-                    stringResource(p.label), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = if (on) scheme.primary else scheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp).shrinkToFit(),
-                )
-            }
-        }
-    }
-    WidthSlider(s) { w -> settings.update { withStyle(style.copy(width = w)) } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.ink_line_kind), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        DashChoice(s.dash) { d -> settings.update { withStyle(style.copy(dash = d)) } }
-    }
-    Column {
-        LabelValue(stringResource(R.string.ink_smoothing), percent(prefs.smoothing))
-        Slider(prefs.smoothing, onValueChange = { v -> settings.update { copy(smoothing = v) } }, modifier = Modifier.height(32.dp).testTag("ink_smoothing"))
-    }
-    SwitchLine(stringResource(R.string.ink_hold), stringResource(R.string.ink_hold_desc), prefs.holdForShape, "ink_hold") { settings.update { copy(holdForShape = it) } }
-}
-
-@Composable
-private fun ColumnScope.MarkerSettings(settings: InkSettings, paper: Int) {
-    val s = settings.prefs.marker
-    PenSample(s, paper, Modifier.fillMaxWidth().height(52.dp).background(rgb(paper), RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)))
-    WidthSlider(s) { w -> settings.update { withStyle(marker.copy(width = w)) } }
-    SwitchLine(stringResource(R.string.ink_marker_straight), stringResource(R.string.ink_marker_straight_desc), settings.prefs.straightHighlighter) { settings.update { copy(straightHighlighter = it) } }
-    SwitchLine(stringResource(R.string.ink_hold), stringResource(R.string.ink_hold_desc), settings.prefs.holdForShape) { settings.update { copy(holdForShape = it) } }
-}
-
-@Composable
-private fun ColumnScope.EraserSettings(settings: InkSettings, onClearPage: () -> Unit) {
-    val prefs = settings.prefs
-    ChoiceLine(stringResource(R.string.ink_eraser_precise), stringResource(R.string.ink_eraser_precise_desc), prefs.eraser == EraserKind.PRECISE) { settings.update { copy(eraser = EraserKind.PRECISE) } }
-    ChoiceLine(stringResource(R.string.ink_eraser_stroke), stringResource(R.string.ink_eraser_stroke_desc), prefs.eraser == EraserKind.STROKE) { settings.update { copy(eraser = EraserKind.STROKE) } }
-    Column {
-        LabelValue(stringResource(R.string.tool_size), prefs.eraserSize.roundToInt().toString())
-        Slider(prefs.eraserSize, onValueChange = { v -> settings.update { copy(eraserSize = v.roundToInt().toFloat()) } }, valueRange = 6f..60f, modifier = Modifier.height(32.dp))
-    }
-    SwitchLine(stringResource(R.string.ink_erase_marker_only), null, prefs.eraseHighlighterOnly) { settings.update { copy(eraseHighlighterOnly = it) } }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    ActionLine(InkIcons.Trash, stringResource(R.string.ink_clear_page), MaterialTheme.colorScheme.error, "ink_clear_page", onClearPage)
-}
-
-@Composable
-private fun ColumnScope.ShapeSettings(settings: InkSettings, paper: Int) {
-    val s = settings.prefs.style
-    PenSample(s, paper, Modifier.fillMaxWidth().height(52.dp).background(rgb(paper), RoundedCornerShape(12.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp)))
-    WidthSlider(s) { w -> settings.update { withStyle(style.copy(width = w)) } }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.ink_line_kind), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        DashChoice(s.dash) { d -> settings.update { withStyle(style.copy(dash = d)) } }
-    }
-    SwitchLine(stringResource(R.string.format_fill), null, settings.prefs.shapeFill) { settings.update { copy(shapeFill = it) } }
-    Text(stringResource(R.string.ink_shape_auto_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun WidthSlider(s: PenStyle, onChange: (Float) -> Unit) {
-    val range = InkPrefs.widths(s.pen)
-    Column {
-        LabelValue(stringResource(R.string.ink_thickness), String.format(java.util.Locale.getDefault(), "%.1f", s.width))
-        // Thin lines need the finer steps, so the slider goes by the square root.
-        val from = kotlin.math.sqrt(range.start)
-        val to = kotlin.math.sqrt(range.endInclusive)
-        Slider(
-            kotlin.math.sqrt(s.width.coerceIn(range)), onValueChange = { v -> onChange((v * v * 10).roundToInt() / 10f) },
-            valueRange = from..to, modifier = Modifier.height(32.dp).testTag("ink_thickness"),
-        )
-    }
-}
-
-@Composable
-private fun DashChoice(dash: Dash, onPick: (Dash) -> Unit) {
-    listOf(Dash.SOLID to R.string.ink_line_solid, Dash.DASHED to R.string.ink_line_dashed, Dash.DOTTED to R.string.ink_line_dotted).forEach { (d, name) ->
-        BarIcon(when (d) { Dash.SOLID -> InkIcons.Solid; Dash.DASHED -> InkIcons.Dashed; Dash.DOTTED -> InkIcons.Dotted }, stringResource(name), d == dash, "ink_dash_${d.name.lowercase()}") { onPick(d) }
-    }
-}
-
 @Composable
 internal fun LabelValue(label: String, value: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -678,8 +610,6 @@ internal fun ActionLine(icon: ImageVector, label: String, color: Color = Materia
         Text(label, style = MaterialTheme.typography.bodyMedium, color = color)
     }
 }
-
-private fun percent(v: Float) = java.text.NumberFormat.getPercentInstance().format(v.toDouble())
 
 /** A line drawn with a pen as a hand would: slowly pressed, quick in the middle, lifted at the end. */
 @Composable

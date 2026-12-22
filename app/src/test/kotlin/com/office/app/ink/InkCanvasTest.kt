@@ -360,6 +360,31 @@ class InkCanvasTest {
         assertFalse(SPen.button)
     }
 
+    @Test
+    fun whatIsWrittenBeforeThePageIsThereIsKept() {
+        val jobs = ArrayList<Runnable>()
+        val old = Stroke(Pen.BALLPOINT, 0, 1f, floatArrayOf(10f, 10f, 1f, 50f, 50f, 1f))
+        val slow = InkDocument(listOf(InkPage("s", 595f, 842f, Paper(PaperStyle.BLANK))), load = { listOf(old) }, background = { jobs += it }, main = { it.run() })
+        val late = InkCanvasView(view.context as ComponentActivity, InkEditor(slow, settings), object : PageSource {}, worker = { it.run() })
+        (view.context as ComponentActivity).setContentView(late, ViewGroup.LayoutParams(1080, 2000))
+        shadowOf(Looper.getMainLooper()).idle()
+        val pen = Hands(late)
+        assertNull("still being read", slow.items("s"))
+        val before = late.viewport
+        pen.write(Hands.line(200f, 400f, 700f, 600f))
+        pen.write(Hands.line(200f, 600f, 700f, 800f))
+        pen.penDown(200f, 800f)
+        pen.penAlong(Hands.line(200f, 800f, 450f, 900f))
+        jobs.toList().forEach { it.run() }
+        pen.penAlong(Hands.line(450f, 900f, 700f, 1000f))
+        pen.penUp(700f, 1000f)
+        assertEquals("the page stayed where it was", before, late.viewport)
+        assertEquals("what was there and three lines", 4, slow.items("s")!!.size)
+        assertEquals(old, slow.items("s")!!.first())
+        val whole = slow.items("s")!!.last().bounds
+        assertEquals("from its first point to its last", 500f / late.viewport.scale, whole.width, 6f)
+    }
+
     // Tools
 
     @Test

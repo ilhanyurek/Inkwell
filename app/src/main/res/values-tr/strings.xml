@@ -909,4 +909,8 @@
     <string name="notes_folder_more">Klasör seçenekleri</string>
     <string name="tour_notes_body">Kalemle çizgili, kareli ya da boş kâğıda veya doğrudan bir PDF\'in üzerine yazın\nBirçok kalem türü, fosforlu, silgi, şekiller, kement ve dilediğiniz renk\nYazarken elinizi ekrana koyabilirsiniz\nNotları klasörleyin, arayın ve PDF olarak dışa aktarın</string>
     <string name="time_just_now">Az önce</string>
+    <string name="pen_quick_menu">Hızlı menü</string>
+    <string name="pen_quick_menu_desc">Kalem sayfanın üzerindeyken düğmeye basın ya da düğme basılıyken sayfaya dokunun. Kalemler, renkler ve diğerleri kalemin ucunda açılır.</string>
+    <string name="pen_quick_menu_note">Bunun yerine cihazın kendi menüsü açılıyorsa onu cihazın kalem ayarlarından kapatın.</string>
+    <string name="pen_button_held">Basılı tutup yazarken</string>
 </resources>

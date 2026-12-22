@@ -869,6 +869,10 @@
     <string name="pen_seen">Stift erkannt: Finger scrollen und zoomen jetzt.</string>
     <string name="tour_notes_body">Mit dem Stift auf liniertem, kariertem oder leerem Papier schreiben oder direkt auf ein PDF\nMehrere Stifte, Textmarker, Radierer, Formen, Lasso und jede Farbe\nIhre Hand darf beim Schreiben auf dem Bildschirm liegen\nNotizen in Ordnern ablegen, durchsuchen und als PDF exportieren</string>
     <string name="time_just_now">Gerade eben</string>
+    <string name="pen_quick_menu">Schnellmenü</string>
+    <string name="pen_quick_menu_desc">Drücken Sie die Taste, während der Stift über der Seite schwebt, oder tippen Sie mit gedrückter Taste auf die Seite. Stifte, Farben und mehr öffnen sich an der Stiftspitze.</string>
+    <string name="pen_quick_menu_note">Öffnet Ihr Gerät stattdessen ein eigenes Menü, schalten Sie es in den Stifteinstellungen des Geräts aus.</string>
+    <string name="pen_button_held">Gedrückt halten und schreiben</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

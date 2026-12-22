@@ -869,6 +869,10 @@
     <string name="pen_seen">पेन पहचाना गया: अब उंगलियां स्क्रॉल और ज़ूम करती हैं।</string>
     <string name="tour_notes_body">लाइनदार, चौखाने या ख़ाली काग़ज़ पर या सीधे PDF पर पेन से लिखें\nकई तरह के पेन, मार्कर, इरेज़र, आकृतियां, लासो और कोई भी रंग\nलिखते समय आपका हाथ स्क्रीन पर टिका रह सकता है\nनोट फ़ोल्डर में रखें, खोजें और PDF के रूप में निर्यात करें</string>
     <string name="time_just_now">अभी-अभी</string>
+    <string name="pen_quick_menu">क्विक मेन्यू</string>
+    <string name="pen_quick_menu_desc">पेन पेज के ऊपर हो तब बटन दबाएं, या बटन दबाए रखकर पेज पर टैप करें। पेन, रंग और बाकी विकल्प पेन की नोक के पास खुलते हैं।</string>
+    <string name="pen_quick_menu_note">अगर इसकी जगह डिवाइस का अपना मेन्यू खुले, तो उसे डिवाइस की पेन सेटिंग में बंद करें।</string>
+    <string name="pen_button_held">दबाए रखकर लिखते समय</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

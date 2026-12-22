@@ -869,6 +869,10 @@
     <string name="pen_seen">Caneta detectada: agora os dedos rolam e aplicam zoom.</string>
     <string name="tour_notes_body">Escreva com a caneta em papel pautado, quadriculado ou em branco, ou direto em um PDF\nVárias canetas, marca-texto, borracha, formas, laço e qualquer cor\nVocê pode apoiar a mão na tela enquanto escreve\nOrganize as notas em pastas, pesquise e exporte como PDF</string>
     <string name="time_just_now">Agora mesmo</string>
+    <string name="pen_quick_menu">Menu rápido</string>
+    <string name="pen_quick_menu_desc">Pressione o botão com a caneta sobre a página ou toque na página mantendo-o pressionado. Canetas, cores e mais se abrem na ponta da caneta.</string>
+    <string name="pen_quick_menu_note">Se o dispositivo abrir um menu próprio, desative-o nas configurações da caneta do dispositivo.</string>
+    <string name="pen_button_held">Ao manter pressionado e escrever</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

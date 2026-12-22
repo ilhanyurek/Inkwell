@@ -869,6 +869,10 @@
     <string name="pen_seen">पेन ओळखला: आता बोटे स्क्रोल आणि झूम करतात.</string>
     <string name="tour_notes_body">रेघी, चौकटी किंवा कोऱ्या कागदावर किंवा थेट PDF वर पेनने लिहा\nअनेक प्रकारचे पेन, मार्कर, खोडरबर, आकार, लॅसो आणि कोणताही रंग\nलिहिताना हात स्क्रीनवर टेकवू शकता\nटिपा फोल्डरमध्ये ठेवा, शोधा आणि PDF म्हणून निर्यात करा</string>
     <string name="time_just_now">आत्ताच</string>
+    <string name="pen_quick_menu">झटपट मेनू</string>
+    <string name="pen_quick_menu_desc">पेन पानाच्या वर असताना बटण दाबा, किंवा बटण दाबून ठेवून पानावर टॅप करा. पेन, रंग आणि इतर पर्याय पेनच्या टोकाजवळ उघडतात.</string>
+    <string name="pen_quick_menu_note">त्याऐवजी डिव्हाइसचा स्वतःचा मेनू उघडत असल्यास तो डिव्हाइसच्या पेन सेटिंग्जमध्ये बंद करा.</string>
+    <string name="pen_button_held">दाबून ठेवून लिहिताना</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

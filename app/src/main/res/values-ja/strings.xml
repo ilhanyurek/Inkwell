@@ -869,6 +869,10 @@
     <string name="pen_seen">ペンを検出しました。指はスクロールとズームに使います。</string>
     <string name="tour_notes_body">罫線、方眼、無地の用紙や PDF の上にペンで直接書けます\n数種類のペン、マーカー、消しゴム、図形、なげなわ、好きな色\n書いている間、手を画面に置いたままでかまいません\nノートをフォルダで整理し、検索して PDF としてエクスポートできます</string>
     <string name="time_just_now">たった今</string>
+    <string name="pen_quick_menu">クイックメニュー</string>
+    <string name="pen_quick_menu_desc">ペンをページに近づけてボタンを押すか、ボタンを押したままページをタップします。ペンや色などがペン先のそばに開きます。</string>
+    <string name="pen_quick_menu_note">代わりに端末のメニューが開く場合は、端末のペン設定でオフにしてください。</string>
+    <string name="pen_button_held">押したまま書くとき</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

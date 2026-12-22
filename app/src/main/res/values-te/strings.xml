@@ -869,6 +869,10 @@
     <string name="pen_seen">పెన్ గుర్తించబడింది: ఇప్పుడు వేళ్లు స్క్రోల్, జూమ్ చేస్తాయి.</string>
     <string name="tour_notes_body">గీతలు, గళ్లు లేదా ఖాళీ కాగితంపై లేదా నేరుగా PDF పై పెన్‌తో రాయండి\nఅనేక రకాల పెన్‌లు, మార్కర్, ఎరేజర్, ఆకారాలు, లాసో, ఏ రంగైనా\nరాసేటప్పుడు మీ చేయి స్క్రీన్‌పై ఉండవచ్చు\nగమనికలను ఫోల్డర్‌లలో ఉంచండి, వెతకండి, PDFగా ఎగుమతి చేయండి</string>
     <string name="time_just_now">ఇప్పుడే</string>
+    <string name="pen_quick_menu">త్వరిత మెనూ</string>
+    <string name="pen_quick_menu_desc">పెన్ పేజీ పైన ఉన్నప్పుడు బటన్‌ను నొక్కండి, లేదా దాన్ని నొక్కి ఉంచి పేజీని తాకండి. పెన్‌లు, రంగులు, మరిన్ని పెన్ కొన వద్ద తెరుచుకుంటాయి.</string>
+    <string name="pen_quick_menu_note">బదులుగా పరికరం సొంత మెనూ తెరుచుకుంటే, పరికరం పెన్ సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేయండి.</string>
+    <string name="pen_button_held">నొక్కి ఉంచి రాసేటప్పుడు</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>
