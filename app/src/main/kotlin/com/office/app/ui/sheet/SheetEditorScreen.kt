@@ -107,6 +107,7 @@ import com.office.app.ui.common.InfoBanner
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
+import com.office.app.ui.common.saveElsewhere
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
 import com.office.app.ui.theme.MonoStyle
@@ -171,7 +172,9 @@ fun SheetEditorScreen(
     }
 
     fun requestSave() {
-        if (vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!)) saveAs.launch(vm.suggestedName(untitled)) else vm.save(::afterSave)
+        val name = vm.suggestedName(untitled)
+        if (vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!)) { saveAs.launch(name); return }
+        vm.save { e -> if (e == null) afterSave(null) else saveElsewhere(context, failedMsg, saveAs, name) { closeAfterSave = false } }
     }
 
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }

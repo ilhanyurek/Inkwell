@@ -26,6 +26,9 @@ import java.io.Closeable
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
+/** What was written last could not be put into the file, so there is nothing complete to save. */
+class InkNotWritten : IllegalStateException()
+
 /** Ink the pens may change. The rest of what was put on a page only shows through under them. */
 internal val AnnotationInfo.writable: Boolean get() = ink != null && !locked
 

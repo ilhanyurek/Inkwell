@@ -88,6 +88,7 @@ import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.startLoading
 import com.office.app.ui.common.toast
 import com.office.app.ui.common.UnsavedChangesDialog
+import com.office.app.ui.common.saveElsewhere
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -290,7 +291,8 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         if (t != null) vm.exportPdf(t) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
     fun requestSave() {
-        if (container.files.canWrite(uri) && !vm.isLegacy) vm.save(onDone = ::afterSave) else saveAs.launch(saveAsName)
+        if (!container.files.canWrite(uri) || vm.isLegacy) { saveAs.launch(saveAsName); return }
+        vm.save { e -> if (e == null) afterSave(null) else saveElsewhere(context, failedMsg, saveAs, saveAsName) { closeAfterSave = false } }
     }
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
     BackHandler(enabled = vm.dirty && !com.office.app.ui.tabs.inWorkspace()) { showUnsaved = true }

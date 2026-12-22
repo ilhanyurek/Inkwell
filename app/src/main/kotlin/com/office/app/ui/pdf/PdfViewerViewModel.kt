@@ -783,7 +783,7 @@ class PdfViewerViewModel(
             val r = editLock.withLock {
                 runCatching {
                     // The strokes could not be put into the file, so it must not count as saved.
-                    check(pen?.failed != true)
+                    if (pen?.failed == true) throw InkNotWritten()
                     val bytes = withContext(Dispatchers.IO) { file.readBytes() }
                     container.files.writeBytes(target, bytes)
                 }.also {

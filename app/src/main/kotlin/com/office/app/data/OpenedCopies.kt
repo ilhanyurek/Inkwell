@@ -5,6 +5,7 @@ import android.net.Uri
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * Copies of files that another app shared only for a short time (from a chat or an e-mail, say). Android ends
@@ -53,6 +54,16 @@ class OpenedCopies(context: Context) {
         target.delete()
         if (!tmp.renameTo(target)) tmp.delete()
         trim()
+    }
+
+    /** The user saved the file: its copy gets the same [content]. Without room for that, no copy is better than an old one. */
+    @Synchronized
+    fun update(uri: Uri, content: (OutputStream) -> Unit) {
+        val target = file(uri).takeIf { it.isFile } ?: return
+        val tmp = File(dir, DraftStore.keyFor(uri) + ".tmp")
+        val complete = runCatching { tmp.outputStream().use(content); tmp.length() <= MAX_FILE }.getOrDefault(false)
+        target.delete()
+        if (!complete || !tmp.renameTo(target)) { tmp.delete(); remove(uri) }
     }
 
     @Synchronized

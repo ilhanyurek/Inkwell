@@ -147,6 +147,7 @@ import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
 import com.office.app.ui.common.openWithOtherApp
+import com.office.app.ui.common.saveElsewhere
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
 import kotlinx.coroutines.launch
@@ -311,8 +312,8 @@ fun PdfViewerScreen(
     }
 
     fun requestSave() {
-        if (container.files.canWrite(uri)) vm.save(onDone = ::afterSave)
-        else saveAs.launch(vm.fileName)
+        if (!container.files.canWrite(uri)) { saveAs.launch(vm.fileName); return }
+        vm.save { e -> if (e == null || e is InkNotWritten) afterSave(e) else saveElsewhere(context, failedMsg, saveAs, vm.fileName) { closeAfterSave = false } }
     }
 
     /** Writes the paragraph being edited into the page, if it changed. */

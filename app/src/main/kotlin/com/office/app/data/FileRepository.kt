@@ -178,6 +178,7 @@ class FileRepository(private val context: Context) {
             ?: resolver.openOutputStream(uri, "w")
             ?: throw FileNotFoundException(uri.toString())
         stream.use(content)
+        copies.update(uri, content)
         // A file found by "Find all documents": keep its size and date right in Android's media index.
         if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { onFileWritten?.invoke(it) }
     }
@@ -201,9 +202,12 @@ class FileRepository(private val context: Context) {
             .recoverCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    fun canWrite(uri: Uri): Boolean =
-        resolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission } ||
-            uri.scheme == ContentResolver.SCHEME_FILE
+    /**
+     * Whether Android lets Inkwell write to [uri] now. A file opened from another app may allow it only until it is
+     * closed, and a file of an opened folder has the permission of its folder.
+     */
+    fun canWrite(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_FILE || uri.authority == ownAuthority ||
+        context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
     private val ownAuthority = "${context.packageName}.files"
 

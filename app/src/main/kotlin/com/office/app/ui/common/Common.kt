@@ -9,6 +9,7 @@ import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,6 +57,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+/**
+ * A file could not be written where it is: some places promise it and then refuse, or are full. Says so and lets the
+ * user pick another place, unless the screen was left in the meantime ([left]).
+ */
+fun saveElsewhere(context: Context, message: String, saveAs: ActivityResultLauncher<String>, name: String, left: () -> Unit) {
+    toast(context, message)
+    runCatching { saveAs.launch(name) }.onFailure { left() }
+}
 
 /**
  * Starts reading what a view model shows, but only once its constructor is done. [viewModelScope] alone begins on the

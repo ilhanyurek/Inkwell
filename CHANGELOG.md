@@ -25,6 +25,9 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - The bookmark button of a PDF can be seen in the dark themes
 - A PDF opened from the Tools tab no longer opens that tool again each time you come back to the file
 - Something changed less than a minute ago says "Just now" instead of "0 min. ago"
+- PDFs and presentations opened from a file manager or from your folders are saved in place, as documents and spreadsheets are, instead of asking for a new file each time
+- A file from another app that you changed and saved opens from the recent list with your changes, also after Android ended the access to it
+- When a file cannot be written where it is, Inkwell offers to save it somewhere else
 - In rare cases, opening a file could close the app, or a spreadsheet could lose its charts when it was saved
 
 ## [2.0.1] - 2026-12-22

@@ -106,6 +106,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
+import com.office.app.ui.common.saveElsewhere
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
 import com.office.core.FileKind
@@ -218,12 +219,16 @@ fun DocumentEditorScreen(
         }
     }
 
+    fun saveInPlace() = vm.save { e ->
+        if (e == null) afterSave(null) else saveElsewhere(context, saveFailedMsg, saveAs, vm.suggestedName(untitled)) { closeAfterSave = false }
+    }
+
     fun requestSave() {
         finishCell()
         when {
             vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!) -> saveAs.launch(vm.suggestedName(untitled))
             vm.lossyImport -> showLossyWarning = true
-            else -> vm.save(::afterSave)
+            else -> saveInPlace()
         }
     }
 
@@ -549,7 +554,7 @@ fun DocumentEditorScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showLossyWarning = false; vm.save(::afterSave) }) {
+                TextButton(onClick = { showLossyWarning = false; saveInPlace() }) {
                     Text(stringResource(R.string.action_overwrite))
                 }
             },
