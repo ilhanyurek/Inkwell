@@ -9,23 +9,31 @@ import com.office.core.xlsx.XlsxReader
 import com.office.core.zip.ZipPackage
 import com.office.core.doc.DocReader
 import com.office.core.ole.Cfb
+import com.office.core.rtf.Rtf
+import com.office.core.xls.Lookalike
 import com.office.core.xls.XlsReader
 import java.io.ByteArrayInputStream
 import java.io.InputStream
 
 /** Opens Office Open XML or OpenDocument files, whichever the package turns out to be. */
 object OfficeReaders {
-    /** Word/Excel 97-2003 (.doc/.xls) files are OLE compound files rather than zip packages. */
-    fun isLegacy(bytes: ByteArray): Boolean = Cfb.isCfb(bytes)
+    /**
+     * Files that can be read but are saved in a newer format: Word/Excel 97-2003 (.doc/.xls), which are OLE compound
+     * files rather than zip packages, and web pages, XML and text under such a name.
+     */
+    fun isLegacy(bytes: ByteArray): Boolean = Cfb.isCfb(bytes) || !isZip(bytes) && !Rtf.isRtf(bytes)
+
+    private fun isZip(b: ByteArray) = b.size > 3 && b[0] == 'P'.code.toByte() && b[1] == 'K'.code.toByte()
 
     fun document(bytes: ByteArray): TextDocument = when {
         Cfb.isCfb(bytes) -> DocReader.read(bytes)
-        com.office.core.rtf.Rtf.isRtf(bytes) -> com.office.core.rtf.Rtf.read(bytes)
-        else -> document(ZipPackage.read(ByteArrayInputStream(bytes)))
+        Rtf.isRtf(bytes) -> Rtf.read(bytes)
+        else -> (if (isZip(bytes)) null else Lookalike.document(bytes)) ?: document(ZipPackage.read(ByteArrayInputStream(bytes)))
     }
 
     fun workbook(bytes: ByteArray): Workbook =
-        if (Cfb.isCfb(bytes)) XlsReader.read(bytes) else workbook(ZipPackage.read(ByteArrayInputStream(bytes)))
+        if (Cfb.isCfb(bytes)) XlsReader.read(bytes)
+        else (if (isZip(bytes)) null else Lookalike.workbook(bytes)) ?: workbook(ZipPackage.read(ByteArrayInputStream(bytes)))
 
     fun document(pkg: ZipPackage): TextDocument = if (Odf.isOdf(pkg)) OdtReader.read(pkg) else DocxReader.read(pkg)
     fun document(input: InputStream): TextDocument = document(input.readBytes())

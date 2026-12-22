@@ -311,9 +311,25 @@ internal fun xmlEscapeText(text: String): String {
     return sb.toString()
 }
 
-private val HTML_ENTITIES = mapOf(
-    "nbsp" to "\u00A0", "ndash" to "\u2013", "mdash" to "\u2014", "hellip" to "\u2026", "lsquo" to "\u2018",
-    "rsquo" to "\u2019", "ldquo" to "\u201C", "rdquo" to "\u201D", "laquo" to "\u00AB", "raquo" to "\u00BB",
-    "copy" to "\u00A9", "reg" to "\u00AE", "trade" to "\u2122", "bull" to "\u2022", "middot" to "\u00B7",
-    "shy" to "\u00AD", "deg" to "\u00B0", "times" to "\u00D7", "euro" to "\u20AC", "pound" to "\u00A3",
-)
+private val HTML_ENTITIES: Map<String, String> by lazy {
+    fun range(first: Int, names: String) = names.split(' ').mapIndexed { i, n -> n to (first + i).toChar().toString() }.filter { it.first != "-" }
+    // Letters with accents and signs in the order of their codes.
+    val latin = "nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laquo not shy reg macr deg plusmn sup2 sup3 acute micro para middot " +
+        "cedil sup1 ordm raquo frac14 frac12 frac34 iquest Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave " +
+        "Iacute Icirc Iuml ETH Ntilde Ograve Oacute Ocirc Otilde Ouml times Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig agrave aacute " +
+        "acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml " +
+        "divide oslash ugrave uacute ucirc uuml yacute thorn yuml"
+    val greek = "Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa Lambda Mu Nu Xi Omicron Pi Rho - Sigma Tau Upsilon Phi Chi Psi Omega " +
+        "- - - - - - - alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigmaf sigma tau upsilon phi chi psi omega"
+    val rest = mapOf(
+        "ndash" to 0x2013, "mdash" to 0x2014, "hellip" to 0x2026, "lsquo" to 0x2018, "rsquo" to 0x2019, "sbquo" to 0x201A, "ldquo" to 0x201C,
+        "rdquo" to 0x201D, "bdquo" to 0x201E, "dagger" to 0x2020, "Dagger" to 0x2021, "bull" to 0x2022, "permil" to 0x2030, "prime" to 0x2032,
+        "Prime" to 0x2033, "lsaquo" to 0x2039, "rsaquo" to 0x203A, "euro" to 0x20AC, "trade" to 0x2122, "larr" to 0x2190, "uarr" to 0x2191,
+        "rarr" to 0x2192, "darr" to 0x2193, "harr" to 0x2194, "minus" to 0x2212, "infin" to 0x221E, "asymp" to 0x2248, "ne" to 0x2260,
+        "le" to 0x2264, "ge" to 0x2265, "radic" to 0x221A, "sum" to 0x2211, "part" to 0x2202, "OElig" to 0x152, "oelig" to 0x153,
+        "Scaron" to 0x160, "scaron" to 0x161, "Yuml" to 0x178, "fnof" to 0x192, "circ" to 0x2C6, "tilde" to 0x2DC, "ensp" to 0x2002,
+        "emsp" to 0x2003, "thinsp" to 0x2009, "zwnj" to 0x200C, "zwj" to 0x200D, "lrm" to 0x200E, "rlm" to 0x200F, "inodot" to 0x131,
+        "Idot" to 0x130, "scedil" to 0x15F, "Scedil" to 0x15E, "gbreve" to 0x11F, "Gbreve" to 0x11E,
+    )
+    (range(0xA0, latin) + range(0x391, greek) + rest.map { it.key to it.value.toChar().toString() }).toMap()
+}

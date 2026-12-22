@@ -24,6 +24,7 @@ object DocReader {
 
     fun read(bytes: ByteArray): TextDocument {
         val streams = Cfb.read(bytes)
+        if ("EncryptedPackage" in streams) throw EncryptedFileException()
         val word = streams["WordDocument"] ?: throw IllegalArgumentException("Not a Word document")
         val w = Bin(word)
         require(w.u16(0) == 0xA5EC) { "Not a Word document" }

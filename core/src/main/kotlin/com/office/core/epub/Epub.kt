@@ -1,5 +1,6 @@
 package com.office.core.epub
 
+import com.office.core.xml.HtmlParser
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import com.office.core.xml.XmlText
@@ -152,17 +153,13 @@ internal object HtmlBlocks {
     fun chapter(pkg: ZipPackage, path: String): BookChapter {
         val bytes = pkg.bytes(path) ?: return BookChapter(path, "", emptyList(), emptyMap())
         val dir = path.substringBeforeLast('/', "")
-        val root = runCatching { XmlParser.parse(bytes) }.getOrNull()
+        // Chapters that are not well-formed are read as browsers read them.
+        val root = runCatching { XmlParser.parse(bytes) }.getOrNull() ?: HtmlParser.parse(bytes)
         val builder = Builder(dir)
-        if (root != null) {
-            val body = root.child("body") ?: root
-            builder.walk(body, Style())
-            builder.flush()
-        } else {
-            builder.fromTagSoup(String(bytes, Charsets.UTF_8))
-        }
+        builder.walk(root.child("body") ?: root, Style())
+        builder.flush()
         val title = builder.blocks.firstNotNullOfOrNull { (it as? BookBlock.Heading)?.runs?.joinToString("") { r -> r.text }?.trim() }
-            ?: root?.child("head")?.child("title")?.text()?.trim().orEmpty()
+            ?: root.child("head")?.child("title")?.text()?.trim().orEmpty()
         return BookChapter(path, title, builder.blocks, builder.anchors)
     }
 
@@ -297,20 +294,6 @@ internal object HtmlBlocks {
             }
             headingLevel = 0
             marker = null
-        }
-
-        /** For chapters that are HTML but not well-formed XML: keeps the text, one paragraph per block tag. */
-        fun fromTagSoup(html: String) {
-            val body = html.substringAfter("<body", html).substringAfter('>')
-            val text = body
-                .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), "")
-                .replace(Regex("(?i)<br\\s*/?>"), "\n")
-                .replace(Regex("(?i)</(p|div|h[1-6]|li|blockquote|tr|section)>"), "\n\n")
-                .replace(Regex("<[^>]+>"), "")
-            for (para in XmlParser.unescape(text).split(Regex("\\n\\s*\\n"))) {
-                val t = para.replace(Regex("[ \\t\\r\\u000C]+"), " ").trim()
-                if (t.isNotEmpty()) blocks += BookBlock.Text(listOf(BookRun(t)))
-            }
         }
     }
 }

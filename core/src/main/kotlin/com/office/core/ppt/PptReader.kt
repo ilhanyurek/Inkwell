@@ -62,7 +62,7 @@ object PptReader {
 
     fun read(bytes: ByteArray): Presentation {
         val streams = Cfb.read(bytes)
-        if ("EncryptedSummary" in streams) throw PasswordProtected()
+        if ("EncryptedSummary" in streams || "EncryptedPackage" in streams) throw PasswordProtected()
         val doc = streams["PowerPoint Document"] ?: throw IllegalArgumentException("Not a PowerPoint file")
         return Parser(doc, streams["Pictures"] ?: ByteArray(0), streams["Current User"]).presentation()
     }
