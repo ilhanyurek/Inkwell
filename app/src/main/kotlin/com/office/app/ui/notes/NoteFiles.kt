@@ -4,9 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import com.office.app.data.Note
 import com.office.app.data.NoteStore
@@ -14,27 +12,24 @@ import com.office.app.tools.PdfOps
 import com.office.app.ui.ink.InkPage
 import com.office.app.ui.ink.InkRender
 import com.office.app.ui.ink.PageSource
+import com.office.app.ui.ink.PdfPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.Closeable
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 /** The PDF pages and pictures of one note, read when they are needed. */
 class NoteFiles(private val dir: File) : PageSource, Closeable {
 
-    private val renderers = HashMap<String, PdfRenderer?>()
-    private var closed = false
+    private val pdfs = ConcurrentHashMap<String, PdfPages>()
+    @Volatile private var closed = false
 
-    @Synchronized
     override fun drawPdf(page: InkPage, into: Bitmap, toPixels: Matrix) {
         val ref = page.pdf ?: return
         if (closed) return
-        val renderer = renderers.getOrPut(ref.file) {
-            runCatching { PdfRenderer(ParcelFileDescriptor.open(File(dir, "pdf/${ref.file}"), ParcelFileDescriptor.MODE_READ_ONLY)) }.getOrNull()
-        } ?: return
-        if (ref.page !in 0 until renderer.pageCount) return
-        renderer.openPage(ref.page).use { it.render(into, null, toPixels, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+        pdfs.getOrPut(ref.file) { PdfPages(File(dir, "pdf/${ref.file}")) }.draw(ref.page, into, toPixels)
     }
 
     private val pictures = object : LruCache<String, Bitmap>(PICTURE_BYTES) {
@@ -43,11 +38,9 @@ class NoteFiles(private val dir: File) : PageSource, Closeable {
 
     override fun image(name: String): Bitmap? = pictures.get(name) ?: runCatching { BitmapFactory.decodeFile(File(dir, "media/$name").path) }.getOrNull()?.also { pictures.put(name, it) }
 
-    @Synchronized
     override fun close() {
         closed = true
-        renderers.values.forEach { runCatching { it?.close() } }
-        renderers.clear()
+        pdfs.values.forEach { it.close() }
     }
 
     companion object {

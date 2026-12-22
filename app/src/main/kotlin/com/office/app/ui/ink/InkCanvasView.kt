@@ -3,6 +3,8 @@ package com.office.app.ui.ink
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
@@ -53,6 +55,13 @@ import kotlin.math.sqrt
 @Immutable
 data class InkViewport(val scale: Float, val x: Float, val y: Float)
 
+/**
+ * What can be seen of the pages, whatever their size on the screen: the page at the top, how much of its height is
+ * above the screen and how much of the width left of it, and how many times wider than the screen the pages are.
+ */
+@Immutable
+data class InkPlace(val page: Int = 0, val above: Float = 0f, val left: Float = 0f, val zoom: Float = 1f)
+
 /** A place on a page, in points. */
 @Immutable
 data class InkSpot(val page: String, val x: Float, val y: Float)
@@ -76,6 +85,11 @@ class InkCanvasView(
     private val density = resources.displayMetrics.density
     private val painter = InkPainter(source::image)
     private val backPainter = InkPainter(source::image)
+
+    /** Changes the colours of the pages and of all that is written on them, for reading at night. */
+    var pageColors: ColorMatrix? = null
+        set(v) { if (field != v) { field = v; tint = v?.let { m -> Paint().apply { colorFilter = ColorMatrixColorFilter(m) } }; invalidate() } }
+    private var tint: Paint? = null
 
     /** The colour around the pages. */
     var deskColor: Int = 0xFF11141A.toInt()
@@ -145,8 +159,8 @@ class InkCanvasView(
         if (scale == 0f || oldw == 0) {
             relayout()
             scale = fit
-            pendingPage?.let { ty = -(tops.getOrElse(it) { GAP } - GAP) * scale }
-            pendingPage = null
+            pendingPlace?.let(::show)
+            pendingPlace = null
         } else {
             // Keep the zoom relative to the width, and the same place in the middle.
             val y = (oldh / 2f - ty) / scale
@@ -195,10 +209,31 @@ class InkCanvasView(
         return InkSpot(pages[i].id, seen.centerX, seen.centerY)
     }
 
-    private var pendingPage: Int? = null
+    /** Where to start, while the view is not on the screen yet. */
+    private var pendingPlace: InkPlace? = null
+
+    var place: InkPlace
+        get() {
+            if (scale == 0f || pages.isEmpty()) return pendingPlace ?: InkPlace(editor.currentPage)
+            val i = pages.indices.lastOrNull { tops[it] * scale + ty <= GAP * scale + 1 } ?: 0
+            return InkPlace(i, -(tops[i] * scale + ty) / (pages[i].height * scale), max(0f, -tx / (contentWidth * scale)), scale / fit)
+        }
+        set(p) {
+            if (width == 0 || scale == 0f) { pendingPlace = p; return }
+            scroller.forceFinished(true)
+            show(p)
+            settle()
+        }
+
+    private fun show(p: InkPlace) {
+        scale = (fit * p.zoom).coerceIn(minScale, maxScale)
+        val i = p.page.coerceIn(0, max(0, pages.lastIndex))
+        tx = -p.left * contentWidth * scale
+        ty = -(tops.getOrElse(i) { 0f } + p.above * (pages.getOrNull(i)?.height ?: 0f)) * scale
+    }
 
     fun scrollToPage(index: Int, smooth: Boolean = false) {
-        if (width == 0 || scale == 0f) { pendingPage = index; return }
+        if (width == 0 || scale == 0f) { pendingPlace = InkPlace(index, -GAP / (doc.pages.getOrNull(index)?.height ?: return)); return }
         val y = -(tops.getOrElse(index) { return } - GAP) * scale
         if (smooth) {
             scroller.startScroll(tx.toInt(), ty.toInt(), 0, (y - ty).toInt(), 350)
@@ -381,6 +416,7 @@ class InkCanvasView(
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(deskColor)
         if (scale == 0f) return
+        val tinted = tint?.let { canvas.saveLayer(null, it) }
         for (i in pages.indices) {
             val x = pageX(i)
             val y = pageY(i)
@@ -404,13 +440,13 @@ class InkCanvasView(
             edge.strokeWidth = density
             canvas.drawRect(x, y, x + p.width * scale, y + p.height * scale, edge)
         }
+        // Ink changes its colours with the page; frames and handles do not.
+        val writes = session?.takeIf { it.inks && tinted != null }
+        writes?.drawSafely(canvas)
+        if (tinted != null) canvas.restoreToCount(tinted)
         drawAddPage(canvas)
         drawSelection(canvas)
-        session?.let { s ->
-            canvas.save()
-            s.draw(canvas)
-            canvas.restore()
-        }
+        if (writes == null) session?.drawSafely(canvas)
         drawLaser(canvas)
         drawHover(canvas)
     }
@@ -905,6 +941,9 @@ class InkCanvasView(
         /** All points of one event are in. */
         open fun moved() = Unit
         open fun draw(canvas: Canvas) = Unit
+        fun drawSafely(canvas: Canvas) { canvas.save(); draw(canvas); canvas.restore() }
+        /** It shows ink, not only a frame or a ring. */
+        open val inks: Boolean get() = false
         /** The pen lifted. Returns the line it drew, if it did. */
         open fun finish(): InkItem? = null
         open fun abort() = Unit
@@ -936,6 +975,7 @@ class InkCanvasView(
 
     /** Writing with a pen or the highlighter. */
     private inner class Writing(val i: Int, chosen: PenStyle, pressure: Boolean, val shape: Boolean = false, val line: Boolean = false) : Session() {
+        override val inks get() = true
         private val page = pages[i]
         private val style = if (chosen.pen == Pen.HIGHLIGHTER) chosen else chosen.copy(color = page.visible(chosen.color))
         private val dpPerPt = scale / density
@@ -1075,6 +1115,7 @@ class InkCanvasView(
         }
 
         override fun small() = hypot(x - x0, y - y0) * scale < 10 * density
+        override val inks get() = true
         override fun draw(canvas: Canvas) { stroke()?.let { s -> onPage(canvas, i, clip = true) { painter.stroke(canvas, s, scale, pages[i].dark) } } }
         override fun finish(): InkItem? = stroke()?.also { editor.add(pages[i].id, it) }
     }
@@ -1217,6 +1258,7 @@ class InkCanvasView(
     private fun onSelection(x: Float, y: Float) = handleAt(x, y) != null
 
     private inner class Transform(val handle: Handle, val x0: Float, val y0: Float) : Session() {
+        override val inks get() = true
         private val s = editor.selection!!
         private val i = pages.indexOfFirst { it.id == s.page }
         private val before = doc.items(s.page).orEmpty()

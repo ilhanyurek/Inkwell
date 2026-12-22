@@ -59,6 +59,8 @@ class TabReporter(val tabs: OpenTabs, val id: String) {
         tabs.setDirty(id, dirty)
         if (title != null) tabs.setTitle(id, title)
     }
+
+    fun toolTaken() = tabs.toolTaken(id)
 }
 
 val LocalTabReporter = compositionLocalOf<TabReporter?> { null }

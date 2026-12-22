@@ -69,6 +69,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -155,6 +156,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
+import com.office.app.ui.ink.InkCanvasView
+import com.office.app.ui.ink.InkPlace
+import com.office.app.ui.ink.InkTool
 import kotlin.math.max
 
 private enum class Tool { VIEW, ANNOTATE, EDIT_TEXT, REDACT }
@@ -219,6 +223,15 @@ fun PdfViewerScreen(
     var showAnnotations by remember { mutableStateOf(false) }
     val redactions = remember { androidx.compose.runtime.mutableStateMapOf<Int, List<Pair<PagePoint, PagePoint>>>() }
     var redactMode by remember { mutableStateOf(RedactMode.BLUR) }
+    // The pens are out: the pages are shown by the canvas of the notes instead of the reader.
+    var writing by rememberSaveable { mutableStateOf(startTool == "pen") }
+    val reporter = com.office.app.ui.tabs.LocalTabReporter.current
+    LaunchedEffect(startTool) {
+        if (startTool == "pen") writing = true
+        if (startTool != null) reporter?.toolTaken()
+    }
+    var hScroll by remember { mutableStateOf(ScrollState(0)) }
+    val density = LocalDensity.current
     var confirmRedact by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<AnnotationInfo?>(null) }
     var selection by remember { mutableStateOf<TextSelection?>(null) }
@@ -255,13 +268,14 @@ fun PdfViewerScreen(
     val copiedMsg = stringResource(R.string.copied)
     val currentStamp = stampSpec(markOptions.stamp, markOptions.stampDate)
 
-    val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    val currentPage by remember { derivedStateOf { vm.pen?.takeIf { writing }?.editor?.currentPage ?: listState.firstVisibleItemIndex } }
     // Open where the reader left off, then keep track of the page they are on.
     val resumedMsg = stringResource(R.string.pdf_resumed, vm.startPage + 1)
     LaunchedEffect(vm.pageSizes.size) {
         if (resumed || vm.pageSizes.isEmpty()) return@LaunchedEffect
         if (vm.startPage in 1 until vm.pageSizes.size) {
-            listState.scrollToItem(vm.startPage)
+            // Does not wait for the list, which is not there while the pens are out.
+            listState.requestScrollToItem(vm.startPage)
             toast(context, resumedMsg)
         }
         resumed = true
@@ -324,9 +338,67 @@ fun PdfViewerScreen(
         markTool = t
     }
 
+    // Writing with the pens
+
+    val pen = vm.pen?.takeIf { writing }
+    val penView = remember(pen) { pen?.let { p -> InkCanvasView(context, p.editor, p).apply { place = p.place } } }
+    val pageColors = remember(pageColor) { pageColor.matrix() }
+    penView?.pageColors = pageColors
+    var lastPlace by remember { mutableStateOf<InkPlace?>(null) }
+    DisposableEffect(penView) { onDispose { if (penView != null) penView.place.let { lastPlace = it; pen?.place = it } } }
+
+    /** Which part of the pages the reader shows. */
+    fun readingPlace(): InkPlace {
+        val pad = -listState.layoutInfo.viewportStartOffset
+        val first = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size + pad > 0 } ?: return InkPlace(listState.firstVisibleItemIndex)
+        val width = hScroll.maxValue + hScroll.viewportSize
+        return InkPlace(first.index, -(first.offset + pad) / first.size.toFloat(), if (width > 0) hScroll.value / width.toFloat() else 0f, scale)
+    }
+
+    fun startWriting() {
+        placement = null
+        selection = null
+        readAloud.stop()
+        scope.launch {
+            val p = vm.openPen() ?: return@launch
+            p.place = readingPlace()
+            tool = Tool.VIEW
+            writing = true
+        }
+    }
+
+    fun stopWriting() {
+        writing = false
+        val view = penView ?: return
+        view.finishNow()
+        view.editor.clearSelection()
+        val place = view.place
+        vm.commitInk()
+        // The reader goes on at the same place.
+        val (w, h) = vm.pageSizes.getOrNull(place.page) ?: return
+        val margin = with(density) { 8.dp.toPx() }
+        scale = place.zoom.coerceIn(1f, 4f)
+        hScroll = ScrollState((place.left * view.width * scale).toInt())
+        listState.requestScrollToItem(place.page, (place.above * (view.width * scale - 2 * margin) * h / w + margin).toInt().coerceAtLeast(0))
+    }
+
+    // Opened with the pens out, or the pages themselves changed while they were.
+    val ready = vm.state == PdfViewerViewModel.State.Ready
+    LaunchedEffect(writing, ready, vm.pen == null) {
+        if (!writing || !ready || vm.pen != null) return@LaunchedEffect
+        val p = vm.openPen()
+        if (p == null) writing = false else p.place = lastPlace ?: InkPlace(if (resumed) listState.firstVisibleItemIndex else vm.startPage)
+    }
+    LaunchedEffect(pen) { if (pen != null && container.ink.prefs.tool !in PDF_PENS) container.ink.update { copy(tool = InkTool.PEN) } }
+
+    fun goTo(page: Int) {
+        if (penView != null) penView.scrollToPage(page) else scope.launch { listState.scrollToItem(page) }
+    }
+
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
-    BackHandler(enabled = (vm.dirty && !com.office.app.ui.tabs.inWorkspace()) || searching || tool != Tool.VIEW || editing != null || placement != null) {
+    BackHandler(enabled = (vm.dirty && !com.office.app.ui.tabs.inWorkspace()) || searching || tool != Tool.VIEW || editing != null || placement != null || pen != null) {
         when {
+            pen != null -> stopWriting()
             editing != null -> editing = null
             placement != null -> placement = null
             searching -> { searching = false; vm.clearSearch() }
@@ -345,7 +417,12 @@ fun PdfViewerScreen(
         PdfViewerViewModel.State.Ready -> {}
     }
 
-    Scaffold(
+    if (pen != null && penView != null) PenScreen(
+        name = vm.fileName, pen = pen, view = penView, busy = vm.busy, dirty = vm.dirty,
+        onDone = ::stopWriting, onSave = ::requestSave, onSaveAs = { vm.commitInk(); saveAs.launch(vm.fileName) },
+        onPages = { vm.commitInk(); showPages = true }, onGoTo = { showGoTo = true }, onLeave = vm::commitInk,
+    ) else if (writing) LoadingScreen(onBack = onClose, title = vm.fileName)
+    else Scaffold(
         topBar = {
             if (searching) {
                 SearchTopBar(vm, onClose = { searching = false; vm.clearSearch() })
@@ -369,7 +446,7 @@ fun PdfViewerScreen(
                                 Icon(
                                     if (marked) Icons.Default.Bookmark else Icons.Outlined.BookmarkBorder,
                                     stringResource(if (marked) R.string.pdf_bookmark_remove else R.string.pdf_bookmark_add),
-                                    tint = if (marked) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color.Unspecified,
+                                    tint = if (marked) MaterialTheme.colorScheme.primary else androidx.compose.material3.LocalContentColor.current,
                                 )
                             }
                         }
@@ -503,6 +580,7 @@ fun PdfViewerScreen(
                 !searching -> ViewBar(
                     vm = vm,
                     tool = tool,
+                    onWrite = ::startWriting,
                     onAnnotate = { chooseTool(Tool.ANNOTATE) },
                     onEditText = { chooseTool(if (tool == Tool.EDIT_TEXT) Tool.VIEW else Tool.EDIT_TEXT) },
                     onPages = { vm.commitInk(); showPages = true },
@@ -520,7 +598,6 @@ fun PdfViewerScreen(
                     scope.launch { listState.animateScrollToItem(page) }
                 }
             }
-            val hScroll = rememberScrollState()
             Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 BoxWithConstraints(
                     Modifier
@@ -664,7 +741,7 @@ fun PdfViewerScreen(
             title = stringResource(R.string.pdf_go_to_page),
             max = vm.pageSizes.size,
             onDismiss = { showGoTo = false },
-            onConfirm = { page -> showGoTo = false; scope.launch { listState.scrollToItem(page - 1) } },
+            onConfirm = { page -> showGoTo = false; goTo(page - 1) },
         )
     }
     if (showExtract) {
@@ -696,7 +773,7 @@ fun PdfViewerScreen(
         PageGrid(
             vm = vm,
             current = currentPage,
-            onGoTo = { page -> showPages = false; scope.launch { listState.scrollToItem(page) } },
+            onGoTo = { page -> showPages = false; goTo(page) },
             onDismiss = { showPages = false },
         )
     }
@@ -1026,7 +1103,7 @@ private fun PdfPage(
         }
         if (editing != null) BlockEditor(editing, pageWidthPt = pw.toFloat(), onText = onEditText)
         // Android's PdfRenderer does not draw annotations, so draw them on top of the page.
-        MarkLayer(index, pageMarks, pw.toFloat(), vm.hidden, vm.ghosts, vm.pendingInk)
+        MarkLayer(index, pageMarks, pw.toFloat(), vm.hidden, vm.ghosts, vm.pendingInk, ink = vm.pen?.ahead?.get(index))
         if (marking != null) {
             val scheme = MaterialTheme.colorScheme
             Canvas(Modifier.fillMaxSize()) {
@@ -1135,6 +1212,7 @@ private fun PdfPage(
 private fun ViewBar(
     vm: PdfViewerViewModel,
     tool: Tool,
+    onWrite: () -> Unit,
     onAnnotate: () -> Unit,
     onEditText: () -> Unit,
     onPages: () -> Unit,
@@ -1149,8 +1227,13 @@ private fun ViewBar(
         ) {
             UndoRedoButtons(vm.canUndo, vm.canRedo, vm::undo, vm::redo)
             PillChip(
-                stringResource(R.string.pdf_annotate), false, onAnnotate,
+                stringResource(R.string.note_write), false, onWrite,
                 icon = MarkIcons.Pen,
+                modifier = Modifier.testTag("pdf_write"),
+            )
+            PillChip(
+                stringResource(R.string.pdf_annotate), false, onAnnotate,
+                icon = MarkIcons.Marker,
                 modifier = Modifier.testTag("pdf_annotate"),
             )
             PillChip(

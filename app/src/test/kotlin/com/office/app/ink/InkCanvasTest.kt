@@ -13,13 +13,16 @@ import com.office.app.ui.ink.InkClipboard
 import com.office.app.ui.ink.InkDocument
 import com.office.app.ui.ink.InkEditor
 import com.office.app.ui.ink.InkPage
+import com.office.app.ui.ink.InkPlace
 import com.office.app.ui.ink.InkPrefs
 import com.office.app.ui.ink.InkRender
 import com.office.app.ui.ink.InkSettings
 import com.office.app.ui.ink.InkTool
 import com.office.app.ui.ink.PageSource
+import com.office.app.ui.ink.PenStyle
 import com.office.app.ui.ink.SPen
 import com.office.app.ui.ink.ShapeChoice
+import com.office.app.ui.pdf.PageColor
 import com.office.core.ink.InkItem
 import com.office.core.ink.Paper
 import com.office.core.ink.PaperStyle
@@ -559,7 +562,43 @@ class InkCanvasTest {
         assertTrue("the pen scrolls", view.viewport.y < -300)
     }
 
+    @Test
+    fun aPlaceIsFoundAgain() {
+        val place = InkPlace(page = 1, above = 0.2f, left = 0.1f, zoom = 2f)
+        fun assertThere(v: InkCanvasView) {
+            assertEquals(1, v.place.page)
+            assertEquals(place.above, v.place.above, 0.005f)
+            assertEquals(place.left, v.place.left, 0.005f)
+            assertEquals(place.zoom, v.place.zoom, 0.005f)
+        }
+        view.place = place
+        assertThere(view)
+        // Also when it is told before the view has a size, which may be another one.
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val other = InkCanvasView(activity, editor, object : PageSource {}, worker = { it.run() })
+        other.place = place
+        activity.setContentView(other, ViewGroup.LayoutParams(720, 1000))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(720, other.width)
+        assertThere(other)
+    }
+
     // The picture
+
+    @Test
+    fun pagesCanBeShownInOtherColours() {
+        prefs { copy(tool = InkTool.PEN).using(PenStyle(Pen.BALLPOINT, 0x000000, 3f)) }
+        hands.write(Hands.line(200f, 500f, 700f, 500f))
+        val (ox, oy) = view.origin("b")!!
+        assertFalse("white paper", dark(look(), ox + 300, oy + 300))
+        assertTrue("black ink", dark(look(), 450f, 500f))
+        view.pageColors = PageColor.NIGHT.matrix()
+        assertTrue("black paper", dark(look(), ox + 300, oy + 300))
+        val line = look().getPixel(450, 500)
+        assertTrue("light ink, but ${Integer.toHexString(line)}", (line and 255) > 200)
+        view.pageColors = null
+        assertFalse(dark(look(), ox + 300, oy + 300))
+    }
 
     @Test
     fun theScreenShowsWhatWasWritten() {

@@ -74,7 +74,9 @@ object MarkReader {
         val width = (d.getDictionaryObject(BORDER_STYLE) as? COSDictionary)?.let { bs ->
             (bs.getDictionaryObject(WIDTH) as? COSNumber)?.floatValue()
         } ?: (d.getDictionaryObject(BORDER) as? COSArray)?.floats()?.getOrNull(2) ?: 1f
+        val opacity = ((d.getDictionaryObject(OPACITY) as? COSNumber)?.floatValue() ?: 1f).coerceIn(0f, 1f)
         val ends = (d.getDictionaryObject(LINE_ENDS) as? COSArray)
+        val ink = if (subtype == "Ink") inkLists(d) else emptyList()
         return AnnotationInfo(
             page = pageIndex,
             index = index,
@@ -89,11 +91,9 @@ object MarkReader {
                 ?.takeIf { it > 0f } ?: 12f,
             id = d.getString(UNIQUE_NAME),
             widthPt = width.coerceIn(0f, 100f),
-            opacity = ((d.getDictionaryObject(OPACITY) as? COSNumber)?.floatValue() ?: 1f).coerceIn(0f, 1f),
+            opacity = opacity,
             paths = when (subtype) {
-                "Ink" -> (d.getDictionaryObject(INK_LIST) as? COSArray)?.let { list ->
-                    (0 until list.size()).mapNotNull { (list.getObject(it) as? COSArray)?.floats()?.takeIf { a -> a.size >= 2 }?.let(::points) }
-                }.orEmpty()
+                "Ink" -> ink.map(::points)
                 "Polygon", "PolyLine" -> listOfNotNull((d.getDictionaryObject(VERTICES) as? COSArray)?.floats()?.takeIf { it.size >= 4 }?.let(::points))
                 else -> emptyList()
             },
@@ -113,8 +113,15 @@ object MarkReader {
             },
             fill = colorOf(d.getDictionaryObject(if (freeText) COLOR else INTERIOR)),
             name = if (subtype == "Stamp") d.getNameAsString(COSName.NAME) else null,
+            ink = runCatching { PdfInk.read(page, d, ink, color, width.coerceIn(0f, 100f), opacity) }.getOrNull(),
+            // Read-only, locked, or with locked contents.
+            locked = d.getInt(COSName.F, 0) and (64 or 128 or 512) != 0,
         )
     }
+
+    private fun inkLists(d: COSDictionary): List<FloatArray> = (d.getDictionaryObject(INK_LIST) as? COSArray)?.let { list ->
+        (0 until list.size()).mapNotNull { (list.getObject(it) as? COSArray)?.floats()?.takeIf { a -> a.size >= 2 } }
+    }.orEmpty()
 
     private fun defaultColor(subtype: String) = when (subtype) {
         "Highlight", "Text" -> 0xFFE066

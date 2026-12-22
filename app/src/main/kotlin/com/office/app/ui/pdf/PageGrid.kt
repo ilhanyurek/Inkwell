@@ -264,7 +264,7 @@ private fun PageThumb(
                 },
         ) {
             bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
-            MarkLayer(page, vm.annotations, pw.toFloat(), emptyMap(), emptyList(), emptyList())
+            MarkLayer(page, vm.annotations, pw.toFloat(), emptyMap(), emptyList(), emptyList(), ink = vm.pen?.ahead?.get(page))
             if (bookmarked) {
                 Icon(
                     Icons.Default.Bookmark,

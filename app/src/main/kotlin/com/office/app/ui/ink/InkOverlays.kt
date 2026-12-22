@@ -107,7 +107,7 @@ internal fun InkSelectionBar(editor: InkEditor, view: InkCanvasView, onDuplicate
 @Composable
 internal fun InkPasteBubble(editor: InkEditor, view: InkCanvasView) {
     val spot = view.emptySpot ?: return
-    if (view.busy || editor.selection != null || InkClipboard.items.isEmpty()) return
+    if (view.busy || editor.selection != null || !editor.canPaste) return
     Beside({
         val v = view.viewport
         view.origin(spot.page)?.let { (x, y) -> val px = x + spot.x * v.scale; val py = y + spot.y * v.scale; floatArrayOf(px, py, px, py) }

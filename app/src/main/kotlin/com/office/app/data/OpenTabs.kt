@@ -105,6 +105,12 @@ class OpenTabs(context: Context? = null) {
         add(Tab(nextId(), uri, tool = tool))
     }
 
+    /** The editor has taken up the tool its file was opened for. The next time the file is shown without it. */
+    fun toolTaken(id: String) {
+        val i = tabs.indexOfFirst { it.id == id }
+        if (i >= 0 && tabs[i].tool != null) tabs[i] = tabs[i].copy(tool = null)
+    }
+
     fun openNew(kind: FileKind) {
         add(Tab(nextId(), null, newKind = kind, draftKey = DraftStore.newKey()))
     }

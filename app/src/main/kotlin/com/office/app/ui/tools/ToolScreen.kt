@@ -1061,7 +1061,7 @@ private suspend fun execute(
             RunResult.Text(text, if (inputs.size == 1) base else context.getString(R.string.tool_ocr_file_name))
         }
         ToolId.SCAN -> error("The scanner has its own screen")
-        ToolId.SIGN, ToolId.REDACT, ToolId.FILL_FORM -> error("Handled by the viewer")
+        ToolId.WRITE, ToolId.SIGN, ToolId.REDACT, ToolId.FILL_FORM -> error("Handled by the viewer")
     }
 }
 

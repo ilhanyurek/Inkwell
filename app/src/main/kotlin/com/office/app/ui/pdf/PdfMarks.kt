@@ -271,7 +271,7 @@ object PdfMarks {
         return floatArrayOf(c, s, -s, c, 0f, 0f)
     }
 
-    private fun appearance(doc: PDDocument, bbox: PDRectangle, matrix: FloatArray? = null, draw: (PDPageContentStream) -> Unit): PDAppearanceDictionary {
+    internal fun appearance(doc: PDDocument, bbox: PDRectangle, matrix: FloatArray? = null, draw: (PDPageContentStream) -> Unit): PDAppearanceDictionary {
         val stream = PDAppearanceStream(doc)
         stream.bBox = bbox
         stream.resources = PDResources()
@@ -304,9 +304,9 @@ object PdfMarks {
         setNonStrokingColor(c[0], c[1], c[2])
     }
 
-    private fun color(rgb: Int) = PDColor(PdfTools.rgbFloats(rgb), PDDeviceRGB.INSTANCE)
+    internal fun color(rgb: Int) = PDColor(PdfTools.rgbFloats(rgb), PDDeviceRGB.INSTANCE)
 
-    private fun prepare(ann: PDAnnotation, page: PDPage, rgb: Int?) {
+    internal fun prepare(ann: PDAnnotation, page: PDPage, rgb: Int?) {
         ann.annotationName = UUID.randomUUID().toString()
         ann.page = page
         ann.isPrinted = true
@@ -696,11 +696,12 @@ object PdfMarks {
                 if (keys == null || markup == null || ink == null) {
                     drop += at
                 } else {
-                    val kept = ink.filter { a -> keys.none { k -> a.size >= 2 && k.matches(a.size / 2, PdfTools.fromUser(page, a[0], a[1])) } }
+                    val stays = BooleanArray(ink.size) { i -> ink[i].let { a -> keys.none { k -> a.size >= 2 && k.matches(a.size / 2, PdfTools.fromUser(page, a[0], a[1])) } } }
+                    val kept = ink.filterIndexed { i, _ -> stays[i] }
                     if (kept.size == ink.size) continue
                     if (kept.isEmpty()) {
                         drop += at
-                    } else {
+                    } else if (!PdfInk.keepOnly(doc, markup, ink.toList()) { stays[it] }) {
                         markup.inkList = kept.toTypedArray()
                         val c = markup.color?.components
                         val rgb = if (c != null && c.size >= 3) rgbOf(c[0], c[1], c[2]) else 0

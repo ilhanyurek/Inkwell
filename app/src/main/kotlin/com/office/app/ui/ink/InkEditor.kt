@@ -59,7 +59,18 @@ class InkEditor(
     val settings: InkSettings,
     /** Where the pictures of this document are; null when it cannot hold pictures. */
     val mediaDir: File? = null,
+    /** The pages take nothing but lines: no text and no pictures. */
+    private val strokesOnly: Boolean = false,
 ) {
+    /** There is something to paste that this document can hold. */
+    val canPaste: Boolean get() = InkClipboard.items.any(::takes)
+
+    private fun takes(item: InkItem) = when (item) {
+        is Stroke -> true
+        is ImageItem -> !strokesOnly && mediaDir != null
+        else -> !strokesOnly
+    }
+
     var selection: InkSelection? by mutableStateOf(null)
         private set
 
@@ -209,8 +220,9 @@ class InkEditor(
     fun paste(pageId: String, x: Float? = null, y: Float? = null) {
         val page = doc.page(pageId) ?: return
         val items = doc.editable(pageId) ?: return
-        val box = InkBox.around(InkClipboard.items) ?: return
-        val copied = InkClipboard.items.mapNotNull { item ->
+        val taken = InkClipboard.items.filter(::takes)
+        val box = InkBox.around(taken) ?: return
+        val copied = taken.mapNotNull { item ->
             if (item is ImageItem) {
                 // The picture has to be in this notebook too.
                 val dir = mediaDir ?: return@mapNotNull null

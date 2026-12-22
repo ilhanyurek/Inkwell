@@ -54,6 +54,10 @@ data class AnnotationInfo(
     val fill: Int? = null,
     /** The /Name of a stamp. */
     val name: String? = null,
+    /** An ink drawing as strokes that can be written on. */
+    val ink: MarkInk? = null,
+    /** The file asks to leave the annotation as it is. */
+    val locked: Boolean = false,
 ) {
     operator fun contains(p: PagePoint) = p.x in left..right && p.y in top..bottom
 

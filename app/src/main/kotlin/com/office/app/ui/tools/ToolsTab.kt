@@ -69,6 +69,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.office.app.R
 import com.office.app.ui.design.IconTile
+import com.office.app.ui.notes.NoteIcons
 
 enum class ToolCategory(val title: Int) {
     ORGANIZE(R.string.tools_cat_organize),
@@ -101,6 +102,7 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
     PDF_TO_PPT(R.string.tool_pdf_to_ppt, R.string.tool_pdf_to_ppt_desc, Icons.Outlined.Slideshow, ToolCategory.FROM_PDF, ToolInput.PDF),
     PDF_TO_TEXT(R.string.tool_pdf_to_text, R.string.tool_pdf_to_text_desc, Icons.Outlined.Notes, ToolCategory.FROM_PDF, ToolInput.PDF),
     OCR(R.string.tool_ocr, R.string.tool_ocr_desc, Icons.Outlined.TextFields, ToolCategory.FROM_PDF, ToolInput.SCANS),
+    WRITE(R.string.notes_on_pdf, R.string.notes_on_pdf_desc, NoteIcons.OnPdf, ToolCategory.EDIT, ToolInput.PDF),
     SIGN(R.string.tool_sign, R.string.tool_sign_desc, Icons.Outlined.Draw, ToolCategory.EDIT, ToolInput.PDF),
     WATERMARK(R.string.tool_watermark, R.string.tool_watermark_desc, Icons.Outlined.BrandingWatermark, ToolCategory.EDIT, ToolInput.PDF),
     PAGE_NUMBERS(R.string.tool_page_numbers, R.string.tool_page_numbers_desc, Icons.Outlined.FormatListNumbered, ToolCategory.EDIT, ToolInput.PDF),
@@ -118,6 +120,7 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
     /** Tools that are done inside the PDF viewer; the Tools tab only picks the file. */
     val viewerTool: String?
         get() = when (this) {
+            WRITE -> "pen"
             SIGN -> "sign"
             REDACT -> "redact"
             FILL_FORM -> "form"

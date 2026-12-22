@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import com.office.app.ui.ink.InkPainter
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -44,6 +45,21 @@ private object MarkLayouts {
     fun stamp(spec: StampSpec): StampLayout = stamps.get(spec) ?: StampLayout(spec).also { stamps.put(spec, it) }
 }
 
+/** Draws strokes; every thread needs one of its own. */
+private val inkPainters = object : ThreadLocal<InkPainter>() {
+    override fun initialValue() = InkPainter { null }
+}
+
+/** Draws handwriting as the pen left it, over the whole page. */
+internal fun DrawScope.drawInk(ink: MarkInk, strokes: List<com.office.core.ink.Stroke> = ink.strokes) = drawIntoCanvas {
+    val c = it.nativeCanvas
+    val k = size.width / ink.width
+    c.save()
+    c.scale(k, size.height / ink.height)
+    inkPainters.get()!!.items(c, strokes, k, dark = false)
+    c.restore()
+}
+
 /**
  * Draws the annotations of one page over its rendered image, since Android's PDF renderer leaves them out, and
  * the strokes still waiting to be written. Marks the eraser touched are left out at once.
@@ -57,14 +73,18 @@ internal fun MarkLayer(
     ghosts: List<AnnotationInfo>,
     pending: List<PendingStroke>,
     modifier: Modifier = Modifier,
+    /** The page's handwriting, where the file does not have it yet: instead of what the annotations say. */
+    ink: MarkInk? = null,
 ) {
     Canvas(modifier.fillMaxSize()) {
         val k = size.width / pageWidthPt
         for (a in marks) {
+            if (a.page != page || (ink != null && a.ink != null && !a.locked)) continue
             val h = hidden[a.markKey]
             if (h != null && h.strokes == null) continue
             drawMark(a, k, h?.strokes)
         }
+        ink?.let { drawInk(it) }
         for (g in ghosts) if (g.page == page) drawMark(g, k)
         for (s in pending) {
             if (s.page != page) continue
@@ -145,8 +165,10 @@ internal fun DrawScope.drawMark(a: AnnotationInfo, k: Float, hiddenStrokes: Set<
     val width = a.widthPt * k
     when (a.subtype) {
         "Ink" -> {
-            val strokes = if (hiddenStrokes == null) a.paths else a.paths.filter { s -> hiddenStrokes.none { it.matches(s.size, s.first()) } }
-            drawInk(strokes.map { s -> s.map(::px) }, color, width, a.opacity)
+            fun shown(s: List<PagePoint>) = hiddenStrokes == null || hiddenStrokes.none { it.matches(s.size, s.first()) }
+            val own = a.ink?.takeIf { it.own }
+            if (own != null) drawInk(own, if (hiddenStrokes == null) own.strokes else own.strokes.filterIndexed { i, _ -> shown(a.paths[i]) })
+            else drawInk(a.paths.filter(::shown).map { s -> s.map(::px) }, color, width, a.opacity)
         }
         "Highlight" -> {
             val path = Path()

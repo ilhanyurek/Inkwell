@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
@@ -160,7 +161,7 @@ class OpenFilesTest {
         open(Fixtures.pdf(), "application/pdf").use {
             rule.waitForText(str(R.string.pdf_page_of, 1, 2))
             rule.screenshot("15_pdf")
-            rule.onNodeWithTag("pdf_annotate").performClick()
+            rule.onNodeWithTag("pdf_annotate").performScrollTo().performClick()
             rule.onNodeWithTag("pdf_mark_marker").performClick()
             rule.waitUntil(10_000) { rule.onAllNodes(androidx.compose.ui.test.hasTestTag("pdf_page_0")).fetchSemanticsNodes().isNotEmpty() }
             rule.onNodeWithTag("pdf_page_0").performTouchInput {

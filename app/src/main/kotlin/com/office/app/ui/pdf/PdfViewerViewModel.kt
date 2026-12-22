@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.LruCache
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +37,10 @@ private const val MAX_HISTORY = 20
 /** Strokes are written into the file together once the pen has rested this long. */
 private const val INK_PAUSE_MS = 1_200L
 
+/** The same for the pens, whose strokes can be undone without the file, and the longest they wait. */
+private const val PEN_PAUSE_MS = 4_000L
+private const val PEN_LONGEST_MS = 40_000L
+
 class PdfViewerViewModel(
     private val container: AppContainer,
     val uri: Uri,
@@ -60,7 +65,8 @@ class PdfViewerViewModel(
         private set
     private var stateDirty by mutableStateOf(false)
     /** Changes not yet saved, including strokes still waiting to be written. */
-    val dirty: Boolean get() = stateDirty || pendingInk.isNotEmpty()
+    val dirty: Boolean get() = stateDirty || waiting
+    private val waiting: Boolean get() = pendingInk.isNotEmpty() || pen?.unsaved == true
     private var jobs by mutableIntStateOf(0)
     /** True while the pages change, or a save or search runs; changes to annotations are quick and silent. */
     val busy: Boolean get() = jobs > 0
@@ -70,14 +76,15 @@ class PdfViewerViewModel(
         private set
     private var undoDepth by mutableIntStateOf(0)
     private var redoDepth by mutableIntStateOf(0)
-    val canUndo: Boolean get() = undoDepth > 0 || pendingInk.isNotEmpty()
-    val canRedo: Boolean get() = redoDepth > 0 && pendingInk.isEmpty()
+    val canUndo: Boolean get() = undoDepth > 0 || waiting
+    val canRedo: Boolean get() = redoDepth > 0 && !waiting
 
     /**
      * Snapshot of the working file plus the id of the state it captured. [content] tells whether the change made
-     * from it touched the pages themselves, or only their annotations (which the renderer does not draw).
+     * from it touched the pages themselves, or only their annotations (which the renderer does not draw). [visit]
+     * is set when the pens made it: the rest of what they write in one go belongs to the same step.
      */
-    private data class Snapshot(val file: File, val stateId: Int, val content: Boolean, val bookmarks: List<Int>? = null)
+    private data class Snapshot(val file: File, val stateId: Int, val content: Boolean, val bookmarks: List<Int>? = null, val visit: Int = 0)
 
     private val undoStack = ArrayDeque<Snapshot>()
     private val redoStack = ArrayDeque<Snapshot>()
@@ -148,7 +155,7 @@ class PdfViewerViewModel(
     }
 
     private suspend fun openRenderer() = renderLock.withLock {
-        withContext(Dispatchers.IO) {
+        val sizes = withContext(Dispatchers.IO) {
             closeRendererLocked()
             val file = working ?: error("No file")
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -160,11 +167,13 @@ class PdfViewerViewModel(
             }
             descriptor = pfd
             renderer = r
-            pageSizes = (0 until r.pageCount).map { i -> r.openPage(i).use { it.width to it.height } }
-            cache.evictAll()
-            version++
-            state = State.Ready
+            (0 until r.pageCount).map { i -> r.openPage(i).use { it.width to it.height } }
         }
+        // Back on the main thread, so the screen sees all of it at once.
+        cache.evictAll()
+        pageSizes = sizes
+        version++
+        state = State.Ready
     }
 
     private fun closeRendererLocked() {
@@ -284,6 +293,7 @@ class PdfViewerViewModel(
     fun discardDraft() {
         recoverableDraft = null
         pendingInk.clear()
+        dropPen()
         autosaver.discard()
     }
 
@@ -346,9 +356,11 @@ class PdfViewerViewModel(
         onSettled: () -> Unit,
         /** For edits that move or remove pages: where each old page went, null when it is gone. */
         pages: ((Int) -> Int?)? = null,
+        visit: Int = 0,
     ) {
         val marked = bookmarks
-        val before = withContext(Dispatchers.IO) { runCatching { snapshot(content, marked.takeIf { pages != null }) }.getOrNull() }
+        val goesOn = visit != 0 && undoStack.lastOrNull()?.visit == visit
+        val before = if (goesOn) null else withContext(Dispatchers.IO) { runCatching { snapshot(content, marked.takeIf { pages != null }).copy(visit = visit) }.getOrNull() }
         // Release the renderer's handle while the pages are rewritten.
         if (content) renderLock.withLock { withContext(Dispatchers.IO) { closeRendererLocked() } }
         val result = runCatching { block(file) }
@@ -360,7 +372,7 @@ class PdfViewerViewModel(
             redoStack.forEach { it.file.delete() }
             redoStack.clear()
             stateId = nextStateId++
-            if (content) pageTexts = null
+            if (content) { pageTexts = null; dropPen() }
             if (pages != null) storeBookmarks(bookmarks.mapNotNull(pages))
             // Set in the same step as onSettled, so marks never flicker between the old and the new list.
             if (marks != null) annotations = marks
@@ -417,6 +429,7 @@ class PdfViewerViewModel(
                     }
                     if (content) {
                         pageTexts = null
+                        dropPen()
                         runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
                         reloadExtras()
                     } else {
@@ -451,6 +464,7 @@ class PdfViewerViewModel(
 
     /** Writes the waiting strokes, one ink annotation per page and look, as one step to undo. */
     fun commitInk() {
+        savePen()
         inkTimer?.cancel()
         inkTimer = null
         val strokes = pendingInk.filter { it.id !in inFlight }
@@ -468,6 +482,80 @@ class PdfViewerViewModel(
                 PdfMarks.addInk(doc, key.first, list.map { it.points }, key.second)
             }
         }
+    }
+
+    // --- writing with the pens ------------------------------------------------------------------------
+
+    /** The pages as they are written on, with the steps back; null until the pens were asked for. */
+    var pen by mutableStateOf<PdfPen?>(null)
+        private set
+    private var visits = 0
+    private var penTimer: Job? = null
+    private var penSince = 0L
+    /** How long the last writing into the file took: a large file is not written every few seconds. */
+    private var penWriteMs = 0L
+
+    /** Gets the pages ready for the pens, once everything asked for before is in the file. */
+    suspend fun openPen(): PdfPen? {
+        commitInk()
+        jobs++
+        return try { editLock.withLock { penFor(working) } } finally { jobs-- }
+    }
+
+    private suspend fun penFor(file: File?): PdfPen? {
+        if (file == null) return null
+        if (!marksRead) reloadExtras()
+        // What was written the last time can still be undone, unless something else changed the file since.
+        val now = pen?.takeIf { it.base == stateId || it.unsaved } ?: PdfPen(file, pageSizes, annotations, container.ink).also { p ->
+            withContext(Dispatchers.IO) { p.open() }
+            dropPen()
+            p.base = stateId
+            p.onChange = ::savePenSoon
+            pen = p
+        }
+        now.enter(++visits)
+        return now
+    }
+
+    /** Writes when the pen rests, sooner or later depending on how long that takes with this file. */
+    private fun savePenSoon() {
+        val now = SystemClock.uptimeMillis()
+        if (penSince == 0L) penSince = now
+        val rest = (PEN_PAUSE_MS + 10 * penWriteMs).coerceAtMost(PEN_LONGEST_MS)
+        penTimer?.cancel()
+        penTimer = viewModelScope.launch {
+            delay(minOf(rest, penSince + PEN_LONGEST_MS - now).coerceAtLeast(0))
+            savePen()
+        }
+    }
+
+    /** Writes what the pens left on the pages into the file. */
+    private fun savePen() {
+        penTimer?.cancel()
+        penTimer = null
+        penSince = 0
+        val pen = pen?.takeIf { it.unsaved } ?: return
+        pen.lookAhead()
+        viewModelScope.launch { editLock.withLock { writePen(pen) } }
+    }
+
+    private suspend fun writePen(pen: PdfPen) {
+        val file = working ?: return
+        val writing = pen.take() ?: return
+        val start = SystemClock.uptimeMillis()
+        var failed = false
+        runEdit(
+            file, content = false, visit = pen.visit,
+            block = { PdfTools.editMarks(it, writing::into) },
+            onError = { failed = true },
+            onSettled = { if (!failed) { writing.done(); pen.base = stateId }; pen.failed = failed },
+        )
+        penWriteMs = SystemClock.uptimeMillis() - start
+    }
+
+    private fun dropPen() {
+        pen?.close()
+        pen = null
     }
 
     /** Marks the eraser touched, hidden at once and taken out of the file when the finger lifts. */
@@ -576,6 +664,8 @@ class PdfViewerViewModel(
     var annotations by mutableStateOf<List<AnnotationInfo>>(emptyList())
         private set
 
+    private var marksRead = false
+
     /** Bookmarks of the document, loaded with the form fields. */
     var outline by mutableStateOf<List<OutlineItem>>(emptyList())
         private set
@@ -614,6 +704,7 @@ class PdfViewerViewModel(
         val file = working ?: return
         formFields = runCatching { PdfTools.formFields(file) }.getOrDefault(emptyList())
         annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(emptyList())
+        marksRead = true
         outline = runCatching { PdfTools.outline(file) }.getOrDefault(emptyList())
     }
 
@@ -690,6 +781,8 @@ class PdfViewerViewModel(
         viewModelScope.launch {
             val r = editLock.withLock {
                 runCatching {
+                    // The strokes could not be put into the file, so it must not count as saved.
+                    check(pen?.failed != true)
                     val bytes = withContext(Dispatchers.IO) { file.readBytes() }
                     container.files.writeBytes(target, bytes)
                 }.also {
@@ -709,7 +802,12 @@ class PdfViewerViewModel(
 
     override fun onCleared() {
         // Copy the working file synchronously: it is deleted with the cache below otherwise.
-        if (dirty) kotlinx.coroutines.runBlocking { autosaver.flush() }
+        val late = pen?.take()
+        if (dirty) kotlinx.coroutines.runBlocking {
+            working?.let { f -> if (late != null) runCatching { PdfTools.editMarks(f, late::into) } }
+            autosaver.flush()
+        }
+        dropPen()
         closeRendererLocked()
         (undoStack + redoStack).forEach { it.file.delete() }
         cache.evictAll()
