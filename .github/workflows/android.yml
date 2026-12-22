@@ -96,7 +96,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             adb logcat -c || true
+            adb shell settings put global hide_error_dialogs 1 || true
             ./gradlew :app:connectedFossDebugAndroidTest || touch ui-tests-failed
+            test ! -f ui-tests-failed || adb logcat -d | grep -E "ANR in|not responding|FATAL EXCEPTION|was not directed at" | tail -30 || true
             ./scripts/smoke_release.sh || touch ui-tests-failed
             adb logcat -d > logcat.txt || true
             test ! -f ui-tests-failed
