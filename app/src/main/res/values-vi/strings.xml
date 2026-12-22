@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Cỡ chữ, lưu, tìm tệp</string>
     <string name="settings_on">Bật</string>
     <string name="settings_off">Tắt</string>
+    <string name="file_gone">“%1$s” đã bị di chuyển, đổi tên hoặc xóa nên được gỡ khỏi danh sách.</string>
+    <string name="file_from_copy">Đây là bản sao của “%1$s” mà Inkwell đã giữ. Để giữ các thay đổi, hãy lưu thành tệp mới.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

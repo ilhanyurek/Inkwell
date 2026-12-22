@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">اندازه متن، ذخیره، یافتن فایل‌ها</string>
     <string name="settings_on">روشن</string>
     <string name="settings_off">خاموش</string>
+    <string name="file_gone">«%1$s» جابه‌جا، تغییر نام یا حذف شده است، بنابراین از فهرست برداشته شد.</string>
+    <string name="file_from_copy">این نسخه‌ای از «%1$s» است که Inkwell نگه داشته است. برای حفظ تغییرات، آن را به‌عنوان فایل جدید ذخیره کنید.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

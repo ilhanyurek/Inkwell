@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">உரை அளவு, சேமித்தல், கோப்புகளைக் கண்டறிதல்</string>
     <string name="settings_on">இயக்கத்தில்</string>
     <string name="settings_off">முடக்கத்தில்</string>
+    <string name="file_gone">“%1$s” நகர்த்தப்பட்டது, பெயர் மாற்றப்பட்டது அல்லது நீக்கப்பட்டது, எனவே பட்டியலிலிருந்து அகற்றப்பட்டது.</string>
+    <string name="file_from_copy">இது Inkwell வைத்திருந்த “%1$s” நகல். மாற்றங்களை வைத்திருக்க, புதிய கோப்பாகச் சேமிக்கவும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

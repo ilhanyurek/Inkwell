@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
@@ -153,6 +154,11 @@ fun HomeScreen(
             kotlinx.coroutines.delay(1500)
             container.review.maybeAsk(activity)
         }
+    }
+    // Files deleted, renamed or closed off since last time leave the recent list before anyone taps them.
+    LifecycleResumeEffect(Unit) {
+        val job = container.appScope.launch { container.checkRecents() }
+        onPauseOrDispose { job.cancel() }
     }
     var showCreate by rememberSaveable { mutableStateOf(false) }
 
@@ -521,7 +527,11 @@ fun FileMenuHost(
                 scope.launch {
                     val newUri = container.folders.rename(file.uri, name)
                     if (newUri == null) toast(context, context.getString(R.string.folder_action_failed))
-                    else container.recents.replace(file.uri, container.files.info(newUri))
+                    else {
+                        // The renamed file has a new address; without this its access would end with the app.
+                        container.files.takePersistablePermission(newUri)
+                        container.recents.replace(file.uri, container.files.info(newUri))
+                    }
                 }
             },
         )

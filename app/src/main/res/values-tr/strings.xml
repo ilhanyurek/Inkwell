@@ -787,4 +787,6 @@
     <string name="settings_documents_desc">Yazı boyutu, kaydetme, dosya bulma</string>
     <string name="settings_on">Açık</string>
     <string name="settings_off">Kapalı</string>
+    <string name="file_gone">“%1$s” taşınmış, adı değişmiş ya da silinmiş; listeden kaldırıldı.</string>
+    <string name="file_from_copy">Bu, Inkwell’in sakladığı “%1$s” kopyası. Değişiklikleri korumak için yeni dosya olarak kaydedin.</string>
 </resources>

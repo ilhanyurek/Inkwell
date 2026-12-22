@@ -24,6 +24,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.data.DraftStore
 import com.office.app.data.FileAccessException
 import com.office.app.data.FileInfo
 import com.office.app.ui.design.IconTile
@@ -43,12 +45,14 @@ import com.office.app.ui.design.PageScaffold
 import com.office.app.ui.design.PrimaryPillButton
 import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.LoadingScreen
+import com.office.app.ui.common.toast
 import com.office.app.ui.document.DocumentEditorScreen
 import com.office.app.ui.pdf.PdfViewerScreen
 import com.office.app.ui.sheet.SheetEditorScreen
 import com.office.app.ui.slides.NewPresentation
 import com.office.app.ui.slides.PresentationScreen
 import com.office.core.FileKind
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -67,6 +71,8 @@ fun EditorHost(
     var failed by remember(uri) { mutableStateOf(false) }
     var lost by remember(uri) { mutableStateOf<FileAccessException?>(null) }
 
+    val context = LocalContext.current
+
     if (uri != null) {
         LaunchedEffect(uri) {
             runCatching {
@@ -77,8 +83,26 @@ fun EditorHost(
                 if (i.kind != null) {
                     container.recents.record(i)
                     com.office.app.data.LastFileShortcut.update(container.appContext, i)
+                    // Shared by another app for a short time: keep a copy for the recent list.
+                    container.appScope.launch { runCatching { container.files.keepCopy(i) } }
+                    if (i.fromCopy && container.copyNoticed.add(uri)) toast(context, context.getString(R.string.file_from_copy, i.name))
                 }
-            }.onFailure { e -> if (e is FileAccessException) lost = e else failed = true }
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                val hasDraft = container.drafts.get(DraftStore.keyFor(uri)) != null
+                when {
+                    e !is FileAccessException -> failed = true
+                    // Moved, renamed or deleted: there is nothing to open, so the entry goes too.
+                    !e.noPermission && !hasDraft && container.files.storageAvailable(uri) -> {
+                        val name = container.recents.files.first().firstOrNull { it.uri == uri }?.name ?: uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+                        container.recents.remove(uri)
+                        com.office.app.data.LastFileShortcut.remove(container.appContext)
+                        toast(context, context.getString(R.string.file_gone, name))
+                        onClose()
+                    }
+                    else -> lost = e
+                }
+            }
         }
     }
 

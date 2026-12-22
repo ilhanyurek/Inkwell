@@ -31,7 +31,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /** First-page previews for the home screen, cached on disk and in memory. */
-class ThumbnailStore(private val context: Context) {
+class ThumbnailStore(context: Context, private val files: FileRepository) {
 
     private val dir = File(context.cacheDir, "thumbs").apply { mkdirs() }
     private val memory = LruCache<String, Bitmap>(24)
@@ -82,7 +82,7 @@ class ThumbnailStore(private val context: Context) {
     }
 
     private fun bytes(file: RecentFile): ByteArray =
-        context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() } ?: error("unreadable")
+        files.openInput(file.uri).use { it.readBytes() }
 
     private fun page(): Pair<Bitmap, Canvas> {
         val bmp = Bitmap.createBitmap(WIDTH, (WIDTH * 1.414f).toInt(), Bitmap.Config.ARGB_8888)
@@ -90,8 +90,7 @@ class ThumbnailStore(private val context: Context) {
     }
 
     private fun pdf(file: RecentFile): Bitmap? {
-        val pfd = context.contentResolver.openFileDescriptor(file.uri, "r") ?: return null
-        return pfd.use {
+        return files.openDescriptor(file.uri).use {
             PdfRenderer(it).use { r ->
                 if (r.pageCount == 0) return null
                 r.openPage(0).use { p ->

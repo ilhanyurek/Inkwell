@@ -161,12 +161,15 @@ fun formatRelative(time: Long): String =
     DateUtils.getRelativeTimeSpanString(time, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE).toString()
 
 /** Other apps cannot read file: addresses; files found on the phone are handed over through Inkwell's provider. */
-fun shareableUri(context: Context, uri: Uri): Uri =
-    if (uri.scheme == "file") {
+fun shareableUri(context: Context, address: Uri): Uri {
+    // Inkwell cannot pass on a file whose access has ended; it hands over the copy it kept.
+    val uri = (context.applicationContext as? com.office.app.OfficeApp)?.container?.files?.shareable(address) ?: address
+    return if (uri.scheme == "file") {
         runCatching { androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", java.io.File(uri.path!!)) }.getOrDefault(uri)
     } else {
         uri
     }
+}
 
 fun shareUri(context: Context, uri: Uri, mime: String, chooserTitle: String) {
     val shared = shareableUri(context, uri)

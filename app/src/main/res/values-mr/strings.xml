@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">मजकूर आकार, सेव्ह करणे, फाइल्स शोधणे</string>
     <string name="settings_on">चालू</string>
     <string name="settings_off">बंद</string>
+    <string name="file_gone">“%1$s” हलवली, नाव बदलले किंवा हटवली गेली आहे, म्हणून ती यादीतून काढली.</string>
+    <string name="file_from_copy">ही Inkwell ने ठेवलेली “%1$s” ची प्रत आहे. बदल ठेवण्यासाठी ती नवीन फाइल म्हणून सेव्ह करा.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

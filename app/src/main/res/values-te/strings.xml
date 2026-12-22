@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">టెక్స్ట్ పరిమాణం, సేవ్ చేయడం, ఫైళ్లను కనుగొనడం</string>
     <string name="settings_on">ఆన్</string>
     <string name="settings_off">ఆఫ్</string>
+    <string name="file_gone">“%1$s” తరలించబడింది, పేరు మార్చబడింది లేదా తొలగించబడింది, కాబట్టి జాబితా నుండి తీసివేయబడింది.</string>
+    <string name="file_from_copy">ఇది Inkwell ఉంచిన “%1$s” కాపీ. మార్పులను ఉంచుకోవడానికి, కొత్త ఫైల్‌గా సేవ్ చేయండి.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

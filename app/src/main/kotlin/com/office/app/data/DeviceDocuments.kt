@@ -55,13 +55,7 @@ class DeviceDocuments(private val context: Context, private val scope: Coroutine
     private var lastSearch = 0L
     private var preview = false
 
-    fun hasAccess(): Boolean = runCatching {
-        if (Build.VERSION.SDK_INT >= 30) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        }
-    }.getOrDefault(false)
+    fun hasAccess(): Boolean = allowed(context)
 
     /**
      * Checks the access again (the user may have changed it in Android's settings) and searches when it is
@@ -164,6 +158,14 @@ class DeviceDocuments(private val context: Context, private val scope: Coroutine
         private val NOT_DOCUMENTS = setOf("log", "ini", "json", "xml", "yaml", "yml", "zip")
 
         val SEARCHED_EXTENSIONS: List<String> = FileKind.entries.flatMap { it.extensions }.filter { it !in NOT_DOCUMENTS }.distinct()
+
+        fun allowed(context: Context): Boolean = runCatching {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Environment.isExternalStorageManager()
+            } else {
+                ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+            }
+        }.getOrDefault(false)
 
         /** The file system path of a document of the phone's own storage provider, to match it with the list. */
         fun pathOf(context: Context, uri: Uri): String? = runCatching {

@@ -167,6 +167,11 @@ class OpenTabs(context: Context? = null) {
         restored.clear()
     }
 
+    /** Closes the tabs of files that are gone, unless their editor is loaded and still holds the content. */
+    fun closeGone(uris: Set<Uri>) {
+        tabs.filter { it.uri in uris && it.id !in stores && !isDirty(it.id) }.forEach { close(it.id) }
+    }
+
     /** Closes every other tab without unsaved changes. */
     fun closeOthers(id: String) {
         tabs.filter { it.id != id && !isDirty(it.id) }.forEach { close(it.id) }

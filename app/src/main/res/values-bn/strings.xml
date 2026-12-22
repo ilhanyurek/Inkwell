@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">লেখার আকার, সংরক্ষণ, ফাইল খোঁজা</string>
     <string name="settings_on">চালু</string>
     <string name="settings_off">বন্ধ</string>
+    <string name="file_gone">“%1$s” সরানো, নাম বদলানো বা মুছে ফেলা হয়েছে, তাই তালিকা থেকে সরানো হলো।</string>
+    <string name="file_from_copy">এটি Inkwell-এর রাখা “%1$s”-এর কপি। পরিবর্তন রাখতে নতুন ফাইল হিসেবে সংরক্ষণ করুন।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

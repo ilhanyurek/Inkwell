@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">文字大小、保存、查找文件</string>
     <string name="settings_on">开启</string>
     <string name="settings_off">关闭</string>
+    <string name="file_gone">“%1$s”已被移动、重命名或删除，因此已从列表中移除。</string>
+    <string name="file_from_copy">这是 Inkwell 保留的“%1$s”副本。若要保留更改，请另存为新文件。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

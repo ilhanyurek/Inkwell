@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">글자 크기, 저장, 파일 찾기</string>
     <string name="settings_on">켜짐</string>
     <string name="settings_off">꺼짐</string>
+    <string name="file_gone">“%1$s” 파일이 이동, 이름 변경 또는 삭제되어 목록에서 제거했습니다.</string>
+    <string name="file_from_copy">Inkwell이 보관한 “%1$s”의 사본입니다. 변경 내용을 유지하려면 새 파일로 저장하세요.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

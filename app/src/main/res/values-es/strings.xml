@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Tamaño del texto, guardado, buscar archivos</string>
     <string name="settings_on">Activado</string>
     <string name="settings_off">Desactivado</string>
+    <string name="file_gone">«%1$s» se movió, cambió de nombre o se eliminó, así que se quitó de la lista.</string>
+    <string name="file_from_copy">Esta es la copia de «%1$s» que guardó Inkwell. Para conservar los cambios, guárdala como archivo nuevo.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

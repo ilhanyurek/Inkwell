@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Laki ng teksto, pag-save, paghahanap ng file</string>
     <string name="settings_on">Naka-on</string>
     <string name="settings_off">Naka-off</string>
+    <string name="file_gone">Inilipat, pinalitan ang pangalan, o binura ang “%1$s”, kaya inalis ito sa listahan.</string>
+    <string name="file_from_copy">Ito ang kopya ng “%1$s” na itinabi ng Inkwell. Para mapanatili ang mga pagbabago, i-save ito bilang bagong file.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Ukubwa wa maandishi, kuhifadhi, kutafuta faili</string>
     <string name="settings_on">Imewashwa</string>
     <string name="settings_off">Imezimwa</string>
+    <string name="file_gone">“%1$s” imehamishwa, imebadilishwa jina au imefutwa, kwa hiyo imeondolewa kwenye orodha.</string>
+    <string name="file_from_copy">Hii ni nakala ya “%1$s” ambayo Inkwell ilihifadhi. Ili kubaki na mabadiliko, ihifadhi kama faili mpya.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

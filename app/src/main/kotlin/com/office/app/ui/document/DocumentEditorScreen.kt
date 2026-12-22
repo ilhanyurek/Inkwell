@@ -221,7 +221,7 @@ fun DocumentEditorScreen(
     fun requestSave() {
         finishCell()
         when {
-            vm.uri == null || vm.isLegacy -> saveAs.launch(vm.suggestedName(untitled))
+            vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!) -> saveAs.launch(vm.suggestedName(untitled))
             vm.lossyImport -> showLossyWarning = true
             else -> vm.save(::afterSave)
         }

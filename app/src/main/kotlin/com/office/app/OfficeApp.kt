@@ -3,6 +3,7 @@ package com.office.app
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import android.app.Application
 import com.office.app.data.FileRepository
 import com.office.app.data.RecentFilesStore
@@ -36,7 +37,7 @@ class AppContainer(app: Application) {
     val settings = SettingsStore(app)
     val drafts = com.office.app.data.DraftStore(app)
     val folders = com.office.app.data.FolderStore(app)
-    val thumbnails = com.office.app.data.ThumbnailStore(app)
+    val thumbnails = com.office.app.data.ThumbnailStore(app, files)
     val tabs = com.office.app.data.OpenTabs(app)
     val reading = com.office.app.data.ReadingStore(app)
     val lock = com.office.app.data.AppLock(app)
@@ -49,7 +50,45 @@ class AppContainer(app: Application) {
     /** "Find all documents": the documents on the phone, when the user allowed it. */
     val deviceDocs = com.office.app.data.DeviceDocuments(app, appScope)
 
+    /** Files whose kept copy was opened since the app started; the user is told once per file. */
+    val copyNoticed: MutableSet<android.net.Uri> = java.util.Collections.synchronizedSet(HashSet())
+
+    private val checking = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Takes files that can no longer be opened off the recent list, so tapping an entry always opens something.
+     * With All files access, a file that is still on the phone under the same name and size stays, at its real place.
+     */
+    suspend fun checkRecents() {
+        if (!checking.tryLock()) return
+        try {
+            val list = recents.files.first()
+            val gone = list.filter { files.isGone(it.uri) }
+            if (gone.isNotEmpty()) {
+                if (deviceDocs.hasAccess() && deviceDocs.documents.value == null) deviceDocs.refresh()
+                val found = deviceDocs.documents.value.orEmpty()
+                for (f in gone) {
+                    val same = found.filter { it.name == f.name && it.size == f.size && it.uri != f.uri }.singleOrNull()
+                    if (same != null && list.none { it.uri == same.uri }) {
+                        recents.replace(f.uri, com.office.app.data.FileInfo(same.uri, same.name, same.size, null, same.kind))
+                    } else {
+                        recents.remove(f.uri)
+                    }
+                }
+                if (gone.any { it.uri == list.maxByOrNull { f -> f.lastOpened }?.uri }) com.office.app.data.LastFileShortcut.remove(appContext)
+                appScope.launch(kotlinx.coroutines.Dispatchers.Main) { tabs.closeGone(gone.mapTo(HashSet()) { it.uri }) }
+            }
+            files.copies.retain(recents.files.first().map { it.uri } + drafts.drafts.value.mapNotNull { it.uri })
+        } finally {
+            checking.unlock()
+        }
+    }
+
     init {
+        recents.onRemoved = { uri ->
+            // An unsaved draft still needs the file it belongs to.
+            if (drafts.get(com.office.app.data.DraftStore.keyFor(uri)) == null) files.copies.remove(uri)
+        }
         files.onFileWritten = { deviceDocs.notifyChanged(it); review.positiveMoment() }
         folders.onPathsChanged = { deviceDocs.notifyChanged(*it.toTypedArray()) }
         // One file at a time unless the user keeps several open. Then the files open when the app was last

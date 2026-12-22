@@ -171,7 +171,7 @@ fun SheetEditorScreen(
     }
 
     fun requestSave() {
-        if (vm.uri == null || vm.isLegacy) saveAs.launch(vm.suggestedName(untitled)) else vm.save(::afterSave)
+        if (vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!)) saveAs.launch(vm.suggestedName(untitled)) else vm.save(::afterSave)
     }
 
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }

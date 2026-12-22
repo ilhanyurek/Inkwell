@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">文字サイズ、保存、ファイル検索</string>
     <string name="settings_on">オン</string>
     <string name="settings_off">オフ</string>
+    <string name="file_gone">「%1$s」は移動、名前の変更、または削除されたため、リストから外しました。</string>
+    <string name="file_from_copy">これは Inkwell が保存していた「%1$s」のコピーです。変更を残すには、新しいファイルとして保存してください。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

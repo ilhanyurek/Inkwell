@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Размер текста, сохранение, поиск файлов</string>
     <string name="settings_on">Вкл.</string>
     <string name="settings_off">Выкл.</string>
+    <string name="file_gone">Файл «%1$s» перемещён, переименован или удалён, поэтому он убран из списка.</string>
+    <string name="file_from_copy">Это копия «%1$s», которую сохранил Inkwell. Чтобы не потерять изменения, сохраните её как новый файл.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

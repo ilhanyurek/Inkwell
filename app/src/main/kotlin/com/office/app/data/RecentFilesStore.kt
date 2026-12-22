@@ -58,8 +58,18 @@ class RecentFilesStore(private val context: Context) {
 
     suspend fun clear() = update { list -> list.filter { it.pinned } }
 
+    /** Called for every file that left the list. */
+    var onRemoved: ((Uri) -> Unit)? = null
+
     private suspend fun update(transform: (List<RecentFile>) -> List<RecentFile>) {
-        context.recentsStore.edit { prefs -> prefs[key] = encode(transform(decode(prefs[key]))) }
+        var gone = emptySet<Uri>()
+        context.recentsStore.edit { prefs ->
+            val old = decode(prefs[key])
+            val new = transform(old)
+            gone = old.mapTo(HashSet()) { it.uri } - new.mapTo(HashSet()) { it.uri }
+            prefs[key] = encode(new)
+        }
+        gone.forEach { onRemoved?.invoke(it) }
     }
 
     private fun encode(list: List<RecentFile>): String = JSONArray().apply {

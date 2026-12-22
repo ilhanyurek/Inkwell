@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Tamanho do texto, salvamento, encontrar arquivos</string>
     <string name="settings_on">Ativado</string>
     <string name="settings_off">Desativado</string>
+    <string name="file_gone">“%1$s” foi movido, renomeado ou excluído, por isso saiu da lista.</string>
+    <string name="file_from_copy">Esta é a cópia de “%1$s” que o Inkwell guardou. Para manter as alterações, salve como um novo arquivo.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

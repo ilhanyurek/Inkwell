@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">حجم النص، الحفظ، العثور على الملفات</string>
     <string name="settings_on">مفعّل</string>
     <string name="settings_off">معطّل</string>
+    <string name="file_gone">تم نقل \"%1$s\" أو إعادة تسميته أو حذفه، لذلك أُزيل من القائمة.</string>
+    <string name="file_from_copy">هذه هي النسخة التي احتفظ بها Inkwell من \"%1$s\". للاحتفاظ بالتغييرات، احفظها كملف جديد.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

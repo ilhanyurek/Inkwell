@@ -10,6 +10,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.office.app.data.FileAccessException
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -38,6 +39,23 @@ class FileAccessTest {
         } catch (e: FileAccessException) {
             assertTrue(e.noPermission)
         }
+    }
+
+    /** With a copy kept from when it could be read, the same file still opens, and saving asks for a new place. */
+    @Test
+    fun keptCopyOpensAfterThePermissionIsLost(): Unit = runBlocking {
+        val files = (targetContext.applicationContext as OfficeApp).container.files
+        files.copies.keep(noAccess, "notes.txt", "text/plain") { "hello".byteInputStream() }
+        try {
+            assertTrue(files.grantEnded(noAccess))
+            val info = files.info(noAccess)
+            assertTrue(info.fromCopy)
+            assertEquals("notes.txt", info.name)
+            assertEquals("hello", String(files.readBytes(noAccess)))
+        } finally {
+            files.copies.remove(noAccess)
+        }
+        assertTrue("without a copy the entry can go", files.isGone(noAccess))
     }
 
     @Test

@@ -788,4 +788,6 @@
     <string name="settings_documents_desc">Text size, saving, finding files</string>
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
+    <string name="file_gone">“%1$s” was moved, renamed or deleted, so it was taken off the list.</string>
+    <string name="file_from_copy">This is the copy Inkwell kept of “%1$s”. To keep changes, save it as a new file.</string>
 </resources>

@@ -759,6 +759,8 @@
     <string name="settings_documents_desc">Textgröße, Speichern, Dateien finden</string>
     <string name="settings_on">An</string>
     <string name="settings_off">Aus</string>
+    <string name="file_gone">„%1$s“ wurde verschoben, umbenannt oder gelöscht und daher aus der Liste entfernt.</string>
+    <string name="file_from_copy">Das ist die Kopie von „%1$s“, die Inkwell aufbewahrt hat. Speichern Sie sie als neue Datei, um Änderungen zu behalten.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

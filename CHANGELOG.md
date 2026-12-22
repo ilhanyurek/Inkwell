@@ -2,6 +2,13 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.0.1] - 2026-12-22
+
+### Fixed
+- Files opened from another app (a chat, an e-mail, a file manager) open from the recent list again after Inkwell was closed. Android ends the access to such files, so Inkwell now keeps its own copy of files up to 50 MB for as long as they are on the list; changes to that copy are saved as a new file
+- Files that were moved, renamed or deleted leave the recent list by themselves instead of showing an error. Files on a memory card that is not in the phone stay on the list
+- A file renamed inside Inkwell keeps its access after the app is closed
+
 ## [2.0.0] - 2026-12-10
 
 ### Changed
