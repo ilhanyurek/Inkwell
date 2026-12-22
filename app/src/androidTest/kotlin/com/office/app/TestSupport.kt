@@ -136,7 +136,10 @@ fun SemanticsNodeInteractionsProvider.explainFailure(block: () -> Unit) {
         block()
     } catch (e: Throwable) {
         val tree = runCatching { onAllNodes(isRoot()).fetchSemanticsNodes().indices.joinToString("\n") { onAllNodes(isRoot())[it].printToString(maxDepth = 40) } }.getOrDefault("")
-        throw AssertionError("${e.message}\n--- UI tree ---\n$tree", e)
+        // CI logs keep only the first lines of a message: where it stopped and what was on screen come first.
+        val at = e.stackTrace.firstOrNull { it.className.startsWith("com.office.app.") && it.className.contains("Test") && !it.className.contains("TestSupport") }
+        val texts = Regex("(?:Text|ContentDescription) = '(.*?)'").findAll(tree).joinToString(" | ") { it.groupValues[1].take(40) }.take(1500)
+        throw AssertionError("at $at: ${e.message?.lineSequence()?.first()} -- on screen: $texts\n--- UI tree ---\n$tree", e)
     }
 }
 
