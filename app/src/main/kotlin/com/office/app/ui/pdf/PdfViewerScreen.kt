@@ -122,6 +122,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -432,11 +433,7 @@ fun PdfViewerScreen(
                     title = {
                         Column {
                             Text(vm.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(
-                                stringResource(R.string.pdf_page_of, currentPage + 1, vm.pageSizes.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            PageLine(currentPage + 1, vm.pageSizes.size, crowded = vm.dirty)
                         }
                     },
                     actions = {
@@ -1259,6 +1256,17 @@ private fun ViewBar(
             }
         }
     }
+}
+
+/** "Page 1 / 3" on one line, or only the numbers where buttons leave no room for the word. */
+@Composable
+private fun PageLine(page: Int, count: Int, crowded: Boolean) {
+    var short by remember(count, crowded, LocalConfiguration.current) { mutableStateOf(false) }
+    Text(
+        if (short) "$page / $count" else stringResource(R.string.pdf_page_of, page, count),
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
+        onTextLayout = { if (it.hasVisualOverflow) short = true },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

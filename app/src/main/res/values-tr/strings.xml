@@ -517,7 +517,7 @@
     <string name="settings_find_files_on">Dosyalar, bu telefondaki tüm belgeleri listeler</string>
     <string name="settings_find_files_off">Dosyalar yalnızca Inkwell\'de açtığınız dosyaları listeler</string>
     <string name="action_done">Tamam</string>
-    <string name="scan_start_title">Kağıt belgeleri tarayın</string>
+    <string name="scan_start_title">Kâğıt belgeleri tarayın</string>
     <string name="scan_tip_surface">Sayfayı koyu renkli, düz bir yüzeye koyun.</string>
     <string name="scan_tip_light">İyi bir ışık kullanın, sayfaya gölge düşmesin.</string>
     <string name="scan_tip_straight">Telefonu sayfanın tam üstünde, düz tutun.</string>

@@ -85,6 +85,7 @@ import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.openWithOtherApp
 import com.office.app.ui.common.shareUri
+import com.office.app.ui.common.startLoading
 import com.office.app.ui.common.toast
 import com.office.app.ui.common.UnsavedChangesDialog
 import androidx.activity.compose.BackHandler
@@ -141,7 +142,7 @@ class PresentationViewModel(private val container: AppContainer, val uri: Uri) :
         private set
 
     init {
-        viewModelScope.launch {
+        startLoading {
             runCatching {
                 val bytes = container.files.readBytes(uri)
                 withContext(Dispatchers.Default) {

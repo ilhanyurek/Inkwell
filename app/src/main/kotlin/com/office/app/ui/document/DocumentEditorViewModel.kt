@@ -20,6 +20,7 @@ import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
 import com.office.app.export.PdfExporter
+import com.office.app.ui.common.startLoading
 import com.office.core.FileKind
 import com.office.core.docx.DocxFormatting
 import com.office.core.docx.DocxLayout
@@ -217,7 +218,7 @@ class DocumentEditorViewModel(
     }
 
     private fun load(uri: Uri) {
-        viewModelScope.launch {
+        startLoading {
             loadState = LoadState.Loading
             runCatching {
                 val bytes = container.files.readBytes(uri)
@@ -238,7 +239,7 @@ class DocumentEditorViewModel(
     }
 
     private fun restore(draft: Draft) {
-        viewModelScope.launch {
+        startLoading {
             loadState = LoadState.Loading
             runCatching { withContext(Dispatchers.IO) { parse(draft.file.readBytes()) } }
                 .onSuccess { doc ->

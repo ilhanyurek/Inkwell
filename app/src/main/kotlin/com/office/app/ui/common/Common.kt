@@ -46,10 +46,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.office.app.R
 import com.office.app.ui.theme.LocalKindColors
 import com.office.core.FileKind
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
+
+/**
+ * Starts reading what a view model shows, but only once its constructor is done. [viewModelScope] alone begins on the
+ * spot, and now and then a small file is read before the fields declared below the `init` block are there.
+ */
+fun ViewModel.startLoading(block: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch(Dispatchers.Main, block = block)
 
 fun FileKind.badgeLabel(): String = when (this) {
     FileKind.DOCUMENT -> "DOC"

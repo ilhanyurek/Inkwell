@@ -17,6 +17,7 @@ import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
 import com.office.app.export.PdfExporter
+import com.office.app.ui.common.startLoading
 import com.office.core.FileKind
 import com.office.core.csv.Csv
 import com.office.core.formula.FormulaEngine
@@ -175,7 +176,7 @@ class SheetEditorViewModel(
     }
 
     private fun load(uri: Uri) {
-        viewModelScope.launch {
+        startLoading {
             runCatching {
                 val bytes = container.files.readBytes(uri)
                 withContext(Dispatchers.Default) { parse(bytes) }
@@ -192,7 +193,7 @@ class SheetEditorViewModel(
     }
 
     private fun restore(draft: Draft) {
-        viewModelScope.launch {
+        startLoading {
             loadState = LoadState.Loading
             runCatching { withContext(Dispatchers.IO) { parse(draft.file.readBytes()) } }.onSuccess { wb ->
                 apply(wb)

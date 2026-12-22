@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.office.app.AppContainer
 import com.office.app.data.NoteStore
+import com.office.app.ui.common.startLoading
 import com.office.app.ui.ink.InkDocument
 import com.office.app.ui.ink.InkEditor
 import com.office.app.ui.ink.InkPage
@@ -50,10 +51,10 @@ class NoteViewModel(private val container: AppContainer, val id: String) : ViewM
     var saveFailed by mutableStateOf(false)
 
     init {
-        viewModelScope.launch {
+        startLoading {
             runCatching { store.load() }
             val note = store.get(id)
-            if (note == null) { missing = true; return@launch }
+            if (note == null) { missing = true; return@startLoading }
             val doc = InkDocument(note.pages, load = { p -> store.readPage(id, p.id) })
             doc.onUnsaved = ::saveSoon
             startPage = note.lastPage.coerceIn(note.pages.indices)

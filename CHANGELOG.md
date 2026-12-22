@@ -25,6 +25,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - The bookmark button of a PDF can be seen in the dark themes
 - A PDF opened from the Tools tab no longer opens that tool again each time you come back to the file
 - Something changed less than a minute ago says "Just now" instead of "0 min. ago"
+- In rare cases, opening a file could close the app, or a spreadsheet could lose its charts when it was saved
 
 ## [2.0.1] - 2026-12-22
 

@@ -20,6 +20,7 @@ import com.office.app.data.Draft
 import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
+import com.office.app.ui.common.startLoading
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -138,7 +139,7 @@ class PdfViewerViewModel(
     fun rememberPage(page: Int) = container.reading.setPage(uri, page)
 
     init {
-        viewModelScope.launch {
+        startLoading {
             runCatching {
                 val copy = container.files.copyToCache(uri, info.name)
                 original = copy
