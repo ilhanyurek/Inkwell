@@ -12,10 +12,10 @@ object XmlWriter {
 
     fun append(sb: StringBuilder, node: XmlNode) {
         when (node) {
-            is XmlText -> sb.append(escapeText(node.text))
+            is XmlText -> sb.append(xmlEscapeText(node.text))
             is XmlElement -> {
                 sb.append('<').append(node.name)
-                for ((k, v) in node.attributes) sb.append(' ').append(k).append("=\"").append(xmlEscape(v)).append('"')
+                for ((k, v) in node.attributes) sb.append(' ').append(k).append("=\"").append(xmlEscape(v, attribute = true)).append('"')
                 if (node.children.isEmpty()) {
                     sb.append("/>")
                 } else {
@@ -25,21 +25,6 @@ object XmlWriter {
                 }
             }
         }
-    }
-
-    /** Text content only needs <, > and & escaped; quotes are kept readable. */
-    private fun escapeText(text: String): String {
-        val sb = StringBuilder(text.length)
-        for (c in text) {
-            when (c) {
-                '<' -> sb.append("&lt;")
-                '>' -> sb.append("&gt;")
-                '&' -> sb.append("&amp;")
-                '\t', '\n', '\r' -> sb.append(c)
-                else -> if (c >= ' ') sb.append(c)
-            }
-        }
-        return sb.toString()
     }
 }
 

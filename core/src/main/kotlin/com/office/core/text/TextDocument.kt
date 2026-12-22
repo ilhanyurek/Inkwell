@@ -69,6 +69,8 @@ data class Paragraph(
     /** Original list numbering markup and the list type it represents, reused while the type is unchanged. */
     val numXml: String? = null,
     val numType: ListType = ListType.NONE,
+    /** The line of a Markdown file this was read from, written back while the paragraph says the same. */
+    val source: String? = null,
 ) {
     val text: String get() = runs.joinToString("") { it.text }
 

@@ -4,6 +4,7 @@ import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.zip.Inflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -11,9 +12,19 @@ import java.util.zip.ZipOutputStream
 /** An in-memory view of an OPC (Office Open XML) zip package. */
 class ZipPackage(val entries: Map<String, ByteArray>) {
 
-    operator fun contains(path: String) = entries.containsKey(path.removePrefix("/"))
+    /** Part names do not depend on capitals, but some programs write them one way and refer to them another way. */
+    private val folded: Map<String, String> by lazy { entries.keys.associateBy { it.lowercase() } }
 
-    fun bytes(path: String): ByteArray? = entries[path.removePrefix("/")]
+    private fun find(path: String): String? {
+        val p = path.removePrefix("/")
+        return if (entries.containsKey(p)) p else folded[p.lowercase()] ?: if ('%' in p) folded[decoded(p).lowercase()] else null
+    }
+
+    private fun decoded(p: String) = runCatching { java.net.URLDecoder.decode(p.replace("+", "%2B"), "UTF-8") }.getOrDefault(p)
+
+    operator fun contains(path: String) = find(path) != null
+
+    fun bytes(path: String): ByteArray? = find(path)?.let { entries[it] }
 
     fun xml(path: String): XmlElement? = bytes(path)?.let { XmlParser.parse(it) }
 
@@ -33,7 +44,7 @@ class ZipPackage(val entries: Map<String, ByteArray>) {
             id to Relationship(
                 id = id,
                 type = r.attr("Type").orEmpty(),
-                target = if (external) target else resolve(dir, target),
+                target = if (external) target else resolve(dir, target).let { find(it) ?: it },
                 external = external,
             )
         }.toMap()
@@ -45,23 +56,89 @@ class ZipPackage(val entries: Map<String, ByteArray>) {
         /** Guards against zip bombs: refuse packages that inflate beyond this. */
         const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
 
-        fun read(input: InputStream): ZipPackage {
+        fun read(input: InputStream): ZipPackage = read(input.use { it.readBytes() })
+
+        fun read(bytes: ByteArray): ZipPackage {
+            val map = runCatching { directory(bytes) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: stream(bytes)
+            if (map.isEmpty()) throw IllegalArgumentException("Not a zip package or empty")
+            return ZipPackage(map)
+        }
+
+        private fun name(raw: String) = raw.replace('\\', '/').removePrefix("/")
+
+        /** Reads the entries one after another, for files whose list at the end is missing or damaged. */
+        private fun stream(bytes: ByteArray): Map<String, ByteArray> {
             val map = LinkedHashMap<String, ByteArray>()
             var total = 0L
-            ZipInputStream(input).use { zip ->
+            ZipInputStream(bytes.inputStream()).use { zip ->
                 while (true) {
                     val entry = zip.nextEntry ?: break
                     if (!entry.isDirectory) {
                         val data = zip.readBytes()
                         total += data.size
                         if (total > MAX_TOTAL_BYTES) throw IllegalStateException("Package too large")
-                        map[entry.name.removePrefix("/")] = data
+                        map[name(entry.name)] = data
                     }
                     zip.closeEntry()
                 }
             }
-            if (map.isEmpty()) throw IllegalArgumentException("Not a zip package or empty")
-            return ZipPackage(map)
+            return map
+        }
+
+        /** Reads the entries that the list at the end of the file names; it alone knows the size of every entry. */
+        private fun directory(b: ByteArray): Map<String, ByteArray>? {
+            fun u16(at: Int) = (b[at].toInt() and 0xFF) or (b[at + 1].toInt() and 0xFF shl 8)
+            fun u32(at: Int) = (u16(at).toLong() or (u16(at + 2).toLong() shl 16))
+            var end = b.size - 22
+            while (end >= 0 && end > b.size - 22 - 65_536 && u32(end) != 0x06054b50L) end--
+            if (end < 0 || u32(end) != 0x06054b50L) return null
+            val count = u16(end + 10)
+            var at = u32(end + 16)
+            if (count == 0xFFFF || at == 0xFFFFFFFFL) return null
+            val map = LinkedHashMap<String, ByteArray>()
+            var total = 0L
+            repeat(count) {
+                val p = at.toInt()
+                if (u32(p) != 0x02014b50L) return null
+                val flags = u16(p + 8)
+                val method = u16(p + 10)
+                val packed = u32(p + 20)
+                val size = u32(p + 24)
+                val nameLength = u16(p + 28)
+                val local = u32(p + 42)
+                if (packed == 0xFFFFFFFFL || size == 0xFFFFFFFFL || local == 0xFFFFFFFFL || flags and 1 != 0) return null
+                val entry = name(String(b, p + 46, nameLength, Charsets.UTF_8))
+                at += 46 + nameLength + u16(p + 30) + u16(p + 32)
+                if (entry.endsWith("/")) return@repeat
+                total += size
+                if (total > MAX_TOTAL_BYTES) throw IllegalStateException("Package too large")
+                val l = local.toInt()
+                if (u32(l) != 0x04034b50L) return null
+                val data = l + 30 + u16(l + 26) + u16(l + 28)
+                map[entry] = when (method) {
+                    0 -> b.copyOfRange(data, data + packed.toInt())
+                    8 -> inflate(b, data, packed.toInt(), size.toInt()) ?: return null
+                    else -> return null
+                }
+            }
+            return map
+        }
+
+        private fun inflate(b: ByteArray, from: Int, length: Int, size: Int): ByteArray? {
+            val out = ByteArray(size)
+            val inflater = Inflater(true)
+            try {
+                inflater.setInput(b, from, length)
+                var n = 0
+                while (n < size) {
+                    val k = inflater.inflate(out, n, size - n)
+                    if (k == 0 && (inflater.finished() || inflater.needsInput() || inflater.needsDictionary())) break
+                    n += k
+                }
+                return if (n == size) out else null
+            } finally {
+                inflater.end()
+            }
         }
 
         /** Resolves an OPC relative target against the directory of the source part. */

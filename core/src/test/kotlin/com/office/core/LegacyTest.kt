@@ -77,7 +77,7 @@ class LegacyTest {
         assertTrue(sales.style(CellRef(0, 0)).bold)
         val dateFmt = sales.style(CellRef.parse("E2")!!).numFmt.orEmpty().lowercase()
         assertTrue(dateFmt, dateFmt.contains("yy") && dateFmt.contains("d"))
-        assertEquals(18f, sales.columnWidths[0] ?: 0f, 1f)
+        assertEquals(18f, sales.columnWidth(0) ?: 0f, 1f)
 
         val out = ByteArrayOutputStream()
         XlsxWriter.write(wb, out, null)

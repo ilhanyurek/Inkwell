@@ -126,7 +126,7 @@ class OdfTest {
         assertEquals("3570", e2.display(again.sheets[1], CellRef(0, 1)))
         assertTrue(again.sheets[0].style(CellRef.parse("A3")!!).italic)
         assertTrue(again.sheets[0].style(CellRef(0, 0)).bold)
-        assertEquals(sales.columnWidths[0] ?: 0f, again.sheets[0].columnWidths[0] ?: 0f, 0.5f)
+        assertEquals(sales.columnWidth(0)!!, again.sheets[0].columnWidth(0)!!, 0.01f)
     }
 
     @Test fun readsOdp() {

@@ -159,7 +159,7 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
         formatting.runLook(attrs, CharStyle.PLAIN).sizePt ?: 11f,
     )
 
-    private fun Paragraph.attrs() = ParaAttrs(style, list, alignment, extraXml, customStyleId, numXml, numType)
+    private fun Paragraph.attrs() = ParaAttrs(style, list, alignment, extraXml, customStyleId, numXml, numType, source)
 
     private fun imageBytes(embed: com.office.core.text.Embed, part: String?): ByteArray? {
         val p = pkg ?: return null

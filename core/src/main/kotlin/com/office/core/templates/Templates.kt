@@ -195,7 +195,7 @@ object Templates {
     private val TITLE = CellStyle(bold = true, fontSizePt = 18f, fontColor = 0xFF2F56B8)
     private val LABEL = CellStyle(bold = true)
     private val MONEY_CELL = CellStyle(numFmt = MONEY)
-    private val TOTAL = CellStyle(bold = true, numFmt = MONEY, border = true)
+    private val TOTAL = CellStyle(bold = true, numFmt = MONEY, borders = com.office.core.sheet.CellBorders.BOX)
 
     private fun Sheet.put(row: Int, col: Int, value: String, style: CellStyle? = null) {
         val ref = CellRef(row, col)

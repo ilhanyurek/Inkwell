@@ -20,6 +20,16 @@ object XlsxViews {
         return rows to cols
     }
 
+    /** [sheetViews] marked as the open sheet or not; two open sheets would be edited together in Excel. */
+    fun selected(sheetViews: String, selected: Boolean): String {
+        val root = runCatching { XmlParser.parse(sheetViews) }.getOrNull() ?: return sheetViews
+        if (root.children("sheetView").all { (it.attr("tabSelected").let { v -> v == "1" || v == "true" }) == selected }) return sheetViews
+        return XmlWriter.write(root.withChildren(root.children.map { v ->
+            if (v !is XmlElement || v.localName != "sheetView") v
+            else XmlElement(v.name, LinkedHashMap(v.attributes).also { if (selected) it["tabSelected"] = "1" else it.remove("tabSelected") }, v.children)
+        }))
+    }
+
     /** [sheetViews] (or a new element when null) with the first view frozen at [rows] × [cols]. */
     fun withFrozen(sheetViews: String?, rows: Int, cols: Int): String {
         val root = sheetViews?.let { runCatching { XmlParser.parse(it) }.getOrNull() }

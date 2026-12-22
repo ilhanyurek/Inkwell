@@ -31,7 +31,8 @@ object Cfb {
         val numDifat = b.i32(72)
         val sectorCount = (bytes.size - 512) / sectorSize + 1
 
-        fun offset(sector: Int) = 512 + sector.toLong() * sectorSize
+        // The header fills a sector of its own, also where sectors are bigger than it is.
+        fun offset(sector: Int) = (sector + 1L) * sectorSize
 
         // DIFAT: the list of FAT sectors.
         val fatSectors = ArrayList<Int>()

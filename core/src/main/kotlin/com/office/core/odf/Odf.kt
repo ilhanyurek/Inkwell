@@ -74,10 +74,6 @@ data class OdfStyle(
     val background: Long? = null,
     val align: Alignment? = null,
     val listStyle: String? = null,
-    val dataStyle: String? = null,
-    val wrap: Boolean? = null,
-    val border: Boolean? = null,
-    val columnWidthEmu: Long? = null,
 )
 
 /** Styles from `styles.xml` and the automatic styles of `content.xml`, plus list styles. */
@@ -85,8 +81,6 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
     val styles = HashMap<String, OdfStyle>()
     /** List style name → true when its first level is numbered. */
     val numberedLists = HashMap<String, Boolean>()
-    /** Data style name → number format code in Excel terms (dates and percentages only). */
-    val dataFormats = HashMap<String, String>()
 
     init {
         val stylesXml = runCatching { pkg?.xml("styles.xml") }.getOrNull()
@@ -107,11 +101,6 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
                     val first = el.elements.firstOrNull { it.attr("text:level") == "1" } ?: el.elements.firstOrNull()
                     numberedLists[name] = first?.localName == "list-level-style-number"
                 }
-                "date-style" -> el.attr("style:name")?.let { dataFormats[it] = "yyyy-mm-dd" }
-                "percentage-style" -> el.attr("style:name")?.let { n ->
-                    val decimals = el.child("number")?.attr("number:decimal-places")?.toIntOrNull() ?: 0
-                    dataFormats[n] = if (decimals > 0) "0." + "0".repeat(decimals) + "%" else "0%"
-                }
             }
         }
     }
@@ -120,7 +109,6 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
         val t = el.child("text-properties")
         val p = el.child("paragraph-properties")
         val c = el.child("table-cell-properties")
-        val col = el.child("table-column-properties")
         fun color(v: String?): Long? = v?.takeIf { it.startsWith("#") && it.length == 7 }?.substring(1)?.toLongOrNull(16)?.let { it or 0xFF000000L }
         return OdfStyle(
             name = name,
@@ -143,10 +131,6 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
                 }
             },
             listStyle = el.attr("style:list-style-name"),
-            dataStyle = el.attr("style:data-style-name"),
-            wrap = c?.attr("fo:wrap-option")?.let { it == "wrap" },
-            border = c?.let { cell -> listOf("fo:border", "fo:border-top", "fo:border-bottom").any { (cell.attr(it) ?: "none") != "none" } },
-            columnWidthEmu = Odf.toEmu(col?.attr("style:column-width")),
         )
     }
 
@@ -161,7 +145,6 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
                 bold = s.bold ?: p.bold, italic = s.italic ?: p.italic, underline = s.underline ?: p.underline,
                 strike = s.strike ?: p.strike, sizePt = s.sizePt ?: p.sizePt, color = s.color ?: p.color,
                 background = s.background ?: p.background, align = s.align ?: p.align, listStyle = s.listStyle ?: p.listStyle,
-                dataStyle = s.dataStyle ?: p.dataStyle, wrap = s.wrap ?: p.wrap, border = s.border ?: p.border,
             )
             parent = p.parent
         }

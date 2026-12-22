@@ -29,6 +29,7 @@ data class ParaAttrs(
     val customStyleId: String? = null,
     val numXml: String? = null,
     val numType: ListType = ListType.NONE,
+    val source: String? = null,
 )
 
 /**
@@ -254,7 +255,7 @@ class RichText private constructor(
                 }
             }
             val a = paras[i]
-            Paragraph(runs, a.style, a.list, a.alignment, a.extraXml, a.customStyleId, a.numXml, a.numType).normalized()
+            Paragraph(runs, a.style, a.list, a.alignment, a.extraXml, a.customStyleId, a.numXml, a.numType, a.source).normalized()
         }
         return TextDocument(paragraphs, lossy, embeds)
     }
@@ -297,7 +298,7 @@ class RichText private constructor(
     }
 }
 
-private fun Paragraph.attrs() = ParaAttrs(style, list, alignment, extraXml, customStyleId, numXml, numType)
+private fun Paragraph.attrs() = ParaAttrs(style, list, alignment, extraXml, customStyleId, numXml, numType, source)
 
 fun CharStyle.has(attr: InlineAttr) = when (attr) {
     InlineAttr.BOLD -> bold

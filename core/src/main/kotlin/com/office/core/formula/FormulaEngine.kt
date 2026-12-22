@@ -1,133 +1,646 @@
 package com.office.core.formula
 
+import com.office.core.sheet.CellArea
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.Evaluator
+import com.office.core.sheet.FormulaMeta
+import com.office.core.sheet.NumberFormat
 import com.office.core.sheet.Sheet
 import com.office.core.sheet.Value
 import com.office.core.sheet.Workbook
-import java.math.BigDecimal
-import java.math.RoundingMode
+import java.text.Collator
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.IdentityHashMap
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sqrt
+
+/** Ends the evaluation of a formula with an error value. */
+internal class Fault(val code: String) : Throwable(code, null, false, false)
+
+/** The formula uses something this app does not know. */
+internal class NotSupported(message: String) : Throwable(message, null, false, false)
+
+/** Cells of a sheet that a formula points to. */
+internal class AreaRef(val sheet: Sheet, val area: CellArea)
+
+/** Several areas taken together. */
+internal class AreaList(val areas: List<AreaRef>)
+
+/** Values in rows and columns: an array constant, or what a calculation with areas gives. */
+internal class Grid(val rows: Int, val cols: Int, private val values: Array<Value>) {
+    /** A cell; a grid with a single row or column repeats it. */
+    operator fun get(r: Int, c: Int): Value {
+        val row = if (rows == 1) 0 else r
+        val col = if (cols == 1) 0 else c
+        return if (row < rows && col < cols) values[row * cols + col] else Value.Empty
+    }
+
+    val size get() = values.size
+    fun at(i: Int): Value = values[i]
+    fun list(): List<Value> = values.asList()
+
+    companion object {
+        inline fun of(rows: Int, cols: Int, value: (Int, Int) -> Value): Grid {
+            if (rows.toLong() * cols > 4_000_000) throw NotSupported("Array too big")
+            return Grid(rows, cols, Array(rows * cols) { value(it / cols, it % cols) })
+        }
+    }
+}
+
+/** Where a formula is, and whether it calculates with whole areas (an array formula) or cell by cell. */
+internal class Ctx(val sheet: Sheet, val cell: CellRef?, val array: Boolean) {
+    fun inArray() = if (array) this else Ctx(sheet, cell, true)
+}
 
 /**
- * Evaluates cells of a [Workbook]. Results are memoized until [invalidate] is called,
- * which the editor does after every change.
+ * Evaluates cells of a [Workbook]. Results are memoized until [invalidate] is called, which the editor does after
+ * every change.
+ *
+ * A formula keeps the value the file came with until something it uses is changed, so opening a file shows the numbers
+ * of the application that wrote it, even for functions this app does not know.
  */
 class FormulaEngine(
-    private val workbook: Workbook,
+    internal val workbook: Workbook,
+    internal val locale: Locale = Locale.getDefault(),
     /** Current time for TODAY()/NOW(); replaceable in tests. */
-    private val clock: () -> java.time.LocalDateTime = { java.time.LocalDateTime.now() },
+    internal val clock: () -> LocalDateTime = { LocalDateTime.now() },
 ) : Evaluator {
 
-    private val cache = IdentityHashMap<Sheet, HashMap<CellRef, Value>>()
-    private val inProgress = IdentityHashMap<Sheet, HashSet<CellRef>>()
-    private val parsed = HashMap<String, Expr>()
+    private class Result(val value: Value, /** The value may be another one than in the file. */ val fresh: Boolean)
 
-    fun invalidate() = cache.clear()
+    /** A chain of formulas got too long for the stack; [ref] has to be worked out first. */
+    private class TooDeep(val sheet: Sheet, val ref: CellRef) : Throwable(null, null, false, false)
+
+    private val cache = IdentityHashMap<Sheet, HashMap<CellRef, Result>>()
+    private val running = IdentityHashMap<Sheet, HashSet<CellRef>>()
+    private val parsed = HashMap<String, Expr?>()
+    private val grids = HashMap<AreaKey, Grid>()
+    private val changed = HashMap<AreaKey, Boolean>()
+    private val indexes = HashMap<AreaKey, HashMap<Any, Int>>()
+    private var gridCells = 0L
+    private var depth = 0
+    /** Array formulas that fill more than one cell, by row; and what they give when that may be something new. */
+    private val fills = IdentityHashMap<Sheet, Map<Int, List<Filled>>>()
+    private val arrays = HashMap<Filled, Pair<Grid?, Unit>>()
+    /** Whether any value may differ from the file: null until asked for. */
+    private var anyChange: Boolean? = null
+    private var now: LocalDateTime? = null
+    private var reduced = false
+
+    private data class AreaKey(val sheet: Long, val area: CellArea)
+
+    /** An array formula in [origin] whose values go to all of [area]. */
+    private class Filled(val origin: CellRef, val area: CellArea, val meta: FormulaMeta)
+
+    fun invalidate() {
+        cache.clear()
+        grids.clear()
+        gridCells = 0
+        changed.clear()
+        indexes.clear()
+        fills.clear()
+        arrays.clear()
+        anyChange = null
+        now = null
+    }
+
+    internal fun time(): LocalDateTime = now ?: clock().also { now = it }
+
+    // --- cells ---------------------------------------------------------------------------
 
     override fun value(sheet: Sheet, ref: CellRef): Value {
-        cache[sheet]?.get(ref)?.let { return it }
-        val visiting = inProgress.getOrPut(sheet) { HashSet() }
-        if (!visiting.add(ref)) return Value.Err(CYCLE)
-        val result = try {
-            compute(sheet, ref)
-        } finally {
-            visiting.remove(ref)
-        }
-        cache.getOrPut(sheet) { HashMap() }[ref] = result
-        return result
+        cache[sheet]?.get(ref)?.let { return it.value }
+        if (depth > 0) return result(sheet, ref).value
+        settle(sheet, ref)
+        return cache[sheet]!![ref]!!.value
     }
 
     fun display(sheet: Sheet, ref: CellRef): String = value(sheet, ref).display()
 
-    private fun compute(sheet: Sheet, ref: CellRef): Value {
-        val raw = sheet[ref]
-        if (raw.isEmpty()) return Value.Empty
-        if (raw.length > 1 && raw[0] == '=') {
-            val result = evaluateFormula(sheet, raw.substring(1))
-            // Fall back to the value Excel stored if we hit something we do not implement.
-            if (result is Value.Err && result.code == NAME) {
-                sheet.cachedValues[ref]?.let { return literal(it) }
+    /** What a cell shows: its value in its number format, with numbers and dates the way the language writes them. */
+    fun shown(sheet: Sheet, ref: CellRef, value: Value = value(sheet, ref)): String {
+        if (workbook.asWritten) sheet[ref].let { if (it.isNotEmpty() && !(it.length > 1 && it[0] == '=')) return it.removePrefix("'") }
+        return NumberFormat.text(value, if (value == Value.Empty) null else sheet.style(ref).numFmt, locale, workbook.dateOffset)
+    }
+
+    /** Works out a cell, and first the cells it needs when they are too many for the stack. */
+    private fun settle(sheet: Sheet, ref: CellRef) {
+        val waiting = ArrayList<Pair<Sheet, CellRef>>()
+        val known = HashSet<Pair<Long, CellRef>>()
+        waiting += sheet to ref
+        known += sheet.id to ref
+        while (waiting.isNotEmpty()) {
+            val (s, r) = waiting.last()
+            try {
+                result(s, r)
+                waiting.removeAt(waiting.lastIndex)
+                known -= s.id to r
+            } catch (t: TooDeep) {
+                if (known.add(t.sheet.id to t.ref)) waiting += t.sheet to t.ref
+                else store(t.sheet, t.ref, inCircle(t.sheet, t.ref))
             }
-            return result
         }
-        return literal(raw)
+    }
+
+    private fun store(sheet: Sheet, ref: CellRef, result: Result) = result.also { cache.getOrPut(sheet) { HashMap() }[ref] = it }
+
+    private fun inCircle(sheet: Sheet, ref: CellRef): Result =
+        sheet.cachedValues[ref]?.let { Result(it, false) } ?: Result(Value.Err(CYCLE), true)
+
+    private fun result(sheet: Sheet, ref: CellRef): Result {
+        cache[sheet]?.get(ref)?.let { return it }
+        val raw = sheet.cells[ref]
+        var fill: Filled? = null
+        if (raw == null || raw.length < 2 || raw[0] != '=') {
+            fill = filled(sheet, ref)
+            if (fill == null) return store(sheet, ref, Result(if (raw == null) Value.Empty else literal(raw, workbook.commaGroups), sheet.touched.containsKey(ref)))
+        }
+        val visiting = running.getOrPut(sheet) { HashSet() }
+        if (ref in visiting) return inCircle(sheet, ref)
+        if (depth >= MAX_DEPTH) throw TooDeep(sheet, ref)
+        visiting += ref
+        depth++
+        try {
+            return store(sheet, ref, if (fill != null) part(sheet, ref, raw, fill) else compute(sheet, ref, raw!!.substring(1)))
+        } finally {
+            depth--
+            visiting -= ref
+        }
+    }
+
+    private fun compute(sheet: Sheet, ref: CellRef, formula: String): Result {
+        val stored = sheet.cachedValues[ref]
+        val expr = parse(formula) ?: return if (stored != null) Result(stored, false) else Result(Value.Err(ERROR), true)
+        val meta = sheet.formulaMeta[ref]
+        val ctx = Ctx(sheet, ref, meta?.isArray == true)
+        if (stored != null && !mayChange(ctx, ref, expr)) return Result(stored, false)
+        val area = meta?.filled(ref)
+        if (area != null && isBlocked(sheet, ref, area, meta)) return Result(Value.Err(SPILL), true)
+        val value = run(ctx, expr)
+        if (stored != null && (value == null || value == UNKNOWN_NAME || value == CIRCLE)) return Result(stored, false)
+        val result = value ?: UNKNOWN_NAME
+        return if (stored != null && same(stored, result)) Result(stored, false) else Result(result, true)
+    }
+
+    /** Whether a formula with a stored value has to be worked out again. */
+    private fun mayChange(ctx: Ctx, ref: CellRef, expr: Expr): Boolean {
+        if (isVolatile(expr) || ctx.sheet.touched.containsKey(ref)) return true
+        if (!anyChange()) return false
+        return try { usesChanges(ctx, expr) } catch (_: NotSupported) { false } catch (_: Fault) { true }
+    }
+
+    // --- arrays that fill several cells ----------------------------------------------------
+
+    private fun fills(sheet: Sheet): Map<Int, List<Filled>> = fills.getOrPut(sheet) {
+        val out = HashMap<Int, ArrayList<Filled>>()
+        for ((ref, meta) in sheet.formulaMeta.entries) {
+            val area = meta.filled(ref) ?: continue
+            val f = Filled(ref, area, meta)
+            for (r in area.top..min(area.bottom, area.top + 200_000)) out.getOrPut(r) { ArrayList(1) } += f
+        }
+        out
+    }
+
+    /** The array formula that gives [ref] its value; null when the cell has its own content. */
+    private fun filled(sheet: Sheet, ref: CellRef): Filled? {
+        if (sheet.formulaMeta.isEmpty()) return null
+        val f = fills(sheet)[ref.row]?.firstOrNull { ref in it.area && ref != it.origin } ?: return null
+        return if (isOwn(sheet, ref, f.meta)) null else f
+    }
+
+    /** Whether a cell in the area of an array has content that did not come from the array. */
+    private fun isOwn(sheet: Sheet, ref: CellRef, meta: FormulaMeta) =
+        sheet.cells.containsKey(ref) && (meta.isNew || sheet.touched.containsKey(ref))
+
+    private fun isBlocked(sheet: Sheet, origin: CellRef, area: CellArea, meta: FormulaMeta): Boolean =
+        sheet.cells.inRows(area.top, min(area.bottom, sheet.maxRow)).any { (r, _) -> r in area && r != origin && isOwn(sheet, r, meta) }
+
+    /** What an array formula gives; null while the values of the file hold. */
+    private fun array(sheet: Sheet, f: Filled): Grid? = arrays.getOrPut(f) {
+        val formula = sheet.cells[f.origin]?.takeIf { it.length > 1 && it[0] == '=' } ?: return@getOrPut null to Unit
+        val expr = parse(formula.substring(1)) ?: return@getOrPut null to Unit
+        val ctx = Ctx(sheet, f.origin, true)
+        if (sheet.cachedValues[f.origin] != null && !mayChange(ctx, f.origin, expr)) return@getOrPut null to Unit
+        if (isBlocked(sheet, f.origin, f.area, f.meta)) return@getOrPut Grid(1, 1, arrayOf(Value.Err(SPILL))) to Unit
+        guarded({ Grid(1, 1, arrayOf(Value.Err(it))) }, null) { grid(ctx, operand(ctx, expr)) } to Unit
+    }.first
+
+    /** The value that the array [f] puts into [ref]; [raw] is the one from the file. */
+    private fun part(sheet: Sheet, ref: CellRef, raw: String?, f: Filled): Result {
+        val stored = if (raw == null) Value.Empty else literal(raw, workbook.commaGroups)
+        val g = array(sheet, f) ?: return Result(stored, false)
+        val r = ref.row - f.origin.row
+        val c = ref.col - f.origin.col
+        val value = when {
+            f.meta.isDynamic -> if (r < g.rows && c < g.cols) g[r, c].let { if (it == Value.Empty) Value.Num(0.0) else it } else Value.Empty
+            (g.rows == 1 || r < g.rows) && (g.cols == 1 || c < g.cols) -> g[r, c].let { if (it == Value.Empty) Value.Num(0.0) else it }
+            else -> Value.Err(NA)
+        }
+        return if (same(stored, value)) Result(stored, false) else Result(value, true)
+    }
+
+    /**
+     * Gives the formula in [ref], which was just entered, the cells it needs for all its values, and keeps other
+     * formulas like it as big as what they give now.
+     */
+    fun arrange(sheet: Sheet? = null, ref: CellRef? = null) {
+        if (sheet != null && ref != null) {
+            val raw = sheet[ref]
+            if (raw.length > 1 && raw[0] == '=' && sheet.formulaMeta[ref] == null && needsArray(sheet, ref, raw.substring(1))) {
+                sheet.formulaMeta[ref] = FormulaMeta.array()
+                invalidate()
+            }
+        }
+        repeat(3) {
+            var changed = false
+            for (i in workbook.sheets.indices) {
+                var s = workbook.sheets[i]
+                var own = s === sheet
+                for ((at, meta) in s.formulaMeta.entries.map { it.key to it.value }) {
+                    if (!meta.isDynamic) continue
+                    val (rows, cols) = size(s, at, meta) ?: continue
+                    if (rows == meta.rows && cols == meta.cols) continue
+                    // Undo steps and files that are being written keep the sheet as it was.
+                    if (!own) { s = workbook.writable(i); own = true }
+                    meta.filled(at)?.let { s.empty(it, except = at) }
+                    s.formulaMeta[at] = FormulaMeta(meta.attrs, rows, cols, meta.cellAttrs, meta.isNew)
+                    s.touched[at] = true
+                    changed = true
+                }
+            }
+            if (!changed) return
+            invalidate()
+        }
+    }
+
+    /** How many cells the array formula in [ref] needs; null when that is not known. */
+    private fun size(sheet: Sheet, ref: CellRef, meta: FormulaMeta): Pair<Int, Int>? {
+        val expr = sheet.cells[ref]?.takeIf { it.length > 1 && it[0] == '=' }?.let { parse(it.substring(1)) } ?: return null
+        val ctx = Ctx(sheet, ref, true)
+        repeat(1000) {
+            try {
+                if (sheet.cachedValues[ref] != null && !mayChange(ctx, ref, expr)) return null
+                val g = guarded({ Grid(1, 1, arrayOf(Value.Err(it))) }, null) { grid(ctx, operand(ctx, expr)) } ?: return null
+                if (g.size > 100_000 || ref.row + g.rows > MAX_ROWS || ref.col + g.cols > MAX_COLS) return if (meta.isNew) 1 to 1 else null
+                return g.rows to g.cols
+            } catch (t: TooDeep) {
+                settle(t.sheet, t.ref)
+            }
+        }
+        return null
+    }
+
+    /** Writes the values of array formulas into the cells they fill, as files have them. */
+    internal fun storeArrays() {
+        for (i in workbook.sheets.indices) {
+            val sheet = workbook.sheets[i]
+            val values = ArrayList<Pair<CellRef, Value>>()
+            for ((ref, meta) in sheet.formulaMeta.entries) {
+                val area = meta.filled(ref) ?: continue
+                for (r in area.top..area.bottom) for (c in area.left..area.right) {
+                    val at = CellRef(r, c)
+                    if (at != ref && !isOwn(sheet, at, meta)) values += at to value(sheet, at)
+                }
+            }
+            if (values.isEmpty()) continue
+            val target = workbook.writable(i)
+            for ((at, v) in values) target.load(
+                at,
+                when (v) {
+                    is Value.Num -> Value.raw(v.v)
+                    is Value.Bool -> if (v.v) "TRUE" else "FALSE"
+                    is Value.Text -> quoted(v.v)
+                    is Value.Err -> if (isError(v.code)) v.code else quoted(v.code)
+                    Value.Empty -> ""
+                },
+            )
+        }
+    }
+
+    private inline fun <T> guarded(error: (String) -> T, unknown: T, block: () -> T): T = try {
+        block()
+    } catch (f: Fault) {
+        error(f.code)
+    } catch (_: NotSupported) {
+        unknown
+    } catch (_: StackOverflowError) {
+        error(NUM)
+    } catch (_: ArithmeticException) {
+        error(NUM)
+    } catch (_: NumberFormatException) {
+        error(VALUE)
+    } catch (_: java.time.DateTimeException) {
+        error(NUM)
+    } catch (_: IndexOutOfBoundsException) {
+        error(VALUE)
+    } catch (_: IllegalArgumentException) {
+        error(VALUE)
+    }
+
+    /** Null when the formula needs something this app does not know. */
+    private fun run(ctx: Ctx, expr: Expr): Value? = guarded({ Value.Err(it) }, null) {
+        val v = reduce(ctx, operand(ctx, expr))
+        if (v is Value.Num && (v.v.isNaN() || v.v.isInfinite())) Value.Err(NUM) else if (v == Value.Empty) Value.Num(0.0) else v
+    }
+
+    private fun same(a: Value, b: Value): Boolean =
+        if (a is Value.Num && b is Value.Num) a.v == b.v || abs(a.v - b.v) <= abs(a.v) * 1e-13
+        else a == b || (a == Value.Empty && b == Value.Text("")) || (a == Value.Text("") && b == Value.Empty)
+
+    private fun parse(formula: String): Expr? {
+        if (parsed.containsKey(formula)) return parsed[formula]
+        val e = try {
+            FormulaParser.parse(formula)
+        } catch (_: FormulaSyntaxException) {
+            null
+        } catch (_: StackOverflowError) {
+            null
+        }
+        if (parsed.size < 50_000) parsed[formula] = e
+        return e
     }
 
     /** Evaluates an arbitrary formula (without `=`) in the context of [sheet]. */
     fun evaluateFormula(sheet: Sheet, formula: String): Value {
-        val expr = parsed[formula] ?: try {
-            FormulaParser.parse(formula).also { if (parsed.size < 10_000) parsed[formula] = it }
-        } catch (_: FormulaSyntaxException) {
-            return Value.Err("#ERROR!")
-        }
-        return try {
-            when (val v = eval(sheet, expr)) {
-                is Range -> v.single()
-                is Value -> v
-                else -> Value.Err(VALUE)
+        val expr = parse(formula) ?: return Value.Err(ERROR)
+        while (true) {
+            try {
+                return run(Ctx(sheet, null, false), expr) ?: UNKNOWN_NAME
+            } catch (t: TooDeep) {
+                settle(t.sheet, t.ref)
             }
-        } catch (_: StackOverflowError) {
-            Value.Err(CYCLE)
         }
+    }
+
+    /**
+     * Whether [formula] only gives what one expects when it is calculated as an array formula, as with
+     * `SUM(A1:A3*B1:B3)`.
+     */
+    fun needsArray(sheet: Sheet, ref: CellRef, formula: String): Boolean {
+        val expr = parse(formula) ?: return false
+        reduced = false
+        repeat(1000) {
+            try {
+                run(Ctx(sheet, ref, false), expr)
+                return reduced
+            } catch (t: TooDeep) {
+                settle(t.sheet, t.ref)
+            }
+        }
+        return false
+    }
+
+    // --- what has changed since the file was read -------------------------------------------
+
+    private fun anyChange(): Boolean = anyChange ?: workbook.sheets.any { s ->
+        s.touched.isNotEmpty() || s.cells.entries.any { (ref, raw) ->
+            raw.length > 1 && raw[0] == '=' && (s.cachedValues[ref] == null || VOLATILE_WORD.containsMatchIn(raw))
+        }
+    }.also { anyChange = it }
+
+    private fun isVolatile(e: Expr): Boolean = when (e) {
+        is Expr.Call -> e.name in VOLATILE || ALIASES[key(e.name)] in VOLATILE || e.args.any(::isVolatile)
+        is Expr.Binary -> isVolatile(e.left) || isVolatile(e.right)
+        is Expr.Unary -> isVolatile(e.expr)
+        is Expr.Percent -> isVolatile(e.expr)
+        is Expr.Single -> isVolatile(e.expr)
+        is Expr.Join -> isVolatile(e.left) || isVolatile(e.right)
+        is Expr.Cross -> isVolatile(e.left) || isVolatile(e.right)
+        is Expr.Union -> e.items.any(::isVolatile)
+        else -> false
+    }
+
+    /** Whether a cell that [e] reads has changed, directly or through other formulas. */
+    private fun usesChanges(ctx: Ctx, e: Expr): Boolean = when (e) {
+        is Expr.Area, is Expr.Span, is Expr.Column -> areas(operand(ctx, e)).any(::changed)
+        is Expr.Name -> name(ctx, e).let { (c, expr) -> isVolatile(expr) || usesChanges(c, expr) }
+        is Expr.Call -> e.args.any { usesChanges(ctx, it) }
+        is Expr.Binary -> usesChanges(ctx, e.left) || usesChanges(ctx, e.right)
+        is Expr.Unary -> usesChanges(ctx, e.expr)
+        is Expr.Percent -> usesChanges(ctx, e.expr)
+        is Expr.Single -> usesChanges(ctx, e.expr)
+        // What lies between the two ends is only known once they are worked out.
+        is Expr.Join -> areas(operand(ctx, e)).any(::changed) || usesChanges(ctx, e.left) || usesChanges(ctx, e.right)
+        is Expr.Cross -> usesChanges(ctx, e.left) || usesChanges(ctx, e.right)
+        is Expr.Union -> e.items.any { usesChanges(ctx, it) }
+        else -> false
+    }
+
+    private fun changed(a: AreaRef): Boolean {
+        if (a.area.isCell) return result(a.sheet, CellRef(a.area.top, a.area.left)).fresh
+        val key = AreaKey(a.sheet.id, a.area)
+        changed[key]?.let { return it }
+        val touched = a.sheet.touched
+        var found = if (touched.size < 64) touched.keys.any { it in a.area } else touched.inRows(a.area.top, min(a.area.bottom, touched.maxRow)).any { it.key in a.area }
+        if (!found) {
+            // Only formulas can have changed without being touched.
+            val formulas = a.sheet.cells.inRows(a.area.top, min(a.area.bottom, a.sheet.maxRow))
+                .filter { it.key in a.area && it.value.length > 1 && it.value[0] == '=' }.map { it.key }.sorted()
+            found = formulas.any { result(a.sheet, it).fresh }
+        }
+        // Or cells that an array formula fills.
+        if (!found && !a.sheet.formulaMeta.isEmpty()) {
+            found = fills(a.sheet).values.asSequence().flatten().distinct().any { it.area.overlaps(a.area) && array(a.sheet, it) != null }
+        }
+        changed[key] = found
+        return found
     }
 
     // --- evaluation -----------------------------------------------------------------
 
-    /** A rectangular set of cells; only valid as a function argument. */
-    private inner class Range(val sheet: Sheet, val from: CellRef, val to: CellRef) {
-        fun values(): Sequence<Value> = sequence {
-            // Clamp to the used area so `A:A`-like large ranges stay cheap.
-            val lastRow = minOf(to.row, sheet.maxRow)
-            val lastCol = minOf(to.col, sheet.maxCol)
-            for (r in from.row..lastRow) for (c in from.col..lastCol) yield(value(sheet, CellRef(r, c)))
+    private fun sheetNamed(ctx: Ctx, name: String?): Sheet =
+        if (name == null) ctx.sheet else workbook.sheet(name) ?: throw Fault(REF)
+
+    /** The formula behind a defined name, and where it is to be worked out. */
+    private fun name(ctx: Ctx, e: Expr.Name): Pair<Ctx, Expr> {
+        val home = sheetNamed(ctx, e.sheet)
+        val found = workbook.names.filter { it.name.equals(e.name, ignoreCase = true) }
+        val name = found.firstOrNull { it.scope == home.id } ?: found.firstOrNull { it.scope == null }
+        if (name == null) {
+            // A table's name alone means its data.
+            if (workbook.sheets.any { s -> s.tables.any { it.name.equals(e.name, ignoreCase = true) } }) return ctx to Expr.Column(e.name, emptySet(), null, null)
+            throw Fault(NAME)
         }
-
-        fun single(): Value =
-            if (from == to) value(sheet, from) else Value.Err(VALUE)
+        val expr = parse(name.formula.removePrefix("=")) ?: throw NotSupported(e.name)
+        if (++names > 50) { names = 0; throw Fault(NAME) }
+        return Ctx(home, ctx.cell, ctx.array) to expr
     }
+    private var names = 0
 
-    private fun resolveSheet(current: Sheet, name: String?): Sheet? =
-        if (name == null) current else workbook.sheet(name)
-
-    private fun eval(sheet: Sheet, e: Expr): Any = when (e) {
+    /** An [AreaRef], an [AreaList], a [Grid] or a single [Value]. */
+    internal fun operand(ctx: Ctx, e: Expr): Any = when (e) {
         is Expr.Num -> Value.Num(e.v)
         is Expr.Str -> Value.Text(e.v)
         is Expr.Bool -> Value.Bool(e.v)
         is Expr.Error -> Value.Err(e.code)
-        is Expr.Ref -> resolveSheet(sheet, e.sheet)?.let { value(it, e.ref) } ?: Value.Err(REF)
-        is Expr.Range -> resolveSheet(sheet, e.sheet)?.let { Range(it, e.from, e.to) } ?: Value.Err(REF)
-        is Expr.Unary -> {
-            val v = scalar(sheet, e.expr)
-            num(v).let { if (it is Value.Num) Value.Num(-it.v) else it }
+        is Expr.Missing -> Value.Empty
+        is Expr.Area -> AreaRef(sheetNamed(ctx, e.sheet), e.area)
+        is Expr.Span -> {
+            val from = workbook.sheets.indexOfFirst { it.name.equals(e.first, ignoreCase = true) }
+            val to = workbook.sheets.indexOfFirst { it.name.equals(e.last, ignoreCase = true) }
+            if (from < 0 || to < 0) throw Fault(REF)
+            AreaList((min(from, to)..max(from, to)).map { AreaRef(workbook.sheets[it], e.area) })
         }
-        is Expr.Percent -> num(scalar(sheet, e.expr)).let { if (it is Value.Num) Value.Num(it.v / 100) else it }
-        is Expr.Binary -> binary(sheet, e)
-        is Expr.Call -> call(sheet, e)
+        is Expr.Name -> name(ctx, e).let { (c, expr) -> operand(c, expr).also { names = 0 } }
+        is Expr.Column -> column(ctx, e)
+        is Expr.Table -> Grid.of(e.rows.size, e.rows[0].size) { r, c -> operand(ctx, e.rows[r][c]) as Value }
+        is Expr.Union -> AreaList(e.items.flatMap { areas(operand(ctx, it)) })
+        is Expr.Join -> {
+            val all = areas(operand(ctx, e.left)) + areas(operand(ctx, e.right))
+            if (all.isEmpty() || all.any { it.sheet !== all[0].sheet }) throw Fault(VALUE)
+            AreaRef(all[0].sheet, CellArea(all.minOf { it.area.top }, all.minOf { it.area.left }, all.maxOf { it.area.bottom }, all.maxOf { it.area.right }))
+        }
+        is Expr.Cross -> {
+            val a = areas(operand(ctx, e.left)).singleOrNull() ?: throw Fault(VALUE)
+            val b = areas(operand(ctx, e.right)).singleOrNull() ?: throw Fault(VALUE)
+            if (a.sheet !== b.sheet || !a.area.overlaps(b.area)) throw Fault("#NULL!")
+            AreaRef(a.sheet, CellArea(max(a.area.top, b.area.top), max(a.area.left, b.area.left), min(a.area.bottom, b.area.bottom), min(a.area.right, b.area.right)))
+        }
+        is Expr.Single -> intersect(ctx, operand(ctx, e.expr))
+        is Expr.Unary -> each(ctx, operand(ctx, e.expr)) { v ->
+            if (e.op == '-') num(v).let { if (it is Value.Num) Value.Num(if (it.v == 0.0) 0.0 else -it.v) else it } else v
+        }
+        is Expr.Percent -> each(ctx, operand(ctx, e.expr)) { v -> num(v).let { if (it is Value.Num) Value.Num(it.v / 100) else it } }
+        is Expr.Binary -> binary(ctx, e)
+        is Expr.Call -> call(ctx, e)
+        is Expr.Unknown -> throw NotSupported(e.text)
     }
 
-    private fun scalar(sheet: Sheet, e: Expr): Value = when (val v = eval(sheet, e)) {
-        is Range -> v.single()
-        is Value -> v
+    internal fun areas(o: Any): List<AreaRef> = when (o) {
+        is AreaRef -> listOf(o)
+        is AreaList -> o.areas
+        is Value.Err -> throw Fault(o.code)
+        else -> throw Fault(VALUE)
+    }
+
+    private fun column(ctx: Ctx, e: Expr.Column): AreaRef {
+        val at = ctx.cell
+        val (sheet, table) = workbook.sheets.firstNotNullOfOrNull { s ->
+            s.tables.firstOrNull { t -> if (e.table != null) t.name.equals(e.table, ignoreCase = true) else s === ctx.sheet && at != null && at in t.area }?.let { s to it }
+        } ?: throw NotSupported("Table ${e.table}")
+        fun index(name: String) = table.columns.indexOfFirst { it.equals(name, ignoreCase = true) }.also { if (it < 0) throw Fault(REF) }
+        val first = e.from?.let(::index) ?: 0
+        val last = e.to?.let(::index) ?: if (e.from != null) first else table.columns.lastIndex
+        val a = table.area
+        val dataTop = a.top + table.headerRows
+        val dataBottom = a.bottom - table.totalsRows
+        val rows = when {
+            Expr.Part.THIS_ROW in e.parts -> (at ?: throw Fault(VALUE)).row.let { if (it !in dataTop..dataBottom) throw Fault(VALUE) else it..it }
+            Expr.Part.ALL in e.parts -> a.top..a.bottom
+            e.parts.isEmpty() -> dataTop..dataBottom
+            else -> {
+                val top = if (Expr.Part.HEADERS in e.parts) a.top else if (Expr.Part.DATA in e.parts) dataTop else dataBottom + 1
+                val bottom = if (Expr.Part.TOTALS in e.parts) a.bottom else if (Expr.Part.DATA in e.parts) dataBottom else dataTop - 1
+                if (top > bottom) throw Fault(REF)
+                top..bottom
+            }
+        }
+        return AreaRef(sheet, CellArea(rows.first, a.left + min(first, last), rows.last, a.left + max(first, last)))
+    }
+
+    /** The values of an area. Big areas end where the sheet has nothing more. */
+    internal fun grid(a: AreaRef): Grid {
+        val area = a.area
+        if (area.isCell) return Grid(1, 1, arrayOf(value(a.sheet, CellRef(area.top, area.left))))
+        val rows = if (area.rows <= 1000) area.rows else (min(area.bottom, a.sheet.maxRow) - area.top + 1).coerceAtLeast(1)
+        val cols = if (area.cols <= 100) area.cols else (min(area.right, a.sheet.maxCol) - area.left + 1).coerceAtLeast(1)
+        val key = AreaKey(a.sheet.id, area)
+        grids[key]?.let { return it }
+        val g = Grid.of(rows, cols) { r, c -> value(a.sheet, CellRef(area.top + r, area.left + c)) }
+        if (gridCells + g.size < 1_000_000) { gridCells += g.size; grids[key] = g }
+        return g
+    }
+
+    internal fun grid(ctx: Ctx, o: Any): Grid = when (o) {
+        is Grid -> o
+        is AreaRef -> grid(o)
+        is AreaList -> if (o.areas.size == 1) grid(o.areas[0]) else throw Fault(VALUE)
+        is Value -> Grid(1, 1, arrayOf(o))
+        else -> throw Fault(VALUE)
+    }
+
+    /** Row number (from 0) of each key in the single row or column [a], for fast exact lookups. */
+    internal fun index(a: AreaRef): HashMap<Any, Int> = indexes.getOrPut(AreaKey(a.sheet.id, a.area)) {
+        val g = grid(a)
+        HashMap<Any, Int>().also { map -> for (i in 0 until g.size) lookupKey(g.at(i))?.let { k -> if (k !in map) map[k] = i } }
+    }
+
+    /** Values that count as equal have the same key; null for empty cells and errors. */
+    internal fun lookupKey(v: Value): Any? = when (v) {
+        is Value.Num -> java.math.BigDecimal(v.v).round(java.math.MathContext(14)).toDouble().let { if (it == 0.0) 0.0 else it }
+        is Value.Text -> fold(v.v)
+        is Value.Bool -> v.v
+        else -> null
+    }
+
+    /** One value of what [o] stands for. */
+    internal fun reduce(ctx: Ctx, o: Any): Value = when (o) {
+        is Value -> o
+        is Grid -> { if (o.size > 1) reduced = true; o.at(0) }
+        is AreaRef -> if (ctx.array && !o.area.isCell) grid(o).at(0) else intersect(ctx, o)
+        is AreaList -> if (o.areas.size == 1) reduce(ctx, o.areas[0]) else Value.Err(VALUE)
         else -> Value.Err(VALUE)
     }
 
-    private fun binary(sheet: Sheet, e: Expr.Binary): Value {
-        val l = scalar(sheet, e.left)
-        val r = scalar(sheet, e.right)
+    /** The cell of an area that is in the row or the column of the formula. */
+    private fun intersect(ctx: Ctx, o: Any): Value {
+        if (o !is AreaRef) return if (o is Grid) o.at(0) else o as? Value ?: Value.Err(VALUE)
+        val a = o.area
+        if (a.isCell) return value(o.sheet, CellRef(a.top, a.left))
+        reduced = true
+        val at = ctx.cell ?: return Value.Err(VALUE)
+        return when {
+            a.left == a.right && at.row in a.top..a.bottom -> value(o.sheet, CellRef(at.row, a.left))
+            a.top == a.bottom && at.col in a.left..a.right -> value(o.sheet, CellRef(a.top, at.col))
+            else -> Value.Err(VALUE)
+        }
+    }
+
+    internal fun scalar(ctx: Ctx, e: Expr): Value = reduce(ctx, operand(ctx, e))
+
+    private fun isMany(o: Any) = (o is AreaRef && !o.area.isCell) || (o is Grid && o.size > 1)
+
+    private inline fun each(ctx: Ctx, o: Any, f: (Value) -> Value): Any {
+        if (!isMany(o) || (!ctx.array && o !is Grid)) return f(reduce(ctx, o))
+        val g = grid(ctx, o)
+        return Grid.of(g.rows, g.cols) { r, c -> f(g[r, c]) }
+    }
+
+    private fun binary(ctx: Ctx, e: Expr.Binary): Any {
+        // A long sum is a deep tree that leans to the left; walking down it in a loop spares the stack.
+        var left: Expr = e
+        val steps = ArrayList<Expr.Binary>()
+        while (left is Expr.Binary) { steps += left; left = left.left }
+        var acc = operand(ctx, left)
+        for (i in steps.indices.reversed()) {
+            val right = operand(ctx, steps[i].right)
+            acc = combine(ctx, steps[i].op, acc, right)
+        }
+        return acc
+    }
+
+    private fun combine(ctx: Ctx, op: String, l: Any, r: Any): Any {
+        val arrays = (isMany(l) || isMany(r)) && (ctx.array || l is Grid || r is Grid)
+        if (!arrays) return binary(op, reduce(ctx, l), reduce(ctx, r))
+        val a = grid(ctx, if (l is AreaRef || l is Grid) l else reduce(ctx, l))
+        val b = grid(ctx, if (r is AreaRef || r is Grid) r else reduce(ctx, r))
+        return Grid.of(max(a.rows, b.rows), max(a.cols, b.cols)) { row, col -> binary(op, a[row, col], b[row, col]) }
+    }
+
+    internal fun binary(op: String, l: Value, r: Value): Value {
         if (l is Value.Err) return l
         if (r is Value.Err) return r
-        return when (e.op) {
+        return when (op) {
             "&" -> Value.Text(text(l) + text(r))
             "=", "<>", "<", ">", "<=", ">=" -> {
                 val c = compare(l, r)
                 Value.Bool(
-                    when (e.op) {
+                    when (op) {
                         "=" -> c == 0
                         "<>" -> c != 0
                         "<" -> c < 0
@@ -138,455 +651,122 @@ class FormulaEngine(
                 )
             }
             else -> {
-                val a = num(l)
-                val b = num(r)
-                if (a !is Value.Num) return a
-                if (b !is Value.Num) return b
+                val a = num(l) as? Value.Num ?: return num(l)
+                val b = num(r) as? Value.Num ?: return num(r)
                 val x = a.v
                 val y = b.v
-                when (e.op) {
-                    "+" -> Value.Num(x + y)
-                    "-" -> Value.Num(x - y)
+                when (op) {
+                    "+" -> Value.Num(settled(x + y, x, y))
+                    "-" -> Value.Num(settled(x - y, x, y))
                     "*" -> Value.Num(x * y)
                     "/" -> if (y == 0.0) Value.Err(DIV0) else Value.Num(x / y)
-                    "^" -> x.pow(y).let { if (it.isNaN()) Value.Err(NUM) else Value.Num(it) }
+                    "^" -> if (x == 0.0 && y == 0.0) Value.Err(NUM) else if (x == 0.0 && y < 0) Value.Err(DIV0) else x.pow(y).let { if (it.isNaN() || it.isInfinite()) Value.Err(NUM) else Value.Num(it) }
                     else -> Value.Err(VALUE)
                 }
             }
         }
     }
 
-    private fun compare(a: Value, b: Value): Int {
+    /** What is left of two numbers that only differ by rounding is nothing: `0.1+0.2-0.3` is 0. */
+    private fun settled(result: Double, x: Double, y: Double): Double =
+        if (result != 0.0 && abs(result) < max(abs(x), abs(y)) * 3e-16) 0.0 else result
+
+    private val collator = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
+
+    /** Text without the difference between small and capital letters. */
+    internal fun fold(s: String): String = buildString(s.length) { for (c in s) append(c.uppercaseChar().lowercaseChar()) }
+
+    internal fun sameText(a: String, b: String): Boolean = a.equals(b, ignoreCase = true)
+
+    internal fun compare(a: Value, b: Value): Int {
         fun rank(v: Value) = when (v) {
             is Value.Num, Value.Empty -> 0
             is Value.Text -> 1
             is Value.Bool -> 2
             is Value.Err -> 3
         }
-        // Empty compares equal to both 0 and "".
-        if (a == Value.Empty && b is Value.Text) return "".compareTo(b.v, ignoreCase = true)
-        if (b == Value.Empty && a is Value.Text) return a.v.compareTo("", ignoreCase = true)
+        // Empty is equal to 0, to "" and to FALSE.
+        if (a == Value.Empty && b is Value.Text) return if (b.v.isEmpty()) 0 else -1
+        if (b == Value.Empty && a is Value.Text) return if (a.v.isEmpty()) 0 else 1
+        if (a == Value.Empty && b is Value.Bool) return if (b.v) -1 else 0
+        if (b == Value.Empty && a is Value.Bool) return if (a.v) 1 else 0
         val ra = rank(a)
         val rb = rank(b)
         if (ra != rb) return ra.compareTo(rb)
         return when (a) {
-            is Value.Num, Value.Empty -> toDouble(a).compareTo(toDouble(b))
-            is Value.Text -> a.v.compareTo((b as Value.Text).v, ignoreCase = true)
+            is Value.Num, Value.Empty -> {
+                val x = (a as? Value.Num)?.v ?: 0.0
+                val y = (b as? Value.Num)?.v ?: 0.0
+                if (x == y || abs(x - y) <= max(abs(x), abs(y)) * 5e-16) 0 else x.compareTo(y)
+            }
+            is Value.Text -> {
+                val y = (b as Value.Text).v
+                if (sameText(a.v, y)) 0 else collator.compare(a.v, y).let { if (it != 0) it else a.v.compareTo(y, ignoreCase = true) }
+            }
             is Value.Bool -> a.v.compareTo((b as Value.Bool).v)
             else -> 0
         }
     }
 
-    private fun toDouble(v: Value) = (v as? Value.Num)?.v ?: 0.0
-
-    // --- functions --------------------------------------------------------------------
-
-    private fun call(sheet: Sheet, e: Expr.Call): Value {
-        val name = ALIASES[e.name.replace('İ', 'I')] ?: e.name
-        val args = e.args
-        fun arg(i: Int): Value = if (i < args.size) scalar(sheet, args[i]) else Value.Empty
-        fun numArg(i: Int): Value = num(arg(i))
-
-        return when (name) {
-            "SUM" -> aggregate(sheet, args) { it.sum() }
-            "AVERAGE" -> aggregate(sheet, args) { if (it.isEmpty()) null else it.average() }
-            "MIN" -> aggregate(sheet, args) { it.minOrNull() ?: 0.0 }
-            "MAX" -> aggregate(sheet, args) { it.maxOrNull() ?: 0.0 }
-            "PRODUCT" -> aggregate(sheet, args) { l -> l.fold(1.0) { a, b -> a * b } }
-            "COUNT" -> Value.Num(flatten(sheet, args).count { it is Value.Num }.toDouble())
-            "COUNTA" -> Value.Num(flatten(sheet, args).count { it != Value.Empty }.toDouble())
-            "COUNTBLANK" -> Value.Num(flattenAll(sheet, args).count { it == Value.Empty || (it is Value.Text && it.v.isEmpty()) }.toDouble())
-            "IF" -> {
-                val cond = truthy(arg(0))
-                when {
-                    cond is Value.Err -> cond
-                    (cond as Value.Bool).v -> if (args.size > 1) arg(1) else Value.Bool(true)
-                    else -> if (args.size > 2) arg(2) else Value.Bool(false)
-                }
-            }
-            "IFERROR" -> arg(0).let { if (it is Value.Err) arg(1) else it }
-            "AND", "OR" -> {
-                val bools = flatten(sheet, args).filter { it != Value.Empty && it !is Value.Text }.map { truthy(it) }
-                bools.firstOrNull { it is Value.Err }
-                    ?: if (bools.isEmpty()) Value.Err(VALUE)
-                    else Value.Bool(
-                        if (name == "AND") bools.all { (it as Value.Bool).v } else bools.any { (it as Value.Bool).v },
-                    )
-            }
-            "NOT" -> truthy(arg(0)).let { if (it is Value.Bool) Value.Bool(!it.v) else it }
-            "ROUND", "ROUNDUP", "ROUNDDOWN" -> {
-                val x = numArg(0); if (x !is Value.Num) return x
-                val d = if (args.size > 1) numArg(1) else Value.Num(0.0); if (d !is Value.Num) return d
-                val mode = when (name) {
-                    "ROUND" -> RoundingMode.HALF_UP
-                    "ROUNDUP" -> RoundingMode.UP
-                    else -> RoundingMode.DOWN
-                }
-                Value.Num(BigDecimal.valueOf(x.v).setScale(d.v.toInt(), mode).toDouble())
-            }
-            "ABS" -> unaryNum(numArg(0)) { abs(it) }
-            "INT" -> unaryNum(numArg(0)) { floor(it) }
-            "SQRT" -> numArg(0).let { if (it is Value.Num && it.v < 0) Value.Err(NUM) else unaryNum(it) { v -> sqrt(v) } }
-            "POWER" -> {
-                val a = numArg(0); val b = numArg(1)
-                if (a !is Value.Num) a else if (b !is Value.Num) b else Value.Num(a.v.pow(b.v))
-            }
-            "MOD" -> {
-                val a = numArg(0); val b = numArg(1)
-                when {
-                    a !is Value.Num -> a
-                    b !is Value.Num -> b
-                    b.v == 0.0 -> Value.Err(DIV0)
-                    else -> Value.Num(a.v - b.v * floor(a.v / b.v))
-                }
-            }
-            "PI" -> Value.Num(Math.PI)
-            "CONCAT", "CONCATENATE" -> {
-                val parts = flattenAll(sheet, args)
-                parts.firstOrNull { it is Value.Err } ?: Value.Text(parts.joinToString("") { text(it) })
-            }
-            "LEN" -> arg(0).let { if (it is Value.Err) it else Value.Num(text(it).length.toDouble()) }
-            "UPPER" -> textFn(arg(0)) { it.uppercase() }
-            "LOWER" -> textFn(arg(0)) { it.lowercase() }
-            "TRIM" -> textFn(arg(0)) { it.trim().replace(Regex(" +"), " ") }
-            "LEFT", "RIGHT" -> {
-                val s = arg(0); if (s is Value.Err) return s
-                val n = if (args.size > 1) numArg(1) else Value.Num(1.0); if (n !is Value.Num) return n
-                val str = text(s)
-                val k = n.v.toInt().coerceIn(0, str.length)
-                Value.Text(if (name == "LEFT") str.take(k) else str.takeLast(k))
-            }
-            "MID" -> {
-                val s = arg(0); if (s is Value.Err) return s
-                val start = numArg(1); if (start !is Value.Num) return start
-                val len = numArg(2); if (len !is Value.Num) return len
-                val str = text(s)
-                val from = (start.v.toInt() - 1).coerceAtLeast(0)
-                if (from >= str.length) Value.Text("") else Value.Text(str.substring(from, minOf(str.length, from + len.v.toInt().coerceAtLeast(0))))
-            }
-            "SUMIF", "COUNTIF", "AVERAGEIF" -> conditional(sheet, name, args)
-            "SUMIFS", "COUNTIFS", "AVERAGEIFS" -> multiConditional(sheet, name, args)
-            "IFS" -> {
-                var i = 0
-                while (i + 1 < args.size) {
-                    when (val c = truthy(arg(i))) {
-                        is Value.Err -> return c
-                        is Value.Bool -> if (c.v) return arg(i + 1)
-                        else -> {}
-                    }
-                    i += 2
-                }
-                Value.Err(NA)
-            }
-            "VLOOKUP", "HLOOKUP" -> lookup(sheet, args, vertical = name == "VLOOKUP")
-            "INDEX" -> {
-                val range = eval(sheet, args.getOrNull(0) ?: return Value.Err(VALUE)) as? Range ?: return Value.Err(VALUE)
-                val rows = range.to.row - range.from.row + 1
-                val cols = range.to.col - range.from.col + 1
-                var r = (numArg(1) as? Value.Num)?.v?.toInt() ?: return Value.Err(VALUE)
-                var c = if (args.size > 2) (numArg(2) as? Value.Num)?.v?.toInt() ?: return Value.Err(VALUE) else 1
-                // A single row range takes the column from the first index, like Excel.
-                if (rows == 1 && args.size == 2) { c = r; r = 1 }
-                if (r !in 1..rows || c !in 1..cols) Value.Err(REF)
-                else value(range.sheet, CellRef(range.from.row + r - 1, range.from.col + c - 1))
-            }
-            "MATCH" -> {
-                val target = arg(0)
-                val range = eval(sheet, args.getOrNull(1) ?: return Value.Err(VALUE)) as? Range ?: return Value.Err(VALUE)
-                val type = if (args.size > 2) ((numArg(2) as? Value.Num)?.v?.toInt() ?: 1) else 1
-                val cells = rangeCells(range)
-                val idx = when (type) {
-                    0 -> cells.indexOfFirst { matches(it, target) }
-                    1 -> cells.indexOfLast { it != Value.Empty && compare(it, target) <= 0 }
-                    else -> cells.indexOfLast { it != Value.Empty && compare(it, target) >= 0 }
-                }
-                if (idx < 0) Value.Err(NA) else Value.Num(idx + 1.0)
-            }
-            "XLOOKUP" -> {
-                val target = arg(0)
-                val look = eval(sheet, args.getOrNull(1) ?: return Value.Err(VALUE)) as? Range ?: return Value.Err(VALUE)
-                val ret = eval(sheet, args.getOrNull(2) ?: return Value.Err(VALUE)) as? Range ?: return Value.Err(VALUE)
-                val idx = rangeCells(look).indexOfFirst { matches(it, target) }
-                when {
-                    idx >= 0 -> rangeCells(ret).getOrNull(idx) ?: Value.Err(REF)
-                    args.size > 3 -> arg(3)
-                    else -> Value.Err(NA)
-                }
-            }
-            "TODAY" -> Value.Num(serial(clock().toLocalDate().atStartOfDay()).let { kotlin.math.floor(it) })
-            "NOW" -> Value.Num(serial(clock()))
-            "DATE" -> {
-                val y = numArg(0); val m = numArg(1); val d = numArg(2)
-                if (y !is Value.Num) return y; if (m !is Value.Num) return m; if (d !is Value.Num) return d
-                val date = java.time.LocalDate.of(y.v.toInt(), 1, 1).plusMonths(m.v.toLong() - 1).plusDays(d.v.toLong() - 1)
-                Value.Num(serial(date.atStartOfDay()))
-            }
-            "YEAR", "MONTH", "DAY", "WEEKDAY" -> {
-                val date = dateArg(arg(0)) ?: return Value.Err(VALUE)
-                Value.Num(
-                    when (name) {
-                        "YEAR" -> date.year
-                        "MONTH" -> date.monthValue
-                        "DAY" -> date.dayOfMonth
-                        else -> {
-                            val type = if (args.size > 1) ((numArg(1) as? Value.Num)?.v?.toInt() ?: 1) else 1
-                            val iso = date.dayOfWeek.value // Monday = 1 … Sunday = 7
-                            when (type) {
-                                2 -> iso
-                                3 -> iso - 1
-                                else -> iso % 7 + 1 // Sunday = 1
-                            }
-                        }
-                    }.toDouble(),
-                )
-            }
-            "DATEDIF" -> {
-                val a = dateArg(arg(0)) ?: return Value.Err(VALUE)
-                val b = dateArg(arg(1)) ?: return Value.Err(VALUE)
-                if (b.isBefore(a)) return Value.Err(NUM)
-                val unit = text(arg(2)).uppercase(Locale.ROOT)
-                Value.Num(
-                    when (unit) {
-                        "Y" -> java.time.temporal.ChronoUnit.YEARS.between(a, b)
-                        "M" -> java.time.temporal.ChronoUnit.MONTHS.between(a, b)
-                        "D" -> java.time.temporal.ChronoUnit.DAYS.between(a, b)
-                        "YM" -> java.time.temporal.ChronoUnit.MONTHS.between(a, b) % 12
-                        "MD" -> java.time.Period.between(a, b).days.toLong()
-                        "YD" -> java.time.temporal.ChronoUnit.DAYS.between(a.withYear(b.year).let { if (it.isAfter(b)) it.minusYears(1) else it }, b)
-                        else -> return Value.Err(NUM)
-                    }.toDouble(),
-                )
-            }
-            "TEXT" -> {
-                val v = arg(0); if (v is Value.Err) return v
-                val fmt = text(arg(1))
-                val n = num(v)
-                if (n is Value.Num) Value.Text(com.office.core.sheet.NumberFormat.format(n.v, fmt)) else Value.Text(text(v))
-            }
-            "VALUE" -> {
-                val v = arg(0)
-                when (v) {
-                    is Value.Num -> v
-                    is Value.Err -> v
-                    else -> {
-                        val t = text(v)
-                        parseNumber(t)?.let { Value.Num(it) }
-                            ?: com.office.core.sheet.NumberFormat.parseInput(t)?.let { Value.Num(it.first) }
-                            ?: Value.Err(VALUE)
-                    }
-                }
-            }
-            "MEDIAN" -> aggregate(sheet, args) { l ->
-                if (l.isEmpty()) null else l.sorted().let { s -> if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2 }
-            }
-            "STDEV" -> aggregate(sheet, args) { l ->
-                if (l.size < 2) null else { val m = l.average(); sqrt(l.sumOf { (it - m) * (it - m) } / (l.size - 1)) }
-            }
-            else -> Value.Err(NAME)
-        }
-    }
-
-    private fun conditional(sheet: Sheet, name: String, args: List<Expr>): Value {
-        if (args.size < 2) return Value.Err(VALUE)
-        val range = eval(sheet, args[0]) as? Range ?: return Value.Err(VALUE)
-        val criterion = scalar(sheet, args[1])
-        val sumRange = if (args.size > 2) eval(sheet, args[2]) as? Range ?: return Value.Err(VALUE) else range
-        val matcher = criteria(criterion)
-        var total = 0.0
-        var count = 0
-        val lastRow = minOf(range.to.row, range.sheet.maxRow)
-        for (r in range.from.row..lastRow) for (c in range.from.col..range.to.col) {
-            val v = value(range.sheet, CellRef(r, c))
-            if (!matcher(v)) continue
-            count++
-            val target = value(sumRange.sheet, CellRef(sumRange.from.row + (r - range.from.row), sumRange.from.col + (c - range.from.col)))
-            if (target is Value.Num) total += target.v
-        }
-        return when (name) {
-            "COUNTIF" -> Value.Num(count.toDouble())
-            "SUMIF" -> Value.Num(total)
-            else -> if (count == 0) Value.Err(DIV0) else Value.Num(total / count)
-        }
-    }
-
-    private fun rangeCells(r: Range): List<Value> {
-        val out = ArrayList<Value>()
-        for (row in r.from.row..r.to.row.coerceAtMost(maxOf(r.from.row, r.sheet.maxRow)))
-            for (col in r.from.col..r.to.col.coerceAtMost(maxOf(r.from.col, r.sheet.maxCol)))
-                out += value(r.sheet, CellRef(row, col))
-        return out
-    }
-
-    /** Exact match used by lookups; text compares without case, and wildcards * ? are allowed. */
-    private fun matches(cell: Value, target: Value): Boolean {
-        if (target is Value.Text && (target.v.contains('*') || target.v.contains('?'))) return criteria(target)(cell)
-        if (cell == Value.Empty) return target == Value.Empty
-        return compare(cell, target) == 0
-    }
-
-    private fun lookup(sheet: Sheet, args: List<Expr>, vertical: Boolean): Value {
-        if (args.size < 3) return Value.Err(VALUE)
-        val target = scalar(sheet, args[0])
-        if (target is Value.Err) return target
-        val table = eval(sheet, args[1]) as? Range ?: return Value.Err(VALUE)
-        val index = (num(scalar(sheet, args[2])) as? Value.Num)?.v?.toInt() ?: return Value.Err(VALUE)
-        val approximate = if (args.size > 3) (truthy(scalar(sheet, args[3])) as? Value.Bool)?.v ?: true else true
-        val span = if (vertical) table.to.col - table.from.col + 1 else table.to.row - table.from.row + 1
-        if (index < 1 || index > span) return Value.Err(REF)
-        val count = if (vertical) minOf(table.to.row, table.sheet.maxRow) - table.from.row + 1 else minOf(table.to.col, table.sheet.maxCol) - table.from.col + 1
-        fun keyAt(i: Int) = value(table.sheet, if (vertical) CellRef(table.from.row + i, table.from.col) else CellRef(table.from.row, table.from.col + i))
-        var found = -1
-        for (i in 0 until count) {
-            val k = keyAt(i)
-            if (approximate) {
-                if (k == Value.Empty) continue
-                if (compare(k, target) <= 0) found = i else break
-            } else if (matches(k, target)) { found = i; break }
-        }
-        if (found < 0) return Value.Err(NA)
-        return value(table.sheet, if (vertical) CellRef(table.from.row + found, table.from.col + index - 1) else CellRef(table.from.row + index - 1, table.from.col + found))
-    }
-
-    private fun multiConditional(sheet: Sheet, name: String, args: List<Expr>): Value {
-        val hasTarget = name != "COUNTIFS"
-        val target = if (hasTarget) eval(sheet, args.getOrNull(0) ?: return Value.Err(VALUE)) as? Range ?: return Value.Err(VALUE) else null
-        val pairs = (if (hasTarget) args.drop(1) else args).chunked(2)
-        if (pairs.isEmpty() || pairs.any { it.size != 2 }) return Value.Err(VALUE)
-        val conditions = pairs.map { (r, c) -> (eval(sheet, r) as? Range ?: return Value.Err(VALUE)) to criteria(scalar(sheet, c)) }
-        val first = conditions[0].first
-        val rows = first.to.row - first.from.row + 1
-        val cols = first.to.col - first.from.col + 1
-        val lastRow = minOf(rows - 1, maxOf(0, first.sheet.maxRow - first.from.row))
-        var sum = 0.0
-        var count = 0
-        for (dr in 0..lastRow) for (dc in 0 until cols) {
-            val ok = conditions.all { (range, test) -> test(value(range.sheet, CellRef(range.from.row + dr, range.from.col + dc))) }
-            if (!ok) continue
-            count++
-            if (target != null) {
-                val v = value(target.sheet, CellRef(target.from.row + dr, target.from.col + dc))
-                if (v is Value.Num) sum += v.v
-            }
-        }
-        return when (name) {
-            "COUNTIFS" -> Value.Num(count.toDouble())
-            "SUMIFS" -> Value.Num(sum)
-            else -> if (count == 0) Value.Err(DIV0) else Value.Num(sum / count)
-        }
-    }
-
-    private fun serial(dt: java.time.LocalDateTime): Double {
-        val base = java.time.LocalDateTime.of(1899, 12, 30, 0, 0)
-        return java.time.Duration.between(base, dt).seconds / 86400.0
-    }
-
-    private fun dateArg(v: Value): java.time.LocalDate? = when (v) {
-        is Value.Num -> java.time.LocalDate.of(1899, 12, 30).plusDays(kotlin.math.floor(v.v).toLong())
-        is Value.Text -> com.office.core.sheet.NumberFormat.parseInput(v.v)?.let { java.time.LocalDate.of(1899, 12, 30).plusDays(it.first.toLong()) }
-        else -> null
-    }
-
-    private fun criteria(c: Value): (Value) -> Boolean {
-        if (c is Value.Num) return { it is Value.Num && it.v == c.v }
-        if (c is Value.Bool) return { it is Value.Bool && it.v == c.v }
-        val s = text(c)
-        val ops = listOf("<=", ">=", "<>", "<", ">", "=")
-        val op = ops.firstOrNull { s.startsWith(it) }
-        val operand = if (op != null) s.substring(op.length) else s
-        val opNum = parseNumber(operand)
-        return { v ->
-            val cmp: Int? = if (opNum != null) (v as? Value.Num)?.v?.compareTo(opNum)
-            else if (operand.contains('*') || operand.contains('?')) {
-                val regex = Regex(
-                    operand.map { ch ->
-                        when (ch) {
-                            '*' -> ".*"
-                            '?' -> "."
-                            else -> Regex.escape(ch.toString())
-                        }
-                    }.joinToString(""),
-                    RegexOption.IGNORE_CASE,
-                )
-                if (regex.matches(text(v))) 0 else 1
-            } else text(v).compareTo(operand, ignoreCase = true)
-            when (op) {
-                null, "=" -> cmp == 0
-                "<>" -> cmp != 0
-                "<" -> cmp != null && cmp < 0
-                ">" -> cmp != null && cmp > 0
-                "<=" -> cmp != null && cmp <= 0
-                else -> cmp != null && cmp >= 0
+    private fun call(ctx: Ctx, e: Expr.Call): Any {
+        val name = ALIASES[key(e.name)] ?: e.name
+        val fn = Functions.all[name] ?: throw NotSupported(name)
+        if (e.args.size < fn.min || e.args.size > fn.max) throw Fault(VALUE)
+        if (!fn.scalar) return fn.run(Args(this, ctx, e.args, null))
+        // A function of single values is worked out for each value of an area when the formula calculates with arrays.
+        val given = e.args.map { if (it is Expr.Missing) Value.Empty else operand(ctx, it) }
+        val many = given.any { isMany(it) && (ctx.array || it is Grid) }
+        if (!many) return fn.run(Args(this, ctx, e.args, given.map { reduce(ctx, it) }))
+        val grids = given.map { grid(ctx, it) }
+        return Grid.of(grids.maxOf { it.rows }, grids.maxOf { it.cols }) { r, c ->
+            try {
+                reduce(ctx, fn.run(Args(this, ctx, e.args, grids.map { it[r, c] })))
+            } catch (f: Fault) {
+                Value.Err(f.code)
             }
         }
     }
-
-    private inline fun aggregate(sheet: Sheet, args: List<Expr>, f: (List<Double>) -> Double?): Value {
-        val nums = ArrayList<Double>()
-        for (a in args) {
-            when (val v = eval(sheet, a)) {
-                is Range -> for (x in v.values()) {
-                    when (x) {
-                        is Value.Num -> nums += x.v
-                        is Value.Err -> return x
-                        else -> {} // text and blanks inside ranges are ignored, like Excel
-                    }
-                }
-                is Value -> when (val n = num(v)) {
-                    is Value.Num -> nums += n.v
-                    is Value.Err -> return n
-                    else -> {}
-                }
-            }
-        }
-        return f(nums)?.let { Value.Num(it) } ?: Value.Err(DIV0)
-    }
-
-    /** Non-empty values from ranges plus scalar arguments. */
-    private fun flatten(sheet: Sheet, args: List<Expr>): List<Value> = flattenAll(sheet, args)
-
-    private fun flattenAll(sheet: Sheet, args: List<Expr>): List<Value> {
-        val out = ArrayList<Value>()
-        for (a in args) {
-            when (val v = eval(sheet, a)) {
-                is Range -> {
-                    // Include blanks inside the declared range for COUNTBLANK.
-                    for (r in v.from.row..v.to.row.coerceAtMost(maxOf(v.from.row, v.sheet.maxRow)))
-                        for (c in v.from.col..v.to.col.coerceAtMost(maxOf(v.from.col, v.sheet.maxCol)))
-                            out += value(v.sheet, CellRef(r, c))
-                }
-                is Value -> out += v
-            }
-        }
-        return out
-    }
-
-    private inline fun unaryNum(v: Value, f: (Double) -> Double): Value = if (v is Value.Num) Value.Num(f(v.v)) else v
-
-    private inline fun textFn(v: Value, f: (String) -> String): Value = if (v is Value.Err) v else Value.Text(f(text(v)))
 
     // --- coercion -------------------------------------------------------------------
 
-    private fun num(v: Value): Value = when (v) {
+    internal fun num(v: Value): Value = when (v) {
         is Value.Num -> v
         is Value.Bool -> Value.Num(if (v.v) 1.0 else 0.0)
         Value.Empty -> Value.Num(0.0)
-        is Value.Text -> parseNumber(v.v)?.let { Value.Num(it) } ?: Value.Err(VALUE)
+        is Value.Text -> number(v.v)?.let { Value.Num(it) } ?: Value.Err(VALUE)
         is Value.Err -> v
     }
 
-    private fun truthy(v: Value): Value = when (v) {
+    /** A number, date, time or percentage written as text. */
+    internal fun number(text: String): Double? =
+        parseNumber(text) ?: NumberFormat.parseInput(text, locale)?.let { (n, format) -> if (NumberFormat.isDate(format) && n >= 1) n - workbook.dateOffset else n }
+
+    internal fun truthy(v: Value): Value = when (v) {
         is Value.Bool -> v
         is Value.Num -> Value.Bool(v.v != 0.0)
         Value.Empty -> Value.Bool(false)
         is Value.Text -> when (v.v.uppercase(Locale.ROOT)) {
-            "TRUE" -> Value.Bool(true)
-            "FALSE" -> Value.Bool(false)
+            "TRUE", "DOĞRU" -> Value.Bool(true)
+            "FALSE", "YANLIŞ" -> Value.Bool(false)
             else -> Value.Err(VALUE)
         }
         is Value.Err -> v
     }
 
-    private fun text(v: Value): String = v.display()
+    internal fun text(v: Value): String = if (v is Value.Num) Value.plain(v.v) else v.display()
+
+    /** The day a stored number stands for. */
+    internal fun date(serial: Double): LocalDate {
+        val days = floor(serial + 1e-9).toLong() + workbook.dateOffset
+        if (days < 0 || days > 2_958_465) throw Fault(NUM)
+        // Excel counts a 29 February 1900 that never was, so the days before it are one off.
+        return EPOCH.plusDays(if (days in 1..59) days + 1 else days)
+    }
+
+    internal fun serial(date: LocalDate): Double {
+        val days = date.toEpochDay() - EPOCH.toEpochDay()
+        return ((if (days in 1..60) days - 1 else days) - workbook.dateOffset).toDouble()
+    }
 
     companion object {
         const val DIV0 = "#DIV/0!"
@@ -596,60 +776,88 @@ class FormulaEngine(
         const val NUM = "#NUM!"
         const val CYCLE = "#CYCLE!"
         const val NA = "#N/A"
+        const val SPILL = "#SPILL!"
+        const val CALC = "#CALC!"
+        /** The formula cannot be read at all. */
+        const val ERROR = "#ERROR!"
+
+        private const val MAX_DEPTH = 48
+        private val UNKNOWN_NAME = Value.Err(NAME)
+        private val CIRCLE = Value.Err(CYCLE)
+        private val EPOCH = LocalDate.of(1899, 12, 30)
+
+        /** Their result depends on more than the cells they mention. */
+        private val VOLATILE = setOf(
+            "TODAY", "NOW", "RAND", "RANDBETWEEN", "OFFSET", "INDIRECT", "ROW", "COLUMN", "ROWS", "COLUMNS", "FORMULATEXT", "ISFORMULA",
+        )
+        private val VOLATILE_WORD = Regex("(?i)\\b(TODAY|NOW|RAND|RANDBETWEEN|OFFSET|INDIRECT|BUGÜN|ŞİMDİ)\\(")
+
+        internal fun key(name: String) = name.replace('İ', 'I')
 
         /** Turkish Excel function names mapped to their English equivalents. */
-        val ALIASES = mapOf(
-            "TOPLA" to "SUM", "ORTALAMA" to "AVERAGE", "MİN" to "MIN", "MAK" to "MAX",
-            "ÇARPIM" to "PRODUCT", "BAĞ_DEĞ_SAY" to "COUNT", "BAĞ_DEĞ_DOLU_SAY" to "COUNTA",
-            "BOŞLUKSAY" to "COUNTBLANK", "EĞER" to "IF", "EĞERHATA" to "IFERROR", "VE" to "AND",
-            "YADA" to "OR", "DEĞİL" to "NOT", "YUVARLA" to "ROUND", "YUKARIYUVARLA" to "ROUNDUP",
-            "AŞAĞIYUVARLA" to "ROUNDDOWN", "MUTLAK" to "ABS", "TAMSAYI" to "INT", "KAREKÖK" to "SQRT",
-            "KUVVET" to "POWER", "BİRLEŞTİR" to "CONCATENATE", "UZUNLUK" to "LEN", "BÜYÜKHARF" to "UPPER",
-            "KÜÇÜKHARF" to "LOWER", "KIRP" to "TRIM", "SOLDAN" to "LEFT", "SAĞDAN" to "RIGHT",
-            "PARÇAAL" to "MID", "ETOPLA" to "SUMIF", "EĞERSAY" to "COUNTIF", "EĞERORTALAMA" to "AVERAGEIF",
-            "DÜŞEYARA" to "VLOOKUP", "YATAYARA" to "HLOOKUP", "İNDİS" to "INDEX", "KAÇINCI" to "MATCH",
-            "ÇAPRAZARA" to "XLOOKUP", "BUGÜN" to "TODAY", "ŞİMDİ" to "NOW", "TARİH" to "DATE", "YIL" to "YEAR",
-            "AY" to "MONTH", "GÜN" to "DAY", "HAFTANINGÜNÜ" to "WEEKDAY", "ETARİHLİ" to "DATEDIF",
-            "METNEÇEVİR" to "TEXT", "SAYIYAÇEVİR" to "VALUE", "ÇOKETOPLA" to "SUMIFS", "ÇOKEĞERSAY" to "COUNTIFS",
-            "ÇOKEĞERORTALAMA" to "AVERAGEIFS", "ÇOKEĞER" to "IFS", "ORTANCA" to "MEDIAN", "STDSAPMA" to "STDEV",
-        ).mapKeys { it.key.replace('İ', 'I') }
+        val ALIASES: Map<String, String> = FunctionNames.TURKISH.entries.associate { (english, turkish) -> key(turkish) to english } +
+            FunctionNames.OLD_TURKISH.mapKeys { key(it.key) }
 
+        /** Functions offered in the editor's menu. */
         val FUNCTIONS = listOf(
             "SUM", "AVERAGE", "MIN", "MAX", "PRODUCT", "COUNT", "COUNTA", "COUNTBLANK", "IF", "IFERROR",
             "AND", "OR", "NOT", "ROUND", "ROUNDUP", "ROUNDDOWN", "ABS", "INT", "SQRT", "POWER", "MOD", "PI",
-            "CONCAT", "CONCATENATE", "LEN", "UPPER", "LOWER", "TRIM", "LEFT", "RIGHT", "MID",
-            "SUMIF", "COUNTIF", "AVERAGEIF", "SUMIFS", "COUNTIFS", "AVERAGEIFS", "IFS",
+            "CONCAT", "TEXTJOIN", "LEN", "UPPER", "LOWER", "PROPER", "TRIM", "LEFT", "RIGHT", "MID", "FIND", "SUBSTITUTE",
+            "SUMIF", "COUNTIF", "AVERAGEIF", "SUMIFS", "COUNTIFS", "AVERAGEIFS", "SUMPRODUCT", "IFS", "SWITCH",
             "VLOOKUP", "HLOOKUP", "INDEX", "MATCH", "XLOOKUP", "TODAY", "NOW", "DATE", "YEAR", "MONTH", "DAY",
-            "WEEKDAY", "DATEDIF", "TEXT", "VALUE", "MEDIAN", "STDEV",
+            "WEEKDAY", "DATEDIF", "EDATE", "EOMONTH", "NETWORKDAYS", "TEXT", "VALUE", "MEDIAN", "STDEV", "LARGE", "SMALL", "RANK", "PMT",
         )
 
-        private val decimalComma = Regex("^-?\\d+,\\d+$")
-        private val groupedComma = Regex("^-?\\d{1,3}(\\.\\d{3})+,\\d+$")
-        private val groupedDot = Regex("^-?\\d{1,3}(,\\d{3})+\\.\\d+$")
+        private val decimalComma = Regex("^[+-]?\\d+,\\d+$")
+        private val groupedComma = Regex("^[+-]?\\d{1,3}(\\.\\d{3})+,\\d+$")
+        private val groupedDot = Regex("^[+-]?\\d{1,3}(,\\d{3})+\\.\\d+$")
+        private val severalCommas = Regex("^[+-]?\\d{1,3}(,\\d{3}){2,}$")
+        private val severalDots = Regex("^[+-]?\\d{1,3}(\\.\\d{3}){2,}$")
+        private val oneComma = Regex("^[+-]?\\d{1,3},\\d{3}$")
+        private val decimalPoint = Regex("^[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?$")
 
         /**
          * Parses user-typed numbers: `12`, `-3.5`, `3,5` (Turkish decimal comma), `1.250,50` and `1,250.50`
-         * (thousands and decimals, as in CSV files), `1e3`, `45%`.
+         * (thousands and decimals, as in CSV files), `1e3`, `45%`. With [commaGroups], `1,250` is a thousand.
          */
-        fun parseNumber(s: String): Double? {
+        fun parseNumber(s: String, commaGroups: Boolean = false): Double? {
             val t = s.trim()
-            if (t.isEmpty()) return null
-            if (t.endsWith("%")) return parseNumber(t.dropLast(1))?.div(100)
-            if (decimalComma.matches(t)) return t.replace(',', '.').toDoubleOrNull()
-            if (groupedComma.matches(t)) return t.replace(".", "").replace(',', '.').toDoubleOrNull()
-            if (groupedDot.matches(t)) return t.replace(",", "").toDoubleOrNull()
-            if (t.any { it.isLetter() && it != 'e' && it != 'E' }) return null
-            return t.toDoubleOrNull()?.takeIf { !it.isNaN() && !it.isInfinite() }
+            if (t.isEmpty() || t.length > 400) return null
+            val c = t[t.length - 1]
+            if (c == '%') return parseNumber(t.dropLast(1), commaGroups)?.div(100)
+            if (c !in '0'..'9' && c != '.') return null
+            val plain = when {
+                decimalPoint.matches(t) -> t
+                commaGroups && oneComma.matches(t) -> t.replace(",", "")
+                decimalComma.matches(t) -> t.replace(',', '.')
+                groupedComma.matches(t) -> t.replace(".", "").replace(',', '.')
+                groupedDot.matches(t) || severalCommas.matches(t) -> t.replace(",", "")
+                severalDots.matches(t) -> t.replace(".", "")
+                else -> return null
+            }
+            return plain.toDoubleOrNull()?.takeIf { !it.isNaN() && !it.isInfinite() }
         }
 
-        fun literal(raw: String): Value {
+        private val ERRORS = setOf(
+            "#NULL!", DIV0, VALUE, REF, NAME, NUM, NA, "#GETTING_DATA", SPILL, CALC, "#FIELD!", "#BLOCKED!", "#CONNECT!",
+            "#UNKNOWN!", "#BUSY!", "#PYTHON!", "#EXTERNAL!", "#TIMEOUT!",
+        )
+
+        fun isError(text: String) = text in ERRORS
+
+        fun literal(raw: String, commaGroups: Boolean = false): Value {
             if (raw.startsWith("'")) return Value.Text(raw.substring(1))
-            parseNumber(raw)?.let { return Value.Num(it) }
-            return when (raw.uppercase(Locale.ROOT)) {
-                "TRUE" -> Value.Bool(true)
-                "FALSE" -> Value.Bool(false)
-                else -> if (raw.startsWith("#") && raw.endsWith("!") || raw == NAME || raw == "#N/A") Value.Err(raw) else Value.Text(raw)
+            parseNumber(raw, commaGroups)?.let { return Value.Num(it) }
+            return when {
+                raw.equals("TRUE", ignoreCase = true) -> Value.Bool(true)
+                raw.equals("FALSE", ignoreCase = true) -> Value.Bool(false)
+                raw.startsWith("#") && raw in ERRORS -> Value.Err(raw)
+                else -> Value.Text(raw)
             }
         }
+
+        /** [text] as cell content that is read back as text, with an apostrophe where it would be taken for something else. */
+        fun quoted(text: String): String =
+            if (text.startsWith("=") || text.startsWith("'") || literal(text) !is Value.Text) "'$text" else text
     }
 }

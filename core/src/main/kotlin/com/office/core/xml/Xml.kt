@@ -70,10 +70,15 @@ object XmlParser {
 
     fun parse(bytes: ByteArray): XmlElement = parse(decode(bytes))
 
-    fun parse(input: String): XmlElement {
-        val p = Parser(input)
-        return p.document()
-    }
+    fun parse(input: String): XmlElement = Parser(input, null, {}).document()
+
+    /**
+     * Hands every element called [localName] to [each] as soon as it is read and leaves it out of the result, so that
+     * a part with a million of them does not have to be in memory at once.
+     */
+    fun parse(bytes: ByteArray, localName: String, each: (XmlElement) -> Unit): XmlElement = Parser(decode(bytes), localName, each).document()
+
+    private val encoding = Regex("""^\s*<\?xml[^>]*?encoding\s*=\s*["']([A-Za-z0-9._-]+)["']""")
 
     private fun decode(bytes: ByteArray): String {
         // UTF-16 BOMs; OOXML is almost always UTF-8.
@@ -83,11 +88,18 @@ object XmlParser {
         }
         var start = 0
         if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) start = 3
-        return String(bytes, start, bytes.size - start, Charsets.UTF_8)
+        val declared = if (start > 0) null else encoding.find(String(bytes, 0, minOf(bytes.size, 200), Charsets.ISO_8859_1))?.groupValues?.get(1)
+        val charset = declared?.takeIf { !it.equals("utf-8", ignoreCase = true) && !it.startsWith("utf-16", ignoreCase = true) }
+            ?.let { runCatching { charset(it) }.getOrNull() } ?: Charsets.UTF_8
+        return String(bytes, start, bytes.size - start, charset)
     }
 
-    private class Parser(private val s: String) {
+    /** Deeper nesting than any real document has; a broken file must not exhaust the stack. */
+    private const val MAX_DEPTH = 700
+
+    private class Parser(private val s: String, private val single: String?, private val each: (XmlElement) -> Unit) {
         private var i = 0
+        private var depth = 0
 
         fun document(): XmlElement {
             skipProlog()
@@ -139,6 +151,11 @@ object XmlParser {
         }
 
         private fun element(): XmlElement {
+            if (++depth > MAX_DEPTH) throw XmlParseException("Nested too deeply")
+            return read().also { depth-- }
+        }
+
+        private fun read(): XmlElement {
             // at '<'
             i++
             val name = name()
@@ -163,7 +180,7 @@ object XmlParser {
                 if (i >= s.length || s[i] != '=') throw XmlParseException("Expected '=' after $attrName")
                 i++
                 skipWhitespace()
-                val quote = s[i]
+                val quote = if (i < s.length) s[i] else ' '
                 if (quote != '"' && quote != '\'') throw XmlParseException("Expected quote for $attrName")
                 i++
                 val end = s.indexOf(quote, i)
@@ -209,12 +226,16 @@ object XmlParser {
                     s.startsWith("<?", i) -> skipPast("?>")
                     else -> {
                         flushText()
-                        children += element()
+                        val child = element()
+                        if (single != null && child.localName == single) each(child) else children += child
                     }
                 }
             }
         }
     }
+
+    private fun character(code: Int?): String? =
+        if (code == null || code <= 0 || !Character.isValidCodePoint(code)) null else String(Character.toChars(code))
 
     fun unescape(raw: String): String {
         if (raw.indexOf('&') < 0) return raw
@@ -233,8 +254,8 @@ object XmlParser {
                         entity == "quot" -> "\""
                         entity == "apos" -> "'"
                         entity.startsWith("#x") || entity.startsWith("#X") ->
-                            entity.substring(2).toIntOrNull(16)?.let { String(Character.toChars(it)) }
-                        entity.startsWith("#") -> entity.substring(1).toIntOrNull()?.let { String(Character.toChars(it)) }
+                            character(entity.substring(2).toIntOrNull(16))
+                        entity.startsWith("#") -> character(entity.substring(1).toIntOrNull())
                         // A few HTML entities that e-books use without declaring them.
                         else -> HTML_ENTITIES[entity]
                     }
@@ -252,8 +273,8 @@ object XmlParser {
     }
 }
 
-/** Escapes text for use in XML content or attribute values; strips characters illegal in XML 1.0. */
-fun xmlEscape(text: String): String {
+/** Escapes text for use in XML content or, with [attribute], attribute values; strips characters illegal in XML 1.0. */
+fun xmlEscape(text: String, attribute: Boolean = false): String {
     val sb = StringBuilder(text.length + 16)
     for (c in text) {
         when (c) {
@@ -262,8 +283,29 @@ fun xmlEscape(text: String): String {
             '&' -> sb.append("&amp;")
             '"' -> sb.append("&quot;")
             '\'' -> sb.append("&apos;")
-            '\t', '\n', '\r' -> sb.append(c)
-            else -> if (c >= ' ') sb.append(c)
+            // Readers turn plain line breaks and tabs in attributes into spaces.
+            '\t' -> sb.append(if (attribute) "&#9;" else "\t")
+            '\n' -> sb.append(if (attribute) "&#10;" else "\n")
+            '\r' -> sb.append("&#13;")
+            else -> if (isXmlChar(c)) sb.append(c)
+        }
+    }
+    return sb.toString()
+}
+
+private fun isXmlChar(c: Char) = c >= ' ' && c != '\uFFFE' && c != '\uFFFF'
+
+/** Text content only needs <, > and & escaped; quotes are kept readable. */
+internal fun xmlEscapeText(text: String): String {
+    val sb = StringBuilder(text.length + 16)
+    for (c in text) {
+        when (c) {
+            '<' -> sb.append("&lt;")
+            '>' -> sb.append("&gt;")
+            '&' -> sb.append("&amp;")
+            '\t', '\n' -> sb.append(c)
+            '\r' -> sb.append("&#13;")
+            else -> if (isXmlChar(c)) sb.append(c)
         }
     }
     return sb.toString()

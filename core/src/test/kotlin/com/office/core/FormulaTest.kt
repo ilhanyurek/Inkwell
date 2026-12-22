@@ -3,6 +3,7 @@ package com.office.core
 import com.office.core.formula.FormulaEngine
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.Sheet
+import com.office.core.sheet.Value
 import com.office.core.sheet.Workbook
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -73,7 +74,7 @@ class FormulaTest {
 
     @Test fun unknownFunctionUsesCachedValue() {
         val (wb, s) = sheetOf("A1" to "=WEBSERVICE(\"x\")")
-        s.cachedValues[CellRef(0, 0)] = "hit"
+        s.cachedValues[CellRef(0, 0)] = Value.Text("hit")
         assertEquals("hit", FormulaEngine(wb).display(s, CellRef(0, 0)))
     }
 

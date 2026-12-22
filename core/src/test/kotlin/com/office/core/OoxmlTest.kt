@@ -75,8 +75,8 @@ class OoxmlTest {
         assertEquals("12", r1[CellRef(1, 1)])
         assertEquals("'007", r1[CellRef(2, 0)])
         assertEquals("=SUM(B2:B3)", r1[CellRef(3, 1)])
-        assertEquals("15.5", r1.cachedValues[CellRef(3, 1)])
-        assertEquals(20f, r1.columnWidths[0])
+        assertEquals(com.office.core.sheet.Value.Num(15.5), r1.cachedValues[CellRef(3, 1)])
+        assertEquals(20f, r1.columnWidth(0))
         assertEquals("=Satışlar!B4*2", read.sheets[1][CellRef(0, 0)])
     }
 

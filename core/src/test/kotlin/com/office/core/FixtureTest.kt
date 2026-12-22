@@ -81,14 +81,14 @@ class FixtureTest {
         assertEquals("good", v("B8"))
         assertEquals("3500", engine.display(wb.sheets[1], CellRef(0, 1)))
         assertEquals("=not a formula", engine.display(wb.sheets[1], CellRef(1, 1)).removePrefix("'"))
-        assertEquals(18f, sales.columnWidths[0])
+        assertEquals(18f, sales.columnWidth(0))
 
         // Formatting read from openpyxl's stylesheet.
         val header = sales.style(CellRef(0, 0))
         assertTrue(header.bold && header.fill == 0xFF2B59C3 && header.hAlign == HAlign.CENTER && header.border)
         assertEquals("dd.mm.yyyy", sales.style(CellRef.parse("E2")!!).numFmt)
         assertEquals("0.0%", sales.style(CellRef.parse("F2")!!).numFmt)
-        assertTrue(sales.extraXml.any { it.first == "mergeCells" } && sales.extraXml.any { it.first == "drawing" })
+        assertTrue(sales.merged.isNotEmpty() && sales.extraXml.any { it.first == "drawing" })
 
         // The bar chart drawn by openpyxl: one series (Units) over the product names.
         val chart = sales.charts.single()
@@ -102,7 +102,7 @@ class FixtureTest {
         sales.frozenRows = 1
         sales.frozenCols = 1
         sales[CellRef.parse("B2")!!] = "130"
-        sales.setStyle(CellRef.parse("A2")!!, sales.style(CellRef.parse("A2")!!).copy(italic = true, fontColor = 0xFFC00000).edited())
+        sales.setStyle(CellRef.parse("A2")!!, sales.style(CellRef.parse("A2")!!).copy(italic = true, fontColor = 0xFFC00000))
         sales.setStyle(CellRef.parse("D7")!!, CellStyle(numFmt = "#,##0.000", bold = true))
         sales[CellRef.parse("D7")!!] = "=D6/3"
         wb.sheets += Sheet("Added").also { it[CellRef(0, 0)] = "new sheet" }
