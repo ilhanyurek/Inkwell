@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -27,7 +28,15 @@ data class FolderEntry(
     val modified: Long,
     val canRename: Boolean,
     val canDelete: Boolean,
+    val mime: String? = null,
 )
+
+/** The name a renamed file gets: an ending that was left out comes back, because it says what the file is. */
+fun withEnding(old: String, typed: String): String {
+    val ending = old.substringAfterLast('.', "")
+    if (ending.isEmpty() || ending.length > 5 || ' ' in ending || typed.substringAfterLast('.', "").equals(ending, ignoreCase = true)) return typed
+    return if (FileKind.detect(typed, null) != null) typed else "$typed.$ending"
+}
 
 /** Folders the user granted access to (Storage Access Framework trees) and operations on their files. */
 class FolderStore(private val context: Context) {
@@ -52,22 +61,41 @@ class FolderStore(private val context: Context) {
             ?: uri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')
             ?: uri.toString()
 
+    /** What is in [folder], read with one question to its provider; fails when the folder cannot be read any more. */
     suspend fun list(folder: Uri): List<FolderEntry> = withContext(Dispatchers.IO) {
-        val dir = DocumentFile.fromTreeUri(context, folder) ?: return@withContext emptyList()
-        dir.listFiles().mapNotNull { f ->
-            val name = f.name ?: return@mapNotNull null
-            if (name.startsWith(".")) return@mapNotNull null
-            FolderEntry(
-                uri = f.uri,
-                name = name,
-                isDirectory = f.isDirectory,
-                kind = if (f.isDirectory) null else FileKind.detect(name, f.type),
-                size = f.length(),
-                modified = f.lastModified(),
-                canRename = f.canWrite(),
-                canDelete = f.canWrite(),
-            )
-        }.sortedWith(compareByDescending<FolderEntry> { it.isDirectory }.thenBy { it.name.lowercase() })
+        val id = runCatching { DocumentsContract.getDocumentId(folder) }.getOrElse { DocumentsContract.getTreeDocumentId(folder) }
+        val columns = arrayOf(
+            Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS,
+        )
+        val out = ArrayList<FolderEntry>()
+        val cursor = context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(folder, id), columns, null, null)
+            ?: throw java.io.FileNotFoundException(folder.toString())
+        cursor.use { c ->
+            // Providers may answer with other columns than asked for, or in another order.
+            val at = columns.map { c.getColumnIndex(it) }
+            fun text(i: Int) = if (at[i] < 0 || c.isNull(at[i])) null else c.getString(at[i])
+            fun number(i: Int) = if (at[i] < 0 || c.isNull(at[i])) 0L else c.getLong(at[i])
+            while (c.moveToNext()) {
+                val name = text(1) ?: continue
+                if (name.startsWith(".")) continue
+                val mime = text(2)
+                val directory = mime == Document.MIME_TYPE_DIR
+                val flags = number(5).toInt()
+                out += FolderEntry(
+                    uri = DocumentsContract.buildDocumentUriUsingTree(folder, text(0) ?: continue),
+                    name = name,
+                    isDirectory = directory,
+                    kind = if (directory) null else FileKind.detect(name, mime),
+                    size = number(3),
+                    modified = number(4),
+                    canRename = flags and Document.FLAG_SUPPORTS_RENAME != 0,
+                    canDelete = flags and Document.FLAG_SUPPORTS_DELETE != 0,
+                    mime = mime,
+                )
+            }
+        }
+        val names = java.text.Collator.getInstance()
+        out.sortedWith(compareByDescending<FolderEntry> { it.isDirectory }.thenBy(names) { it.name })
     }
 
     suspend fun createFolder(parent: Uri, name: String): Boolean = withContext(Dispatchers.IO) {
@@ -83,7 +111,15 @@ class FolderStore(private val context: Context) {
             onPathsChanged?.invoke(listOf(file.path, target.path))
             return@withContext Uri.fromFile(target)
         }
-        runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, newName) }.getOrNull()
+        val lasting = context.contentResolver.persistedUriPermissions.any { it.uri == uri }
+        runCatching { DocumentsContract.renameDocument(context.contentResolver, uri, newName) }.getOrNull()?.also { renamed ->
+            // The access to the file under its old address does not count for the new one.
+            if (lasting && renamed != uri) {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                runCatching { context.contentResolver.takePersistableUriPermission(renamed, flags) }
+                    .recoverCatching { context.contentResolver.takePersistableUriPermission(renamed, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            }
+        }
     }
 
     suspend fun delete(uri: Uri): Boolean = withContext(Dispatchers.IO) {

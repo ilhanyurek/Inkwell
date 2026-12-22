@@ -46,7 +46,6 @@ import com.office.core.sheet.StructureEdit
 import com.office.core.sheet.Value
 import com.office.core.sheet.Workbook
 import com.office.core.text.TextFormat
-import com.office.core.xls.XlsReader
 import com.office.core.xlsx.XlsxReader
 import com.office.core.xlsx.XlsxWriter
 import com.office.core.zip.ZipPackage
@@ -203,7 +202,7 @@ class SheetEditorViewModel(
             val parsed = Csv.parse(bytes)
             Opened(Csv.toWorkbook(parsed, SheetNames.clean(fileName?.substringBeforeLast('.').orEmpty()).ifEmpty { "Sheet1" }), null, legacy = false, odf = false, parsed.layout)
         }
-        OfficeReaders.isLegacy(bytes) -> Opened(XlsReader.read(bytes), null, legacy = true, odf = false, null)
+        OfficeReaders.isLegacy(bytes) -> Opened(OfficeReaders.workbook(bytes), null, legacy = true, odf = false, null)
         else -> {
             val pkg = ZipPackage.read(ByteArrayInputStream(bytes))
             val odf = Odf.isOdf(pkg)

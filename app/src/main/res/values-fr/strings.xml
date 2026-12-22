@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Rechercher dans le document</string>
     <string name="pdf_to_page">À</string>
     <string name="pdf_tool_highlight">Surligner</string>
-    <string name="pdf_tool_text">Texte</string>
-    <string name="pdf_tool_view">Lire</string>
     <string name="pdf_unlock">Déverrouiller</string>
     <string name="presentation_empty">Cette présentation ne contient aucune diapositive.</string>
     <string name="replace_hint">Remplacer par</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">À propos</string>
     <string name="settings_appearance">Apparence</string>
     <string name="settings_dynamic_color">Couleurs du fond d\'écran</string>
-    <string name="settings_dynamic_color_desc">Utiliser les couleurs de votre fond d\'écran</string>
-    <string name="settings_editor">Éditeur</string>
     <string name="settings_formats">Ouvre et modifie les fichiers DOCX, XLSX, CSV, TXT et Markdown. Affiche les PPTX. Affiche, annote, fusionne et divise les PDF.</string>
     <string name="settings_language">Langue</string>
     <string name="settings_licenses">Utilise PdfBox-Android (licence Apache 2.0) et les bibliothèques AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">Verrouiller le formulaire</string>
     <string name="pdf_form_flatten_desc">Transforme les champs en texte fixe qui ne peut plus être modifié.</string>
     <string name="home_folders">Dossiers</string>
-    <string name="folders_empty_title">Aucun dossier pour l\'instant</string>
     <string name="folders_empty_body">Ajoutez un dossier pour parcourir, renommer et supprimer ses fichiers.</string>
     <string name="folders_add">Ajouter un dossier</string>
     <string name="folder_new">Nouveau dossier</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Insérer une image</string>
     <string name="table_edit">Modifier le tableau</string>
     <string name="table_delete">Supprimer le tableau</string>
-    <string name="table_add_row">Ligne</string>
-    <string name="table_add_column">Colonne</string>
     <string name="table_remove_row">Supprimer la ligne</string>
     <string name="table_remove_column">Supprimer la colonne</string>
     <string name="table_rows">Lignes</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Déplacer à droite</string>
     <string name="new_presentation">Présentation</string>
     <string name="new_presentation_desc">Diapositives avec titre et contenu</string>
-    <string name="error_legacy_format">Les anciens fichiers PowerPoint (.ppt) ne sont pas pris en charge. Enregistrez le fichier en .pptx et réessayez.</string>
     <string name="legacy_banner">Ancien format Word (.doc). L\'enregistrement crée une copie .docx.</string>
     <string name="error_password_legacy">Ce fichier est protégé par un mot de passe. Ouvrez-le dans Office, supprimez le mot de passe et réessayez.</string>
     <string name="settings_white_paper">Afficher les documents sur papier blanc</string>
     <string name="settings_white_paper_desc">Les documents gardent leurs couleurs sur une feuille blanche, même avec le thème sombre.</string>
     <string name="theme_black">Noir (AMOLED)</string>
     <string name="tab_close">Fermer l\'onglet</string>
-    <string name="tab_close_others">Fermer les autres onglets</string>
-    <string name="tab_new">Ouvrir ou créer un fichier</string>
-    <string name="theme_short_system">Système</string>
-    <string name="theme_short_black">Noir</string>
     <string name="home_open_tabs">Fichiers ouverts (%1$d)</string>
     <string name="tabs_overview">Afficher tous les fichiers ouverts</string>
     <string name="tabs_close_saved">Fermer tous les fichiers enregistrés</string>
-    <string name="tabs_home">Accueil</string>
     <string name="tabs_unsaved">Modifications non enregistrées</string>
     <string name="settings_keep_files_open">Garder plusieurs fichiers ouverts</string>
     <string name="settings_keep_files_open_desc">Retour ramène à l\'accueil et les fichiers restent ouverts ; le nombre en haut les liste. Désactivé, un seul fichier est ouvert à la fois et Retour le ferme.</string>

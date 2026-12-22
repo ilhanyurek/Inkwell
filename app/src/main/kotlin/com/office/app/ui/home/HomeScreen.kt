@@ -265,7 +265,9 @@ private fun HomeTab(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
-    val drafts by container.drafts.drafts.collectAsStateWithLifecycle()
+    val allDrafts by container.drafts.drafts.collectAsStateWithLifecycle()
+    // Private files are only named behind their own door.
+    val drafts = remember(allDrafts) { allDrafts.filter { d -> d.uri == null || !container.privateFiles.isPrivate(d.uri) } }
     val notes by container.notes.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var mergeInputs by remember { mutableStateOf<List<Uri>>(emptyList()) }
@@ -560,15 +562,7 @@ fun FileMenuHost(
             onDismiss = { renaming = false },
             onConfirm = { name ->
                 renaming = false
-                scope.launch {
-                    val newUri = container.folders.rename(file.uri, name)
-                    if (newUri == null) toast(context, context.getString(R.string.folder_action_failed))
-                    else {
-                        // The renamed file has a new address; without this its access would end with the app.
-                        container.files.takePersistablePermission(newUri)
-                        container.recents.replace(file.uri, container.files.info(newUri))
-                    }
-                }
+                scope.launch { com.office.app.ui.folders.renameFile(context, container, file.uri, file.name, name) }
             },
         )
     }
@@ -582,7 +576,7 @@ fun FileMenuHost(
                     onClick = {
                         deleting = false
                         scope.launch {
-                            if (container.folders.delete(file.uri)) container.recents.remove(file.uri)
+                            if (container.folders.delete(file.uri)) { container.recents.remove(file.uri); container.tabs.deleted(file.uri) }
                             else toast(context, context.getString(R.string.folder_action_failed))
                         }
                     },

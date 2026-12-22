@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.platform.LocalConfiguration
 import com.office.app.AppContainer
-import com.office.app.data.Settings
 import com.office.app.ui.EditorHost
 import com.office.core.FileKind
 
@@ -45,7 +44,7 @@ fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Un
 
     var overview by rememberSaveable { mutableStateOf(false) }
     val home by rememberUpdatedState(onHome)
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
     val keepOpen = settings.keepFilesOpen
     // With several files open, Back leaves them open and goes Home; otherwise it closes the file. Edit, search
     // and tool modes of the editor, and its own unsaved-changes question, come first.

@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">جستجو در سند</string>
     <string name="pdf_to_page">تا</string>
     <string name="pdf_tool_highlight">برجسته‌سازی</string>
-    <string name="pdf_tool_text">متن</string>
-    <string name="pdf_tool_view">مشاهده</string>
     <string name="pdf_unlock">باز کردن قفل</string>
     <string name="presentation_empty">این ارائه اسلایدی ندارد.</string>
     <string name="replace_hint">جایگزینی با</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">درباره</string>
     <string name="settings_appearance">ظاهر</string>
     <string name="settings_dynamic_color">رنگ‌های کاغذدیواری</string>
-    <string name="settings_dynamic_color_desc">استفاده از رنگ‌های کاغذدیواری</string>
-    <string name="settings_editor">ویرایشگر</string>
     <string name="settings_formats">فایل‌های DOCX،‏ XLSX،‏ CSV،‏ TXT و Markdown را باز و ویرایش می‌کند. PPTX را نمایش می‌دهد. PDF را نمایش می‌دهد، حاشیه‌نویسی، ادغام و تقسیم می‌کند.</string>
     <string name="settings_language">زبان</string>
     <string name="settings_licenses">از PdfBox-Android ‏(Apache License 2.0) و کتابخانه‌های AndroidX استفاده می‌کند.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">قفل کردن فرم</string>
     <string name="pdf_form_flatten_desc">فیلدها را به متن ثابت تبدیل می‌کند تا دیگر قابل تغییر نباشند.</string>
     <string name="home_folders">پوشه‌ها</string>
-    <string name="folders_empty_title">هنوز پوشه‌ای نیست</string>
     <string name="folders_empty_body">یک پوشه اضافه کنید تا فایل‌هایش را مرور کنید، نامشان را تغییر دهید یا حذفشان کنید.</string>
     <string name="folders_add">افزودن پوشه</string>
     <string name="folder_new">پوشه جدید</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">درج تصویر</string>
     <string name="table_edit">ویرایش جدول</string>
     <string name="table_delete">حذف جدول</string>
-    <string name="table_add_row">سطر</string>
-    <string name="table_add_column">ستون</string>
     <string name="table_remove_row">حذف سطر</string>
     <string name="table_remove_column">حذف ستون</string>
     <string name="table_rows">سطرها</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">انتقال به راست</string>
     <string name="new_presentation">ارائه</string>
     <string name="new_presentation_desc">اسلایدهایی با چیدمان عنوان و محتوا</string>
-    <string name="error_legacy_format">فایل‌های قدیمی PowerPoint ‏(.ppt) پشتیبانی نمی‌شوند. فایل را با قالب .pptx ذخیره کنید و دوباره امتحان کنید.</string>
     <string name="legacy_banner">قالب قدیمی Word ‏(.doc). با ذخیره، یک نسخه .docx ساخته می‌شود.</string>
     <string name="error_password_legacy">این فایل رمز دارد. آن را در Office باز کنید، رمز را بردارید و دوباره امتحان کنید.</string>
     <string name="settings_white_paper">نمایش اسناد روی کاغذ سفید</string>
     <string name="settings_white_paper_desc">اسناد حتی در پوسته تیره، با رنگ‌های خودشان روی برگه سفید نمایش داده می‌شوند.</string>
     <string name="theme_black">سیاه (AMOLED)</string>
     <string name="tab_close">بستن زبانه</string>
-    <string name="tab_close_others">بستن زبانه‌های دیگر</string>
-    <string name="tab_new">باز کردن یا ساختن فایل</string>
-    <string name="theme_short_system">سیستم</string>
-    <string name="theme_short_black">مشکی</string>
     <string name="home_open_tabs">فایل‌های باز (%1$d)</string>
     <string name="tabs_overview">نمایش همه فایل‌های باز</string>
     <string name="tabs_close_saved">بستن همه فایل‌های ذخیره‌شده</string>
-    <string name="tabs_home">خانه</string>
     <string name="tabs_unsaved">تغییرات ذخیره‌نشده</string>
     <string name="settings_keep_files_open">چند فایل باز بماند</string>
     <string name="settings_keep_files_open_desc">دکمه بازگشت به خانه می‌رود و فایل‌ها باز می‌مانند؛ عدد نوار بالا آن‌ها را فهرست می‌کند. اگر خاموش باشد، هر بار یک فایل باز است و بازگشت آن را می‌بندد.</string>

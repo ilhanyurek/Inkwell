@@ -37,22 +37,45 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
     private val memory = LruCache<String, Bitmap>(24)
     private val permits = Semaphore(2)
 
-    private fun key(file: RecentFile) =
-        MessageDigest.getInstance("SHA-1").digest("${file.uri}|${file.size}|${file.lastOpened / 60000}".toByteArray())
-            .joinToString("") { "%02x".format(it) }.take(24)
+    /** Files without a picture (damaged, with a password, too big); they are not read again each time they are shown. */
+    private val without = java.util.Collections.synchronizedSet(HashSet<String>())
 
-    suspend fun get(file: RecentFile): Bitmap? {
+    private fun hash(text: String) = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    /** What the picture of this version of the file is called: the file first, then what changes with its content. */
+    private fun key(file: RecentFile): String {
+        val modified = if (file.uri.scheme == "file") file.uri.path?.let { File(it).lastModified() } else null
+        return hash(file.uri.toString()).take(20) + "-" + hash("${file.size}|${file.saved}|$modified|${file.kind}").take(10)
+    }
+
+    suspend fun get(file: RecentFile): Bitmap? = withContext(Dispatchers.IO) {
         val k = key(file)
-        memory.get(k)?.let { return it }
-        return permits.withPermit {
-            withContext(Dispatchers.IO) {
-                val cached = File(dir, "$k.png")
-                val bmp = if (cached.exists()) BitmapFactory.decodeFile(cached.path)
-                else runCatching { render(file) }.getOrNull()?.also { b ->
-                    cached.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) }
-                }
-                bmp?.also { memory.put(k, it) }
+        memory.get(k)?.let { return@withContext it }
+        if (k in without) return@withContext null
+        permits.withPermit {
+            val cached = File(dir, "$k.png")
+            val bmp = memory.get(k)
+                ?: (if (cached.exists()) runCatching { BitmapFactory.decodeFile(cached.path) }.getOrNull() else null)
+                ?: runCatching { render(file) }.getOrNull()?.also { keep(it, cached) }
+            if (bmp != null) memory.put(k, bmp) else without += k
+            bmp
+        }
+    }
+
+    /** Puts the picture in place when it is complete and lets those of older versions and of long unused files go. */
+    private fun keep(bmp: Bitmap, target: File) {
+        runCatching {
+            val new = File.createTempFile("new", ".tmp", dir)
+            try {
+                new.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+                new.renameTo(target)
+            } finally {
+                new.delete()
             }
+            val all = dir.listFiles().orEmpty()
+            val same = target.name.substringBefore('-') + "-"
+            all.filter { it != target && it.name.startsWith(same) || '-' !in it.name }.forEach { it.delete() }
+            all.sortedByDescending { it.lastModified() }.drop(MAX_FILES).forEach { it.delete() }
         }
     }
 
@@ -162,6 +185,7 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
 
     private companion object {
         const val WIDTH = 320
+        const val MAX_FILES = 200
         const val MAX_BYTES = 40L * 1024 * 1024
     }
 }

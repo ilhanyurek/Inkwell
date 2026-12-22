@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">دستاویز میں تلاش کریں</string>
     <string name="pdf_to_page">تک</string>
     <string name="pdf_tool_highlight">نمایاں کریں</string>
-    <string name="pdf_tool_text">متن</string>
-    <string name="pdf_tool_view">دیکھیں</string>
     <string name="pdf_unlock">غیر مقفل کریں</string>
     <string name="presentation_empty">اس پریزنٹیشن میں کوئی سلائیڈ نہیں ہے۔</string>
     <string name="replace_hint">اس سے بدلیں</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">تعارف</string>
     <string name="settings_appearance">ظاہری شکل</string>
     <string name="settings_dynamic_color">وال پیپر کے رنگ</string>
-    <string name="settings_dynamic_color_desc">اپنے وال پیپر کے رنگ استعمال کریں</string>
-    <string name="settings_editor">ایڈیٹر</string>
     <string name="settings_formats">DOCX، XLSX، CSV، TXT اور Markdown کھولتا اور ترمیم کرتا ہے۔ PPTX دکھاتا ہے۔ PDF دکھاتا، تبصرے شامل کرتا، ضم کرتا اور تقسیم کرتا ہے۔</string>
     <string name="settings_language">زبان</string>
     <string name="settings_licenses">PdfBox-Android (Apache License 2.0) اور AndroidX لائبریریاں استعمال کرتا ہے۔</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">فارم مقفل کریں</string>
     <string name="pdf_form_flatten_desc">فیلڈز کو سادہ متن میں بدل دیتا ہے تاکہ انہیں مزید تبدیل نہ کیا جا سکے۔</string>
     <string name="home_folders">فولڈرز</string>
-    <string name="folders_empty_title">ابھی کوئی فولڈر نہیں</string>
     <string name="folders_empty_body">فولڈر شامل کریں تاکہ اس کی فائلیں دیکھ، ان کا نام بدل اور انہیں حذف کر سکیں۔</string>
     <string name="folders_add">فولڈر شامل کریں</string>
     <string name="folder_new">نیا فولڈر</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">تصویر داخل کریں</string>
     <string name="table_edit">جدول میں ترمیم کریں</string>
     <string name="table_delete">جدول حذف کریں</string>
-    <string name="table_add_row">قطار</string>
-    <string name="table_add_column">کالم</string>
     <string name="table_remove_row">قطار ہٹائیں</string>
     <string name="table_remove_column">کالم ہٹائیں</string>
     <string name="table_rows">قطاریں</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">دائیں منتقل کریں</string>
     <string name="new_presentation">پریزنٹیشن</string>
     <string name="new_presentation_desc">عنوان اور مواد والی سلائیڈز</string>
-    <string name="error_legacy_format">پرانی PowerPoint فائلیں (.ppt) سپورٹ نہیں ہیں۔ فائل کو .pptx کے طور پر محفوظ کر کے دوبارہ کوشش کریں۔</string>
     <string name="legacy_banner">پرانا Word فارمیٹ (.doc)۔ محفوظ کرنے پر .docx کاپی بنتی ہے۔</string>
     <string name="error_password_legacy">یہ فائل پاس ورڈ سے محفوظ ہے۔ اسے Office میں کھولیں، پاس ورڈ ہٹائیں اور دوبارہ کوشش کریں۔</string>
     <string name="settings_white_paper">دستاویزات سفید صفحے پر دکھائیں</string>
     <string name="settings_white_paper_desc">دستاویزات گہری تھیم میں بھی سفید صفحے پر اپنے رنگوں کے ساتھ دکھائی دیتی ہیں۔</string>
     <string name="theme_black">سیاہ (AMOLED)</string>
     <string name="tab_close">ٹیب بند کریں</string>
-    <string name="tab_close_others">دوسرے ٹیب بند کریں</string>
-    <string name="tab_new">فائل کھولیں یا بنائیں</string>
-    <string name="theme_short_system">سسٹم</string>
-    <string name="theme_short_black">سیاہ</string>
     <string name="home_open_tabs">کھلی فائلیں (%1$d)</string>
     <string name="tabs_overview">تمام کھلی فائلیں دکھائیں</string>
     <string name="tabs_close_saved">محفوظ کی گئی تمام فائلیں بند کریں</string>
-    <string name="tabs_home">ہوم</string>
     <string name="tabs_unsaved">غیر محفوظ تبدیلیاں</string>
     <string name="settings_keep_files_open">کئی فائلیں کھلی رکھیں</string>
     <string name="settings_keep_files_open_desc">واپس ہوم پر لے جاتا ہے اور فائلیں کھلی رہتی ہیں؛ اوپر والی پٹی کا نمبر ان کی فہرست دکھاتا ہے۔ بند ہونے پر ایک وقت میں ایک ہی فائل کھلتی ہے اور واپس اسے بند کرتا ہے۔</string>

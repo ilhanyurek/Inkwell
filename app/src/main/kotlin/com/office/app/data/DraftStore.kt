@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -39,17 +41,28 @@ class DraftStore(context: Context) {
 
     suspend fun save(key: String, uri: Uri?, name: String, kind: FileKind, write: suspend (File) -> Unit) = withContext(Dispatchers.IO) {
         val dir = File(root, key).apply { mkdirs() }
-        val tmp = File(dir, "content.tmp")
-        write(tmp)
-        val content = File(dir, "content.bin")
-        if (!tmp.renameTo(content)) { tmp.copyTo(content, overwrite = true); tmp.delete() }
-        JSONObject()
-            .put("uri", uri?.toString())
-            .put("name", name)
-            .put("kind", kind.name)
-            .put("time", System.currentTimeMillis())
-            .let { File(dir, "meta.json").writeText(it.toString()) }
+        // Whatever goes wrong while writing, the draft from before stays as it is.
+        val tmp = File.createTempFile("content", ".tmp", dir)
+        val meta = File.createTempFile("meta", ".tmp", dir)
+        try {
+            write(tmp)
+            JSONObject()
+                .put("uri", uri?.toString())
+                .put("name", name)
+                .put("kind", kind.name)
+                .put("time", System.currentTimeMillis())
+                .let { meta.writeText(it.toString()) }
+            put(tmp, File(dir, "content.bin"))
+            put(meta, File(dir, "meta.json"))
+        } finally {
+            tmp.delete()
+            meta.delete()
+        }
         _drafts.value = load()
+    }
+
+    private fun put(from: File, to: File) {
+        if (!from.renameTo(to)) from.copyTo(to, overwrite = true)
     }
 
     fun delete(key: String) {
@@ -98,6 +111,9 @@ class DraftAutosaver(
 ) {
     private var job: Job? = null
     @Volatile private var pending = false
+    /** Counts the discards: a draft that was being written when it was thrown away must not come back. */
+    @Volatile private var discarded = 0
+    private val writing = Mutex()
 
     fun changed() {
         pending = true
@@ -108,11 +124,14 @@ class DraftAutosaver(
         }
     }
 
-    suspend fun flush() {
-        if (!pending) return
+    /** Writes the draft when there is something new. One that could not be written is tried again after the next change, or here. */
+    suspend fun flush() = writing.withLock {
+        if (!pending) return@withLock
         pending = false
+        val round = discarded
         val (uri, name, kind) = describe()
-        runCatching { store.save(key, uri, name, kind) { f -> writeDraft(f) } }
+        runCatching { store.save(key, uri, name, kind) { f -> writeDraft(f) } }.onFailure { pending = true }
+        if (round != discarded) { pending = false; store.delete(key); return@withLock }
         val autoToFile = runCatching { settings.settings.first().autoSaveToFile }.getOrDefault(false)
         val save = saveToFile
         if (autoToFile && uri != null && save != null) {
@@ -122,6 +141,7 @@ class DraftAutosaver(
 
     fun discard() {
         pending = false
+        discarded++
         job?.cancel()
         store.delete(key)
     }

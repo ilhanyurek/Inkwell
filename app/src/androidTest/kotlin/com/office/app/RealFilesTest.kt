@@ -1,5 +1,6 @@
 package com.office.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,7 +15,6 @@ import com.office.core.zip.ZipPackage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -46,7 +46,14 @@ class RealFilesTest {
         "Kalem", "Defter", "Sales", "Notes", "3.50 ₺",
         shot = "21_real_xlsx",
     ) {
-        rule.onNodeWithTag("sheet_grid").performTouchInput { swipeLeft() }
+        // Half a screen, held at the end so that the sheet does not run on.
+        rule.onNodeWithTag("sheet_grid").performTouchInput {
+            down(centerRight - Offset(20f, 0f))
+            repeat(10) { moveBy(Offset(-width / 20f, 0f)) }
+            advanceEventTime(300)
+            move()
+            up()
+        }
         rule.waitForText("12.01.2025")
     }
 
@@ -126,7 +133,7 @@ class RealFilesTest {
 
     @Test fun openDocumentSpreadsheet() = open(
         "budget.ods", "application/vnd.oasis.opendocument.spreadsheet",
-        "Kalem", "Defter", "Sales", "Notes", "1750",
+        "Kalem", "Defter", "Sales", "Notes", "1,750.00",
         shot = "28_real_ods",
     )
 

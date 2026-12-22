@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">డాక్యుమెంట్‌లో సెర్చ్ చేయండి</string>
     <string name="pdf_to_page">వరకు</string>
     <string name="pdf_tool_highlight">హైలైట్</string>
-    <string name="pdf_tool_text">టెక్స్ట్</string>
-    <string name="pdf_tool_view">చూడండి</string>
     <string name="pdf_unlock">అన్‌లాక్ చేయండి</string>
     <string name="presentation_empty">ఈ ప్రెజెంటేషన్‌లో స్లయిడ్‌లు లేవు.</string>
     <string name="replace_hint">దీనితో భర్తీ చేయండి</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">పరిచయం</string>
     <string name="settings_appearance">రూపం</string>
     <string name="settings_dynamic_color">వాల్‌పేపర్ రంగులు</string>
-    <string name="settings_dynamic_color_desc">మీ వాల్‌పేపర్‌లోని రంగులను ఉపయోగించండి</string>
-    <string name="settings_editor">ఎడిటర్</string>
     <string name="settings_formats">DOCX, XLSX, CSV, TXT, Markdown ఫైల్‌లను తెరిచి ఎడిట్ చేస్తుంది. PPTXను చూపుతుంది. PDFను చూపుతుంది, వ్యాఖ్యలు జోడిస్తుంది, విలీనం చేస్తుంది, విభజిస్తుంది.</string>
     <string name="settings_language">భాష</string>
     <string name="settings_licenses">PdfBox-Android (Apache License 2.0), AndroidX లైబ్రరీలను ఉపయోగిస్తుంది.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">ఫారమ్‌ను లాక్ చేయండి</string>
     <string name="pdf_form_flatten_desc">ఫీల్డ్‌లను సాదా టెక్స్ట్‌గా మారుస్తుంది, తర్వాత వాటిని మార్చలేరు.</string>
     <string name="home_folders">ఫోల్డర్‌లు</string>
-    <string name="folders_empty_title">ఇంకా ఫోల్డర్‌లు లేవు</string>
     <string name="folders_empty_body">ఫోల్డర్‌ను జోడిస్తే దానిలోని ఫైల్‌లను చూడవచ్చు, పేరు మార్చవచ్చు, తొలగించవచ్చు.</string>
     <string name="folders_add">ఫోల్డర్‌ను జోడించండి</string>
     <string name="folder_new">కొత్త ఫోల్డర్</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">చిత్రాన్ని చొప్పించు</string>
     <string name="table_edit">పట్టికను సవరించు</string>
     <string name="table_delete">పట్టికను తొలగించు</string>
-    <string name="table_add_row">వరుస</string>
-    <string name="table_add_column">నిలువు వరుస</string>
     <string name="table_remove_row">వరుసను తీసివేయి</string>
     <string name="table_remove_column">నిలువు వరుసను తీసివేయి</string>
     <string name="table_rows">వరుసలు</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">కుడికి జరుపు</string>
     <string name="new_presentation">ప్రెజెంటేషన్</string>
     <string name="new_presentation_desc">శీర్షిక మరియు కంటెంట్ లేఅవుట్‌లతో స్లైడ్‌లు</string>
-    <string name="error_legacy_format">పాత PowerPoint ఫైల్‌లకు (.ppt) సపోర్ట్ లేదు. ఫైల్‌ను .pptxగా సేవ్ చేసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="legacy_banner">పాత Word ఫార్మాట్ (.doc). సేవ్ చేస్తే .docx కాపీ తయారవుతుంది.</string>
     <string name="error_password_legacy">ఈ ఫైల్‌కు పాస్‌వర్డ్ ఉంది. దాన్ని Officeలో తెరిచి, పాస్‌వర్డ్ తీసివేసి మళ్లీ ప్రయత్నించండి.</string>
     <string name="settings_white_paper">పత్రాలను తెల్ల పేజీపై చూపు</string>
     <string name="settings_white_paper_desc">డార్క్ థీమ్‌లోనూ పత్రాలు తెల్ల పేజీపై వాటి రంగులతో కనిపిస్తాయి.</string>
     <string name="theme_black">నలుపు (AMOLED)</string>
     <string name="tab_close">ట్యాబ్ మూసివేయి</string>
-    <string name="tab_close_others">ఇతర ట్యాబ్‌లు మూసివేయి</string>
-    <string name="tab_new">ఫైల్ తెరువు లేదా సృష్టించు</string>
-    <string name="theme_short_system">సిస్టమ్</string>
-    <string name="theme_short_black">నలుపు</string>
     <string name="home_open_tabs">తెరిచిన ఫైళ్లు (%1$d)</string>
     <string name="tabs_overview">తెరిచిన అన్ని ఫైళ్లు చూపించు</string>
     <string name="tabs_close_saved">సేవ్ చేసిన అన్ని ఫైళ్లు మూసివేయి</string>
-    <string name="tabs_home">హోమ్</string>
     <string name="tabs_unsaved">సేవ్ చేయని మార్పులు</string>
     <string name="settings_keep_files_open">అనేక ఫైళ్లను తెరిచే ఉంచు</string>
     <string name="settings_keep_files_open_desc">వెనుకకు హోమ్‌కు తీసుకెళ్తుంది, ఫైళ్లు తెరిచే ఉంటాయి; పై బార్‌లోని సంఖ్య వాటి జాబితా చూపుతుంది. ఆఫ్‌లో ఒకసారి ఒక ఫైల్ మాత్రమే తెరుచుకుంటుంది, వెనుకకు దాన్ని మూసివేస్తుంది.</string>

@@ -155,7 +155,7 @@ class DeviceDocuments(private val context: Context, private val scope: Coroutine
 
     companion object {
         /** Kinds of text files that are settings or logs rather than documents. */
-        private val NOT_DOCUMENTS = setOf("log", "ini", "json", "xml", "yaml", "yml", "zip")
+        private val NOT_DOCUMENTS = setOf("log", "ini", "json", "xml", "yaml", "yml", "zip", "conf", "cfg", "properties", "srt", "tab", "dot", "pot")
 
         val SEARCHED_EXTENSIONS: List<String> = FileKind.entries.flatMap { it.extensions }.filter { it !in NOT_DOCUMENTS }.distinct()
 

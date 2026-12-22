@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Im Dokument suchen</string>
     <string name="pdf_to_page">Bis</string>
     <string name="pdf_tool_highlight">Markieren</string>
-    <string name="pdf_tool_text">Text</string>
-    <string name="pdf_tool_view">Ansehen</string>
     <string name="pdf_unlock">Entsperren</string>
     <string name="presentation_empty">Diese Präsentation enthält keine Folien.</string>
     <string name="replace_hint">Ersetzen durch</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">Über</string>
     <string name="settings_appearance">Darstellung</string>
     <string name="settings_dynamic_color">Hintergrundfarben</string>
-    <string name="settings_dynamic_color_desc">Farben Ihres Hintergrundbilds verwenden</string>
-    <string name="settings_editor">Editor</string>
     <string name="settings_formats">Öffnet und bearbeitet DOCX, XLSX, CSV, TXT und Markdown. Zeigt PPTX an. Zeigt PDF an, kommentiert, führt zusammen und teilt.</string>
     <string name="settings_language">Sprache</string>
     <string name="settings_licenses">Verwendet PdfBox-Android (Apache-Lizenz 2.0) und AndroidX-Bibliotheken.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">Formular sperren</string>
     <string name="pdf_form_flatten_desc">Wandelt die Felder in reinen Text um, sodass sie nicht mehr geändert werden können.</string>
     <string name="home_folders">Ordner</string>
-    <string name="folders_empty_title">Noch keine Ordner</string>
     <string name="folders_empty_body">Fügen Sie einen Ordner hinzu, um seine Dateien zu durchsuchen, umzubenennen und zu löschen.</string>
     <string name="folders_add">Ordner hinzufügen</string>
     <string name="folder_new">Neuer Ordner</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Bild einfügen</string>
     <string name="table_edit">Tabelle bearbeiten</string>
     <string name="table_delete">Tabelle löschen</string>
-    <string name="table_add_row">Zeile</string>
-    <string name="table_add_column">Spalte</string>
     <string name="table_remove_row">Zeile entfernen</string>
     <string name="table_remove_column">Spalte entfernen</string>
     <string name="table_rows">Zeilen</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Nach rechts</string>
     <string name="new_presentation">Präsentation</string>
     <string name="new_presentation_desc">Folien mit Titel- und Inhaltslayout</string>
-    <string name="error_legacy_format">Alte PowerPoint-Dateien (.ppt) werden nicht unterstützt. Speichern Sie die Datei als .pptx und versuchen Sie es erneut.</string>
     <string name="legacy_banner">Altes Word-Format (.doc). Beim Speichern entsteht eine .docx-Kopie.</string>
     <string name="error_password_legacy">Diese Datei ist kennwortgeschützt. Öffnen Sie sie in Office, entfernen Sie das Kennwort und versuchen Sie es erneut.</string>
     <string name="settings_white_paper">Dokumente auf weißem Papier zeigen</string>
     <string name="settings_white_paper_desc">Dokumente behalten ihre eigenen Farben auf einem weißen Blatt, auch im dunklen Design.</string>
     <string name="theme_black">Schwarz (AMOLED)</string>
     <string name="tab_close">Tab schließen</string>
-    <string name="tab_close_others">Andere Tabs schließen</string>
-    <string name="tab_new">Datei öffnen oder erstellen</string>
-    <string name="theme_short_system">System</string>
-    <string name="theme_short_black">Schwarz</string>
     <string name="home_open_tabs">Offene Dateien (%1$d)</string>
     <string name="tabs_overview">Alle offenen Dateien zeigen</string>
     <string name="tabs_close_saved">Alle gespeicherten Dateien schließen</string>
-    <string name="tabs_home">Start</string>
     <string name="tabs_unsaved">Nicht gespeicherte Änderungen</string>
     <string name="settings_keep_files_open">Mehrere Dateien geöffnet lassen</string>
     <string name="settings_keep_files_open_desc">Zurück führt zur Startseite und die Dateien bleiben offen; die Zahl in der oberen Leiste listet sie auf. Ausgeschaltet ist immer nur eine Datei offen und Zurück schließt sie.</string>

@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Maghanap sa dokumento</string>
     <string name="pdf_to_page">Hanggang</string>
     <string name="pdf_tool_highlight">I-highlight</string>
-    <string name="pdf_tool_text">Text</string>
-    <string name="pdf_tool_view">Tingnan</string>
     <string name="pdf_unlock">I-unlock</string>
     <string name="presentation_empty">Walang slide ang presentation na ito.</string>
     <string name="replace_hint">Palitan ng</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">Tungkol dito</string>
     <string name="settings_appearance">Hitsura</string>
     <string name="settings_dynamic_color">Mga kulay ng wallpaper</string>
-    <string name="settings_dynamic_color_desc">Gamitin ang mga kulay ng iyong wallpaper</string>
-    <string name="settings_editor">Editor</string>
     <string name="settings_formats">Nagbubukas at nag-e-edit ng DOCX, XLSX, CSV, TXT at Markdown. Nagpapakita ng PPTX. Nagpapakita, nag-a-annotate, nagsasama at naghahati ng PDF.</string>
     <string name="settings_language">Wika</string>
     <string name="settings_licenses">Gumagamit ng PdfBox-Android (Apache License 2.0) at mga library ng AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">I-lock ang form</string>
     <string name="pdf_form_flatten_desc">Ginagawang plain text ang mga field kaya hindi na mababago ang mga ito.</string>
     <string name="home_folders">Mga folder</string>
-    <string name="folders_empty_title">Wala pang folder</string>
     <string name="folders_empty_body">Magdagdag ng folder para tingnan, palitan ang pangalan at i-delete ang mga file dito.</string>
     <string name="folders_add">Magdagdag ng folder</string>
     <string name="folder_new">Bagong folder</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Maglagay ng larawan</string>
     <string name="table_edit">I-edit ang table</string>
     <string name="table_delete">Burahin ang table</string>
-    <string name="table_add_row">Row</string>
-    <string name="table_add_column">Column</string>
     <string name="table_remove_row">Alisin ang row</string>
     <string name="table_remove_column">Alisin ang column</string>
     <string name="table_rows">Mga row</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Ilipat pakanan</string>
     <string name="new_presentation">Presentation</string>
     <string name="new_presentation_desc">Mga slide na may layout ng pamagat at nilalaman</string>
-    <string name="error_legacy_format">Hindi suportado ang lumang PowerPoint file (.ppt). I-save ang file bilang .pptx at subukang muli.</string>
     <string name="legacy_banner">Lumang format ng Word (.doc). Gagawa ng kopyang .docx kapag nag-save.</string>
     <string name="error_password_legacy">May password ang file na ito. Buksan ito sa Office, alisin ang password at subukang muli.</string>
     <string name="settings_white_paper">Ipakita ang mga dokumento sa puting papel</string>
     <string name="settings_white_paper_desc">Makikita ang mga dokumento sa puting pahina na may sarili nilang kulay, kahit sa dark theme.</string>
     <string name="theme_black">Itim (AMOLED)</string>
     <string name="tab_close">Isara ang tab</string>
-    <string name="tab_close_others">Isara ang ibang tab</string>
-    <string name="tab_new">Magbukas o gumawa ng file</string>
-    <string name="theme_short_system">System</string>
-    <string name="theme_short_black">Itim</string>
     <string name="home_open_tabs">Mga bukas na file (%1$d)</string>
     <string name="tabs_overview">Ipakita ang lahat ng bukas na file</string>
     <string name="tabs_close_saved">Isara ang lahat ng naka-save na file</string>
-    <string name="tabs_home">Home</string>
     <string name="tabs_unsaved">Mga hindi naka-save na pagbabago</string>
     <string name="settings_keep_files_open">Panatilihing bukas ang ilang file</string>
     <string name="settings_keep_files_open_desc">Bumabalik sa Home ang Back at nananatiling bukas ang mga file; inililista sila ng numero sa itaas na bar. Kapag naka-off, isang file lang ang bukas at isinasara ito ng Back.</string>

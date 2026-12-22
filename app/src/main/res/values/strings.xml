@@ -45,7 +45,6 @@
     <string name="error_cannot_read_pdf">This PDF could not be read.</string>
     <string name="error_cannot_read_presentation">This presentation could not be read.</string>
     <string name="error_cannot_read_sheet">This spreadsheet could not be read.</string>
-    <string name="error_legacy_format">Old PowerPoint files (.ppt) are not supported. Save the file as .pptx and try again.</string>
     <string name="error_no_app">No app can open this file.</string>
     <string name="error_pdf_merge">The PDFs could not be merged.</string>
     <string name="error_save_failed">Could not save. Try \"Save as\" to pick another location.</string>
@@ -75,9 +74,7 @@
     <string name="home_recent">Recent</string>
     <string name="home_search_hint">Search recent files</string>
     <string name="home_title">Files</string>
-    <string name="language_english">English</string>
     <string name="language_system">System default</string>
-    <string name="language_turkish">Türkçe</string>
     <string name="lossy_banner">Some content in this file (images, tables or equations) is shown as plain text and will not be kept when saving.</string>
     <string name="lossy_save_message">Images, tables and equations from the original file will be lost if you overwrite it. Save a copy to keep the original intact.</string>
     <string name="lossy_save_title">Overwrite the original?</string>
@@ -110,8 +107,6 @@
     <string name="pdf_search_hint">Search in document</string>
     <string name="pdf_to_page">To</string>
     <string name="pdf_tool_highlight">Highlight</string>
-    <string name="pdf_tool_text">Text</string>
-    <string name="pdf_tool_view">View</string>
     <string name="pdf_unlock">Unlock</string>
     <string name="presentation_empty">This presentation has no slides.</string>
     <string name="replace_hint">Replace with</string>
@@ -119,8 +114,6 @@
     <string name="settings_about">About</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_dynamic_color">Wallpaper colours</string>
-    <string name="settings_dynamic_color_desc">Use colours from your wallpaper</string>
-    <string name="settings_editor">Editor</string>
     <string name="settings_formats">Opens and edits DOCX, XLSX, CSV, TXT and Markdown. Views PPTX. Views, annotates, merges and splits PDF.</string>
     <string name="settings_language">Language</string>
     <string name="settings_licenses">Uses PdfBox-Android (Apache License 2.0) and AndroidX libraries.</string>
@@ -214,7 +207,6 @@
     <string name="pdf_form_flatten">Lock the form</string>
     <string name="pdf_form_flatten_desc">Turns the fields into plain text so they can no longer be changed.</string>
     <string name="home_folders">Folders</string>
-    <string name="folders_empty_title">No folders yet</string>
     <string name="folders_empty_body">Add a folder to browse, rename and delete the files in it.</string>
     <string name="folders_add">Add folder</string>
     <string name="folder_new">New folder</string>
@@ -408,8 +400,6 @@
     <string name="insert_image">Insert image</string>
     <string name="table_edit">Edit table</string>
     <string name="table_delete">Delete table</string>
-    <string name="table_add_row">Row</string>
-    <string name="table_add_column">Column</string>
     <string name="table_remove_row">Remove row</string>
     <string name="table_remove_column">Remove column</string>
     <string name="table_rows">Rows</string>
@@ -441,14 +431,9 @@
     <string name="settings_white_paper_desc">Documents keep their own colours on a white sheet, also in the dark theme.</string>
     <string name="theme_black">Black (AMOLED)</string>
     <string name="tab_close">Close tab</string>
-    <string name="tab_close_others">Close other tabs</string>
-    <string name="tab_new">Open or create a file</string>
-    <string name="theme_short_system">System</string>
-    <string name="theme_short_black">Black</string>
     <string name="home_open_tabs">Open files (%1$d)</string>
     <string name="tabs_overview">Show all open files</string>
     <string name="tabs_close_saved">Close all saved files</string>
-    <string name="tabs_home">Home</string>
     <string name="tabs_unsaved">Unsaved changes</string>
     <string name="settings_font_license" translatable="false">Figtree typeface (PDF export), SIL Open Font License 1.1</string>
     <string name="settings_keep_files_open">Keep several files open</string>
@@ -926,4 +911,6 @@
     <string name="sheet_show">Show sheet</string>
     <string name="sheet_fit">Fit width</string>
     <string name="error_print">This file could not be printed.</string>
+    <string name="folder_unreadable">This folder can\'t be read. It may have been moved or deleted, or access to it has ended. Add it again in the Files tab.</string>
+    <string name="rename_unsaved">This file is open with unsaved changes. Save it first, then rename it.</string>
 </resources>

@@ -13,7 +13,10 @@ object LastFileShortcut {
 
     private const val ID = "last_file"
 
+    /** Private files, and any file while the app lock is on, stay off the launcher, where everyone can read their names. */
     fun update(context: Context, file: FileInfo) {
+        val container = (context.applicationContext as? com.office.app.OfficeApp)?.container
+        if (container != null && (container.lock.enabled || container.privateFiles.isPrivate(file.uri))) return remove(context)
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName(context, MainActivity::class.java.name)

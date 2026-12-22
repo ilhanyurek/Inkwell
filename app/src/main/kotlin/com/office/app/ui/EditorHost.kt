@@ -72,15 +72,17 @@ fun EditorHost(
     var lost by remember(uri) { mutableStateOf<FileAccessException?>(null) }
 
     val context = LocalContext.current
+    val reporter = com.office.app.ui.tabs.LocalTabReporter.current
 
     if (uri != null) {
         LaunchedEffect(uri) {
             runCatching {
                 container.files.takePersistablePermission(uri)
-                container.files.info(uri)
+                container.files.checked(container.files.info(uri))
             }.onSuccess { i ->
                 info = i
                 if (i.kind != null) {
+                    reporter?.let { it.tabs.setKind(it.id, i.kind) }
                     container.recents.record(i)
                     com.office.app.data.LastFileShortcut.update(container.appContext, i)
                     // Shared by another app for a short time: keep a copy for the recent list.

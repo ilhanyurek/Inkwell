@@ -41,8 +41,14 @@ class AppLock(context: Context) {
 
     private var backgroundAt: Long? = null
     private var awayForResult = false
-    private var failures = 0
-    private var blockedUntil = 0L
+
+    /** Wrong tries and the wait after them outlast the app: closing it does not give new tries. */
+    private var failures: Int
+        get() = prefs.getInt(FAILURES, 0)
+        set(value) { prefs.edit().putInt(FAILURES, value).commit() }
+    private var blockedUntil: Long
+        get() = prefs.getLong(BLOCKED, 0)
+        set(value) { prefs.edit().putLong(BLOCKED, value).commit() }
 
     fun setPin(pin: String) {
         require(pin.length in PIN_LENGTH && pin.all(Char::isDigit))
@@ -55,13 +61,19 @@ class AppLock(context: Context) {
     }
 
     fun disable() {
-        prefs.edit().remove(HASH).remove(SALT).remove(BIOMETRIC).commit()
+        prefs.edit().remove(HASH).remove(SALT).remove(BIOMETRIC).remove(FAILURES).remove(BLOCKED).commit()
         _locked.value = false
         _version.value++
     }
 
     /** Milliseconds until another try is allowed after too many wrong PINs; 0 when allowed now. */
-    fun waitMillis(): Long = (blockedUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0)
+    fun waitMillis(): Long {
+        if (failures < FREE_TRIES) return 0
+        // Setting the clock back must not make the wait longer than it was.
+        return (blockedUntil - System.currentTimeMillis()).coerceIn(0, wait(failures))
+    }
+
+    private fun wait(failures: Int) = 30_000L * (failures - FREE_TRIES + 1).coerceIn(1, 20)
 
     /** Checks [pin] without unlocking. */
     fun check(pin: String): Boolean {
@@ -70,9 +82,10 @@ class AppLock(context: Context) {
         val stored = prefs.getString(HASH, null)?.let { Base64.decode(it, Base64.NO_WRAP) } ?: return false
         val ok = MessageDigest.isEqual(stored, hash(pin, salt))
         if (ok) {
-            failures = 0
-        } else if (++failures >= 5) {
-            blockedUntil = SystemClock.elapsedRealtime() + 30_000L * (failures - 4)
+            if (failures != 0) failures = 0
+        } else {
+            failures++
+            if (failures >= FREE_TRIES) blockedUntil = System.currentTimeMillis() + wait(failures)
         }
         return ok
     }
@@ -86,6 +99,8 @@ class AppLock(context: Context) {
     fun onBackground(forResult: Boolean) {
         backgroundAt = SystemClock.elapsedRealtime()
         awayForResult = forResult
+        // Without a grace period the content is covered before anyone can see it again.
+        if (enabled && !forResult && timeout == Timeout.IMMEDIATELY) _locked.value = true
     }
 
     fun onForeground() {
@@ -109,6 +124,9 @@ class AppLock(context: Context) {
         private const val SALT = "pin_salt"
         private const val BIOMETRIC = "biometric"
         private const val TIMEOUT = "timeout"
+        private const val FAILURES = "failures"
+        private const val BLOCKED = "blocked_until"
+        private const val FREE_TRIES = 5
         private const val ITERATIONS = 60_000
         private const val RESULT_GRACE = 5 * 60_000L
     }

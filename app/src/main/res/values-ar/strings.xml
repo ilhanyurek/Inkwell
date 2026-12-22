@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">البحث في المستند</string>
     <string name="pdf_to_page">إلى</string>
     <string name="pdf_tool_highlight">تمييز</string>
-    <string name="pdf_tool_text">نص</string>
-    <string name="pdf_tool_view">عرض</string>
     <string name="pdf_unlock">فتح القفل</string>
     <string name="presentation_empty">لا يحتوي هذا العرض التقديمي على شرائح.</string>
     <string name="replace_hint">الاستبدال بـ</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">حول</string>
     <string name="settings_appearance">المظهر</string>
     <string name="settings_dynamic_color">ألوان الخلفية</string>
-    <string name="settings_dynamic_color_desc">استخدام ألوان خلفية الشاشة</string>
-    <string name="settings_editor">المحرّر</string>
     <string name="settings_formats">يفتح ملفات DOCX وXLSX وCSV وTXT وMarkdown ويعدّلها. يعرض ملفات PPTX. يعرض ملفات PDF ويضيف إليها التعليقات ويدمجها ويقسّمها.</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_licenses">يستخدم PdfBox-Android (ترخيص Apache 2.0) ومكتبات AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">قفل النموذج</string>
     <string name="pdf_form_flatten_desc">يحوّل الحقول إلى نص ثابت لا يمكن تغييره بعد ذلك.</string>
     <string name="home_folders">المجلدات</string>
-    <string name="folders_empty_title">لا توجد مجلدات بعد</string>
     <string name="folders_empty_body">أضف مجلدًا لتصفّح ملفاته وإعادة تسميتها وحذفها.</string>
     <string name="folders_add">إضافة مجلد</string>
     <string name="folder_new">مجلد جديد</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">إدراج صورة</string>
     <string name="table_edit">تعديل الجدول</string>
     <string name="table_delete">حذف الجدول</string>
-    <string name="table_add_row">صف</string>
-    <string name="table_add_column">عمود</string>
     <string name="table_remove_row">إزالة الصف</string>
     <string name="table_remove_column">إزالة العمود</string>
     <string name="table_rows">الصفوف</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">نقل لليمين</string>
     <string name="new_presentation">عرض تقديمي</string>
     <string name="new_presentation_desc">شرائح بتخطيط عنوان ومحتوى</string>
-    <string name="error_legacy_format">ملفات PowerPoint القديمة (.ppt) غير مدعومة. احفظ الملف بتنسيق .pptx ثم أعد المحاولة.</string>
     <string name="legacy_banner">تنسيق Word قديم (.doc). عند الحفظ تُنشأ نسخة .docx.</string>
     <string name="error_password_legacy">هذا الملف محمي بكلمة مرور. افتحه في Office وأزل كلمة المرور ثم أعد المحاولة.</string>
     <string name="settings_white_paper">عرض المستندات على ورقة بيضاء</string>
     <string name="settings_white_paper_desc">تحتفظ المستندات بألوانها على ورقة بيضاء، حتى في المظهر الداكن.</string>
     <string name="theme_black">أسود (AMOLED)</string>
     <string name="tab_close">إغلاق علامة التبويب</string>
-    <string name="tab_close_others">إغلاق علامات التبويب الأخرى</string>
-    <string name="tab_new">فتح ملف أو إنشاؤه</string>
-    <string name="theme_short_system">النظام</string>
-    <string name="theme_short_black">أسود</string>
     <string name="home_open_tabs">الملفات المفتوحة (%1$d)</string>
     <string name="tabs_overview">عرض كل الملفات المفتوحة</string>
     <string name="tabs_close_saved">إغلاق كل الملفات المحفوظة</string>
-    <string name="tabs_home">الرئيسية</string>
     <string name="tabs_unsaved">تغييرات غير محفوظة</string>
     <string name="settings_keep_files_open">إبقاء عدة ملفات مفتوحة</string>
     <string name="settings_keep_files_open_desc">يعود زر الرجوع إلى الرئيسية وتبقى الملفات مفتوحة؛ ويعرضها الرقم في الشريط العلوي. عند الإيقاف يُفتح ملف واحد في كل مرة ويغلقه زر الرجوع.</string>

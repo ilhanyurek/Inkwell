@@ -53,7 +53,17 @@ import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.KindBadge
 import com.office.app.ui.common.formatRelative
 import com.office.app.ui.common.formatSize
+import com.office.app.ui.common.openWithOtherApp
 import com.office.app.ui.common.shareUri
+import com.office.app.data.withEnding
+import android.content.Context
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import com.office.app.ui.common.toast
 import com.office.app.ui.design.cardSegment
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -78,9 +88,12 @@ fun FolderScreen(
     var renaming by remember { mutableStateOf<FolderEntry?>(null) }
     var deleting by remember { mutableStateOf<FolderEntry?>(null) }
     val failed = stringResource(R.string.folder_action_failed)
+    var unreadable by remember { mutableStateOf(false) }
 
     LaunchedEffect(folder, reload) {
-        entries = runCatching { container.folders.list(folder) }.getOrDefault(emptyList())
+        val found = runCatching { container.folders.list(folder) }
+        unreadable = found.isFailure
+        entries = found.getOrDefault(emptyList())
     }
 
     com.office.app.ui.design.PageScaffold(
@@ -102,7 +115,7 @@ fun FolderScreen(
             when {
                 list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 list.isEmpty() -> Text(
-                    stringResource(R.string.folder_empty),
+                    stringResource(if (unreadable) R.string.folder_unreadable else R.string.folder_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
                 )
@@ -113,10 +126,17 @@ fun FolderScreen(
                             EntryRow(
                                 e,
                                 modifier = Modifier.cardSegment(i, shown.size),
-                                onClick = { if (e.isDirectory) onOpenFolder(e.uri, e.name) else if (e.kind != null) onOpenFile(e.uri) },
+                                onClick = {
+                                    when {
+                                        e.isDirectory -> onOpenFolder(e.uri, e.name)
+                                        // Without a telling name the content shows what the file is.
+                                        e.kind != null || e.mime == null || e.mime == "application/octet-stream" -> onOpenFile(e.uri)
+                                        else -> openWithOtherApp(context, e.uri, e.mime)
+                                    }
+                                },
                                 onRename = { renaming = e },
                                 onDelete = { deleting = e },
-                                onShare = { shareUri(context, e.uri, e.kind?.primaryMime ?: "*/*", context.getString(R.string.action_share)) },
+                                onShare = { shareUri(context, e.uri, e.mime ?: e.kind?.primaryMime ?: "*/*", context.getString(R.string.action_share)) },
                             )
                         }
                     }
@@ -144,8 +164,8 @@ fun FolderScreen(
             onConfirm = { name ->
                 renaming = null
                 scope.launch {
-                    val newUri = container.folders.rename(e.uri, name)
-                    if (newUri != null) { container.recents.remove(e.uri); reload++ } else toast(context, failed)
+                    if (e.isDirectory) { if (container.folders.rename(e.uri, name) != null) reload++ else toast(context, failed) }
+                    else if (renameFile(context, container, e.uri, e.name, name)) reload++
                 }
             },
         )
@@ -159,7 +179,7 @@ fun FolderScreen(
                 TextButton(onClick = {
                     deleting = null
                     scope.launch {
-                        if (container.folders.delete(e.uri)) { container.recents.remove(e.uri); reload++ } else toast(context, failed)
+                        if (container.folders.delete(e.uri)) { container.recents.remove(e.uri); container.tabs.deleted(e.uri); reload++ } else toast(context, failed)
                     }
                 }) { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) }
             },
@@ -217,17 +237,49 @@ private fun IconBox(content: @Composable () -> Unit) {
     ) { content() }
 }
 
+/** Renames a file wherever it is shown; its entries in the lists and its tab follow. Says so when it does not work. */
+suspend fun renameFile(context: Context, container: AppContainer, uri: Uri, old: String, typed: String): Boolean {
+    val name = withEnding(old, typed)
+    if (name == old) return false
+    if (!container.tabs.canMove(uri)) {
+        toast(context, context.getString(R.string.rename_unsaved))
+        return false
+    }
+    val new = container.folders.rename(uri, name)
+    val info = new?.let { runCatching { container.files.info(it) }.getOrNull() }
+    if (new == null) {
+        toast(context, context.getString(R.string.folder_action_failed))
+        return false
+    }
+    container.tabs.moved(uri, new, info?.name ?: name)
+    if (info != null) container.recents.replace(uri, info) else container.recents.remove(uri)
+    return true
+}
+
 private const val INVALID_NAME_CHARS = "/\\:*?\"<>|"
 
 @Composable
 fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var name by remember { mutableStateOf(initial) }
-    val valid = name.isNotBlank() && name.none { it in INVALID_NAME_CHARS }
+    // The name without its ending is selected, so typing replaces it.
+    var field by remember { mutableStateOf(TextFieldValue(initial, TextRange(0, initial.lastIndexOf('.').takeIf { it > 0 } ?: initial.length))) }
+    val name = field.text.trim()
+    val valid = name.isNotEmpty() && name != "." && name != ".." && name.none { it in INVALID_NAME_CHARS || it < ' ' }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onConfirm(name.trim()) }, enabled = valid) { Text(stringResource(R.string.action_ok)) } },
+        text = {
+            OutlinedTextField(
+                value = field,
+                onValueChange = { field = it },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (valid) onConfirm(name) }),
+                modifier = Modifier.focusRequester(focus),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onConfirm(name) }, enabled = valid) { Text(stringResource(R.string.action_ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

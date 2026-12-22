@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Поиск в документе</string>
     <string name="pdf_to_page">По</string>
     <string name="pdf_tool_highlight">Выделить</string>
-    <string name="pdf_tool_text">Текст</string>
-    <string name="pdf_tool_view">Просмотр</string>
     <string name="pdf_unlock">Разблокировать</string>
     <string name="presentation_empty">В презентации нет слайдов.</string>
     <string name="replace_hint">Заменить на</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">О приложении</string>
     <string name="settings_appearance">Внешний вид</string>
     <string name="settings_dynamic_color">Цвета обоев</string>
-    <string name="settings_dynamic_color_desc">Использовать цвета ваших обоев</string>
-    <string name="settings_editor">Редактор</string>
     <string name="settings_formats">Открывает и редактирует DOCX, XLSX, CSV, TXT и Markdown. Показывает PPTX. Показывает, аннотирует, объединяет и разделяет PDF.</string>
     <string name="settings_language">Язык</string>
     <string name="settings_licenses">Использует PdfBox-Android (лицензия Apache 2.0) и библиотеки AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">Зафиксировать форму</string>
     <string name="pdf_form_flatten_desc">Превращает поля в обычный текст, который больше нельзя изменить.</string>
     <string name="home_folders">Папки</string>
-    <string name="folders_empty_title">Папок пока нет</string>
     <string name="folders_empty_body">Добавьте папку, чтобы просматривать, переименовывать и удалять файлы в ней.</string>
     <string name="folders_add">Добавить папку</string>
     <string name="folder_new">Новая папка</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Вставить изображение</string>
     <string name="table_edit">Изменить таблицу</string>
     <string name="table_delete">Удалить таблицу</string>
-    <string name="table_add_row">Строка</string>
-    <string name="table_add_column">Столбец</string>
     <string name="table_remove_row">Удалить строку</string>
     <string name="table_remove_column">Удалить столбец</string>
     <string name="table_rows">Строки</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Переместить вправо</string>
     <string name="new_presentation">Презентация</string>
     <string name="new_presentation_desc">Слайды с заголовком и содержимым</string>
-    <string name="error_legacy_format">Старые файлы PowerPoint (.ppt) не поддерживаются. Сохраните файл в формате .pptx и попробуйте снова.</string>
     <string name="legacy_banner">Старый формат Word (.doc). При сохранении создаётся копия .docx.</string>
     <string name="error_password_legacy">Файл защищён паролем. Откройте его в Office, снимите пароль и попробуйте снова.</string>
     <string name="settings_white_paper">Показывать документы на белой странице</string>
     <string name="settings_white_paper_desc">Документы сохраняют свои цвета на белом листе, даже в тёмной теме.</string>
     <string name="theme_black">Чёрная (AMOLED)</string>
     <string name="tab_close">Закрыть вкладку</string>
-    <string name="tab_close_others">Закрыть другие вкладки</string>
-    <string name="tab_new">Открыть или создать файл</string>
-    <string name="theme_short_system">Системная</string>
-    <string name="theme_short_black">Чёрная</string>
     <string name="home_open_tabs">Открытые файлы (%1$d)</string>
     <string name="tabs_overview">Показать все открытые файлы</string>
     <string name="tabs_close_saved">Закрыть все сохранённые файлы</string>
-    <string name="tabs_home">Главная</string>
     <string name="tabs_unsaved">Несохранённые изменения</string>
     <string name="settings_keep_files_open">Держать несколько файлов открытыми</string>
     <string name="settings_keep_files_open_desc">«Назад» ведёт на главную, а файлы остаются открытыми; число на верхней панели показывает их список. Если выключено, открыт только один файл, и «Назад» закрывает его.</string>

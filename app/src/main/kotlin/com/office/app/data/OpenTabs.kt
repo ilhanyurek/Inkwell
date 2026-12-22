@@ -28,7 +28,11 @@ data class Tab(
  * The files open in the workspace, the selected one, their titles and which of them have unsaved changes.
  * The list is kept on disk so the same files are offered again after the app was closed.
  */
-class OpenTabs(context: Context? = null) {
+class OpenTabs(
+    context: Context? = null,
+    /** Files whose names must not be written down: private ones are not offered again after the app was closed. */
+    private val isPrivate: (Uri) -> Boolean = { false },
+) {
     private val prefs = context?.applicationContext?.getSharedPreferences("open_tabs", Context.MODE_PRIVATE)
 
     val tabs = mutableStateListOf<Tab>()
@@ -36,6 +40,7 @@ class OpenTabs(context: Context? = null) {
         private set
     private val dirty = mutableStateMapOf<String, Boolean>()
     private val titles = mutableStateMapOf<String, String>()
+    private val kinds = mutableStateMapOf<String, FileKind>()
 
     /** Each open file keeps its editor's state here, so leaving the editor screen does not lose it. */
     private val stores = HashMap<String, ViewModelStore>()
@@ -82,8 +87,13 @@ class OpenTabs(context: Context? = null) {
         }
     }
 
-    /** The file type shown on the tab: from the new-document kind or the file name. */
-    fun kindOf(tab: Tab): FileKind = tab.newKind ?: FileKind.detect(titles[tab.id] ?: tab.uri?.lastPathSegment, null) ?: FileKind.DOCUMENT
+    /** What the file turned out to be when it was opened, whatever its name says. */
+    fun setKind(id: String, kind: FileKind) {
+        if (kinds[id] != kind) kinds[id] = kind
+    }
+
+    /** The file type shown on the tab: from the new-document kind, the opened file or its name. */
+    fun kindOf(tab: Tab): FileKind = tab.newKind ?: kinds[tab.id] ?: FileKind.detect(titles[tab.id] ?: tab.uri?.lastPathSegment, null) ?: FileKind.DOCUMENT
 
     fun select(id: String) {
         if (tabs.any { it.id == id } && selectedId != id) {
@@ -146,6 +156,7 @@ class OpenTabs(context: Context? = null) {
         tabs.removeAt(i)
         dirty.remove(id)
         titles.remove(id)
+        kinds.remove(id)
         stores.remove(id)?.clear()
         if (pendingClose == id) pendingClose = null
         if (selectedId == id) selectedId = tabs.getOrNull(i.coerceAtMost(tabs.lastIndex))?.id
@@ -178,10 +189,24 @@ class OpenTabs(context: Context? = null) {
         tabs.filter { it.uri in uris && it.id !in stores && !isDirty(it.id) }.forEach { close(it.id) }
     }
 
-    /** Closes every other tab without unsaved changes. */
-    fun closeOthers(id: String) {
-        tabs.filter { it.id != id && !isDirty(it.id) }.forEach { close(it.id) }
-        select(id)
+    /**
+     * A file was renamed or moved: its tab goes on with the new address, and reads the file again. False when the file is
+     * open with unsaved changes, which would be saved under the old address.
+     */
+    fun canMove(uri: Uri): Boolean = tabs.none { it.uri == uri && isDirty(it.id) }
+
+    fun moved(old: Uri, new: Uri, name: String) {
+        val i = tabs.indexOfFirst { it.uri == old }
+        if (i < 0) return
+        stores.remove(tabs[i].id)?.clear()
+        tabs[i] = tabs[i].copy(uri = new)
+        titles[tabs[i].id] = name
+        persist()
+    }
+
+    /** Closes the tab of a file the user deleted. */
+    fun deleted(uri: Uri) {
+        tabs.firstOrNull { it.uri == uri }?.let { close(it.id) }
     }
 
     /** Closes every tab without unsaved changes. Returns true when no tab is left. */
@@ -196,6 +221,7 @@ class OpenTabs(context: Context? = null) {
         val p = prefs ?: return
         val arr = JSONArray()
         for (t in tabs) {
+            if (t.uri != null && isPrivate(t.uri)) continue
             // Files opened for a one-off tool are not reopened with that tool.
             arr.put(
                 JSONObject().apply {

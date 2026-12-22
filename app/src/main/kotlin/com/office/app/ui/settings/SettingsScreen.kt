@@ -105,7 +105,7 @@ internal enum class SettingsGroup { APPEARANCE, LANGUAGE, DOCUMENTS, PEN, SECURI
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String? = null, onTour: () -> Unit = {}) {
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
     val focusKey = remember(focus) { focus?.let(SettingKey::of) }
     // Opened for one setting (from the welcome tour): go straight to its group.
     var groupName by rememberSaveable(focus) { mutableStateOf(focusKey?.group?.name) }
@@ -587,10 +587,10 @@ private fun SecuritySection(container: AppContainer) {
             dialog = null
             toast(context, context.getString(R.string.app_lock_on))
         }
-        "disable" -> com.office.app.ui.lock.PinDialog(verify = lock::check, onDismiss = { dialog = null }) {
+        "disable" -> com.office.app.ui.lock.PinDialog(verify = lock, onDismiss = { dialog = null }) {
             lock.disable()
             dialog = null
         }
-        "change" -> com.office.app.ui.lock.PinDialog(verify = lock::check, onDismiss = { dialog = null }) { dialog = "create" }
+        "change" -> com.office.app.ui.lock.PinDialog(verify = lock, onDismiss = { dialog = null }) { dialog = "create" }
     }
 }

@@ -47,6 +47,29 @@ class SettingsStore(private val context: Context) {
     private val findFilesHiddenKey = booleanPreferencesKey("find_files_hidden")
     private val scanSearchableKey = booleanPreferencesKey("scan_searchable")
 
+    private val look = context.getSharedPreferences("look", Context.MODE_PRIVATE)
+
+    /**
+     * The settings as far as they are known at once. The first frame is drawn before the settings are read from disk;
+     * what it depends on is also kept where it can be read right away, so the app does not start in another theme.
+     */
+    @Volatile var last: Settings = Settings(
+        theme = look.getString("theme", null)?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK,
+        accent = look.getString("accent", null)?.let { runCatching { Accent.valueOf(it) }.getOrNull() } ?: Accent.TURQUOISE,
+        whitePaper = look.getBoolean("paper", true),
+        keepFilesOpen = look.getBoolean("keep_open", true),
+        editorTextScale = look.getFloat("scale", 1f),
+    )
+        private set
+
+    private fun known(s: Settings) {
+        val old = last
+        last = s
+        if (old.copy(autoSaveToFile = s.autoSaveToFile, tourSeen = s.tourSeen, findFilesHidden = s.findFilesHidden, scanSearchable = s.scanSearchable) == s && look.contains("theme")) return
+        look.edit().putString("theme", s.theme.name).putString("accent", s.accent.name).putBoolean("paper", s.whitePaper)
+            .putBoolean("keep_open", s.keepFilesOpen).putFloat("scale", s.editorTextScale).apply()
+    }
+
     val settings: Flow<Settings> = context.settingsStore.data.map { p ->
         Settings(
             theme = p[themeKey]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.DARK,
@@ -59,7 +82,7 @@ class SettingsStore(private val context: Context) {
             tourSeen = p[tourKey] ?: false,
             findFilesHidden = p[findFilesHiddenKey] ?: false,
             scanSearchable = p[scanSearchableKey] ?: true,
-        )
+        ).also(::known)
     }
 
     suspend fun setTheme(mode: ThemeMode) = context.settingsStore.edit { it[themeKey] = mode.name }

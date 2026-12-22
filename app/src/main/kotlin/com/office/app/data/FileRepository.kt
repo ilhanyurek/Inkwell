@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.InputStream
+import java.io.OutputStream
 
 data class FileInfo(
     val uri: Uri,
@@ -54,7 +55,7 @@ class FileRepository(private val context: Context) {
         var size: Long? = null
         if (uri.scheme == ContentResolver.SCHEME_CONTENT) {
             try {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null)?.use { c ->
                     if (c.moveToFirst()) {
                         val ni = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                         val si = c.getColumnIndex(OpenableColumns.SIZE)
@@ -93,6 +94,32 @@ class FileRepository(private val context: Context) {
         val mime = runCatching { resolver.getType(uri) }.getOrNull()
         val finalName = name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
         return FileInfo(uri, finalName, size, mime, FileKind.detect(finalName, mime))
+    }
+
+    /**
+     * [info] with the type the content shows: files without an ending, or with a wrong one, are opened as what they are.
+     * A file that cannot be read now keeps its type; the editor says what is wrong.
+     */
+    suspend fun checked(info: FileInfo): FileInfo = withContext(Dispatchers.IO) {
+        val head = runCatching { openInput(info.uri).use { read(it, HEAD) } }.getOrNull() ?: return@withContext info
+        val kind = runCatching {
+            FileKind.check(info.kind, head) {
+                if ((info.size ?: 0) > MAX_CHECKED) null else openInput(info.uri).use { read(it, MAX_CHECKED + 1) }.takeIf { it.size <= MAX_CHECKED }
+            }
+        }.getOrDefault(info.kind)
+        if (kind == info.kind) info else info.copy(kind = kind)
+    }
+
+    /** The first [limit] bytes, or all of them when there are fewer. */
+    private fun read(input: InputStream, limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream(minOf(limit, 64 * 1024))
+        val buffer = ByteArray(16 * 1024)
+        while (out.size() < limit) {
+            val n = input.read(buffer, 0, minOf(buffer.size, limit - out.size()))
+            if (n < 0) break
+            out.write(buffer, 0, n)
+        }
+        return out.toByteArray()
     }
 
     /** Whether Inkwell can come back to [uri] after it was closed: files the user picked, folders and own files. */
@@ -172,26 +199,81 @@ class FileRepository(private val context: Context) {
     /** Copies [file] to [uri] piece by piece, so its size does not matter. */
     suspend fun writeFile(uri: Uri, file: File) = write(uri) { out -> file.inputStream().use { it.copyTo(out) } }
 
-    private suspend fun write(uri: Uri, content: (java.io.OutputStream) -> Unit) = withContext(Dispatchers.IO) {
-        // "wt" truncates; some providers only support "w", which also truncates on most of them.
-        val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
-            ?: resolver.openOutputStream(uri, "w")
-            ?: throw FileNotFoundException(uri.toString())
-        stream.use(content)
+    private suspend fun write(uri: Uri, content: (OutputStream) -> Unit) = withContext(Dispatchers.IO) {
+        val size = replaced(uri, content) ?: overwritten(uri, content)
         copies.update(uri, content)
-        // A file found by "Find all documents": keep its size and date right in Android's media index.
-        if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { onFileWritten?.invoke(it) }
+        onWritten?.invoke(uri, size)
     }
 
-    /** Called after a file of the phone's storage (a file: address) was written. */
-    var onFileWritten: ((String) -> Unit)? = null
+    /**
+     * Writes a file of the phone's storage beside the old one and puts it in its place when it is complete, so a full
+     * disk does not cost the old content. Null when that is not possible there.
+     */
+    private fun replaced(uri: Uri, content: (OutputStream) -> Unit): Long? {
+        val target = uri.path?.takeIf { uri.scheme == ContentResolver.SCHEME_FILE }?.let { File(it) } ?: return null
+        if (target.exists() && !target.canWrite()) return null
+        val new = File(target.parentFile, ".${target.name}.new")
+        val out = runCatching { new.outputStream() }.getOrNull() ?: return null
+        try {
+            out.use { content(it); it.fd.sync() }
+            val size = new.length()
+            return if (new.renameTo(target)) size else null
+        } finally {
+            new.delete()
+        }
+    }
 
-    /** Copies a document into the cache so APIs needing a seekable file (PdfRenderer) can use it. */
+    private fun overwritten(uri: Uri, content: (OutputStream) -> Unit): Long {
+        // "wt" cuts the old content off; some providers only know "rwt" or "w".
+        val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
+            ?: runCatching { resolver.openOutputStream(uri, "rwt") }.getOrNull()
+            ?: resolver.openOutputStream(uri, "w")
+            ?: throw FileNotFoundException(uri.toString())
+        val counter = Counter(stream)
+        counter.use {
+            // A shorter file must not end with the rest of the longer one that was there.
+            (stream as? java.io.FileOutputStream)?.let { f -> runCatching { f.channel.truncate(0) } }
+            content(it)
+        }
+        return counter.count
+    }
+
+    private class Counter(private val out: OutputStream) : OutputStream() {
+        var count = 0L
+            private set
+
+        override fun write(b: Int) { out.write(b); count++ }
+        override fun write(b: ByteArray, off: Int, len: Int) { out.write(b, off, len); count += len }
+        override fun flush() = out.flush()
+        override fun close() = out.close()
+    }
+
+    /** Called after a file was written, with its new size. */
+    var onWritten: ((Uri, Long) -> Unit)? = null
+
+    /**
+     * Copies a document into the cache so APIs needing a seekable file (PdfRenderer) can use it. A copy that is still
+     * open somewhere keeps its content: the new one only takes its name.
+     */
     suspend fun copyToCache(uri: Uri, name: String): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "open").apply { mkdirs() }
-        val target = File(dir, "${uri.toString().hashCode().toUInt()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_")}")
-        openInput(uri).use { input -> target.outputStream().use { input.copyTo(it) } }
+        val target = File(dir, "${uri.toString().hashCode().toUInt()}_${name.replace(Regex("[^A-Za-z0-9._-]"), "_").takeLast(80)}")
+        val new = File.createTempFile("copy", ".tmp", dir)
+        try {
+            openInput(uri).use { input -> new.outputStream().use { input.copyTo(it) } }
+            if (!new.renameTo(target)) new.copyTo(target, overwrite = true)
+        } finally {
+            new.delete()
+        }
         target
+    }
+
+    /** Deletes copies and exports of earlier days; called once at start, before anything is opened. */
+    suspend fun tidyCache() = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        for ((folder, days) in listOf("open" to 1, "exports" to 7)) {
+            File(context.cacheDir, folder).walkBottomUp().filter { it.isFile && now - it.lastModified() > days * 86_400_000L }.forEach { it.delete() }
+        }
     }
 
     fun exportsDir(): File = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -212,6 +294,10 @@ class FileRepository(private val context: Context) {
     private val ownAuthority = "${context.packageName}.files"
 
     private companion object {
+        /** How much of a file is looked at to find out its type, and how much of it when that is not enough. */
+        const val HEAD = 64 * 1024
+        const val MAX_CHECKED = 100 * 1024 * 1024
+
         /** Providers of the phone's own storage: when they say a file is not there, it is not. */
         val LOCAL_AUTHORITIES = setOf(
             "com.android.externalstorage.documents",

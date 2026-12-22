@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">ஆவணத்தில் தேடு</string>
     <string name="pdf_to_page">வரை</string>
     <string name="pdf_tool_highlight">ஹைலைட்</string>
-    <string name="pdf_tool_text">உரை</string>
-    <string name="pdf_tool_view">பார்</string>
     <string name="pdf_unlock">திற</string>
     <string name="presentation_empty">இந்த விளக்கக்காட்சியில் ஸ்லைடுகள் இல்லை.</string>
     <string name="replace_hint">இதனால் மாற்று</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">அறிமுகம்</string>
     <string name="settings_appearance">தோற்றம்</string>
     <string name="settings_dynamic_color">வால்பேப்பர் வண்ணங்கள்</string>
-    <string name="settings_dynamic_color_desc">உங்கள் வால்பேப்பரின் வண்ணங்களைப் பயன்படுத்து</string>
-    <string name="settings_editor">எடிட்டர்</string>
     <string name="settings_formats">DOCX, XLSX, CSV, TXT, Markdown கோப்புகளைத் திறந்து திருத்தும். PPTX ஐக் காட்டும். PDF ஐக் காட்டும், குறிப்புகள் சேர்க்கும், ஒன்றிணைக்கும், பிரிக்கும்.</string>
     <string name="settings_language">மொழி</string>
     <string name="settings_licenses">PdfBox-Android (Apache License 2.0), AndroidX லைப்ரரிகளைப் பயன்படுத்துகிறது.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">படிவத்தைப் பூட்டு</string>
     <string name="pdf_form_flatten_desc">புலங்களைச் சாதாரண உரையாக மாற்றுவதால் அவற்றை இனி மாற்ற முடியாது.</string>
     <string name="home_folders">கோப்புறைகள்</string>
-    <string name="folders_empty_title">இன்னும் கோப்புறைகள் இல்லை</string>
     <string name="folders_empty_body">கோப்புறையைச் சேர்த்தால் அதிலுள்ள கோப்புகளைப் பார்க்கலாம், பெயர் மாற்றலாம், நீக்கலாம்.</string>
     <string name="folders_add">கோப்புறையைச் சேர்</string>
     <string name="folder_new">புதிய கோப்புறை</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">படம் சேர்</string>
     <string name="table_edit">அட்டவணையைத் திருத்து</string>
     <string name="table_delete">அட்டவணையை நீக்கு</string>
-    <string name="table_add_row">வரிசை</string>
-    <string name="table_add_column">நெடுவரிசை</string>
     <string name="table_remove_row">வரிசையை நீக்கு</string>
     <string name="table_remove_column">நெடுவரிசையை நீக்கு</string>
     <string name="table_rows">வரிசைகள்</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">வலப்புறம் நகர்த்து</string>
     <string name="new_presentation">விளக்கக்காட்சி</string>
     <string name="new_presentation_desc">தலைப்பு மற்றும் உள்ளடக்க அமைப்புடன் ஸ்லைடுகள்</string>
-    <string name="error_legacy_format">பழைய PowerPoint கோப்புகள் (.ppt) ஆதரிக்கப்படவில்லை. கோப்பை .pptx ஆகச் சேமித்து மீண்டும் முயலவும்.</string>
     <string name="legacy_banner">பழைய Word வடிவம் (.doc). சேமித்தால் .docx நகல் உருவாகும்.</string>
     <string name="error_password_legacy">இந்தக் கோப்பு கடவுச்சொல்லால் பாதுகாக்கப்பட்டுள்ளது. Office-இல் திறந்து கடவுச்சொல்லை நீக்கி மீண்டும் முயலவும்.</string>
     <string name="settings_white_paper">ஆவணங்களை வெள்ளைத் தாளில் காட்டு</string>
     <string name="settings_white_paper_desc">இருண்ட தீமிலும் ஆவணங்கள் வெள்ளைத் தாளில் அவற்றின் நிறங்களுடன் தெரியும்.</string>
     <string name="theme_black">கருப்பு (AMOLED)</string>
     <string name="tab_close">தாவலை மூடு</string>
-    <string name="tab_close_others">மற்ற தாவல்களை மூடு</string>
-    <string name="tab_new">கோப்பைத் திற அல்லது உருவாக்கு</string>
-    <string name="theme_short_system">சிஸ்டம்</string>
-    <string name="theme_short_black">கருப்பு</string>
     <string name="home_open_tabs">திறந்த கோப்புகள் (%1$d)</string>
     <string name="tabs_overview">திறந்த எல்லா கோப்புகளையும் காட்டு</string>
     <string name="tabs_close_saved">சேமித்த எல்லா கோப்புகளையும் மூடு</string>
-    <string name="tabs_home">முகப்பு</string>
     <string name="tabs_unsaved">சேமிக்கப்படாத மாற்றங்கள்</string>
     <string name="settings_keep_files_open">பல கோப்புகளைத் திறந்தே வை</string>
     <string name="settings_keep_files_open_desc">பின் செல்வது முகப்புக்கு அழைத்துச் செல்லும், கோப்புகள் திறந்தே இருக்கும்; மேல் பட்டியிலுள்ள எண் அவற்றைப் பட்டியலிடும். அணைத்தால் ஒரு நேரத்தில் ஒரு கோப்பு மட்டும் திறக்கும், பின் செல்வது அதை மூடும்.</string>

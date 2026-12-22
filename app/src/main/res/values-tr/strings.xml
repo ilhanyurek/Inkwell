@@ -45,7 +45,6 @@
     <string name="error_cannot_read_pdf">PDF okunamadı.</string>
     <string name="error_cannot_read_presentation">Sunum okunamadı.</string>
     <string name="error_cannot_read_sheet">Tablo okunamadı.</string>
-    <string name="error_legacy_format">Eski PowerPoint dosyaları (.ppt) desteklenmiyor. Dosyayı .pptx olarak kaydedip yeniden deneyin.</string>
     <string name="error_no_app">Bu dosyayı açabilecek uygulama yok.</string>
     <string name="error_pdf_merge">PDF dosyaları birleştirilemedi.</string>
     <string name="error_save_failed">Kaydedilemedi. Başka bir konum seçmek için \"Farklı kaydet\"i deneyin.</string>
@@ -75,9 +74,7 @@
     <string name="home_recent">Son açılanlar</string>
     <string name="home_search_hint">Son dosyalarda ara</string>
     <string name="home_title">Dosyalar</string>
-    <string name="language_english">English</string>
     <string name="language_system">Sistem dili</string>
-    <string name="language_turkish">Türkçe</string>
     <string name="lossy_banner">Bu dosyadaki bazı içerikler (görseller, tablolar, denklemler) düz metin olarak gösteriliyor ve kaydederken korunmaz.</string>
     <string name="lossy_save_message">Üzerine yazarsanız özgün dosyadaki görseller, tablolar ve denklemler kaybolur. Özgün dosyayı korumak için kopya kaydedin.</string>
     <string name="lossy_save_title">Özgün dosyanın üzerine yazılsın mı?</string>
@@ -110,8 +107,6 @@
     <string name="pdf_search_hint">Belgede ara</string>
     <string name="pdf_to_page">Bitiş</string>
     <string name="pdf_tool_highlight">Vurgula</string>
-    <string name="pdf_tool_text">Metin</string>
-    <string name="pdf_tool_view">Görüntüle</string>
     <string name="pdf_unlock">Kilidi aç</string>
     <string name="presentation_empty">Bu sunumda slayt yok.</string>
     <string name="replace_hint">Şununla değiştir</string>
@@ -119,8 +114,6 @@
     <string name="settings_about">Hakkında</string>
     <string name="settings_appearance">Görünüm</string>
     <string name="settings_dynamic_color">Duvar kâğıdı renkleri</string>
-    <string name="settings_dynamic_color_desc">Duvar kâğıdınızdaki renkleri kullan</string>
-    <string name="settings_editor">Düzenleyici</string>
     <string name="settings_formats">DOCX, XLSX, CSV, TXT ve Markdown dosyalarını açar ve düzenler. PPTX görüntüler. PDF görüntüler, işaretler, birleştirir ve böler.</string>
     <string name="settings_language">Dil</string>
     <string name="settings_licenses">PdfBox-Android (Apache Lisansı 2.0) ve AndroidX kitaplıklarını kullanır.</string>
@@ -214,7 +207,6 @@
     <string name="pdf_form_flatten">Formu kilitle</string>
     <string name="pdf_form_flatten_desc">Alanları düz metne çevirir; artık değiştirilemezler.</string>
     <string name="home_folders">Klasörler</string>
-    <string name="folders_empty_title">Henüz klasör yok</string>
     <string name="folders_empty_body">İçindeki dosyalara göz atmak, yeniden adlandırmak ve silmek için bir klasör ekleyin.</string>
     <string name="folders_add">Klasör ekle</string>
     <string name="folder_new">Yeni klasör</string>
@@ -408,8 +400,6 @@
     <string name="insert_image">Resim ekle</string>
     <string name="table_edit">Tabloyu düzenle</string>
     <string name="table_delete">Tabloyu sil</string>
-    <string name="table_add_row">Satır</string>
-    <string name="table_add_column">Sütun</string>
     <string name="table_remove_row">Satırı kaldır</string>
     <string name="table_remove_column">Sütunu kaldır</string>
     <string name="table_rows">Satırlar</string>
@@ -441,14 +431,9 @@
     <string name="settings_white_paper_desc">Belgeler koyu temada da beyaz bir sayfada, kendi renkleriyle görünür.</string>
     <string name="theme_black">Siyah (AMOLED)</string>
     <string name="tab_close">Sekmeyi kapat</string>
-    <string name="tab_close_others">Diğer sekmeleri kapat</string>
-    <string name="tab_new">Dosya aç veya oluştur</string>
-    <string name="theme_short_system">Sistem</string>
-    <string name="theme_short_black">Siyah</string>
     <string name="home_open_tabs">Açık dosyalar (%1$d)</string>
     <string name="tabs_overview">Tüm açık dosyaları göster</string>
     <string name="tabs_close_saved">Kaydedilmiş dosyaların hepsini kapat</string>
-    <string name="tabs_home">Ana sayfa</string>
     <string name="tabs_unsaved">Kaydedilmemiş değişiklikler</string>
     <string name="settings_keep_files_open">Birden çok dosya açık kalsın</string>
     <string name="settings_keep_files_open_desc">Geri tuşu ana sayfaya döner, dosyalar açık kalır; üst çubuktaki sayı onları listeler. Kapalıyken tek dosya açılır ve geri tuşu onu kapatır.</string>
@@ -925,4 +910,6 @@
     <string name="sheet_show">Sayfayı göster</string>
     <string name="sheet_fit">Genişliği sığdır</string>
     <string name="error_print">Bu dosya yazdırılamadı.</string>
+    <string name="folder_unreadable">Bu klasör okunamıyor. Taşınmış veya silinmiş olabilir ya da erişim süresi bitmiştir. Klasörü Dosyalar sekmesinden yeniden ekleyin.</string>
+    <string name="rename_unsaved">Bu dosya kaydedilmemiş değişikliklerle açık. Önce kaydedin, sonra adını değiştirin.</string>
 </resources>

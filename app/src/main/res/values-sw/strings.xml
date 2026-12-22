@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Tafuta kwenye hati</string>
     <string name="pdf_to_page">Hadi</string>
     <string name="pdf_tool_highlight">Angazia</string>
-    <string name="pdf_tool_text">Maandishi</string>
-    <string name="pdf_tool_view">Tazama</string>
     <string name="pdf_unlock">Fungua</string>
     <string name="presentation_empty">Wasilisho hili halina slaidi.</string>
     <string name="replace_hint">Badilisha kwa</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">Kuhusu</string>
     <string name="settings_appearance">Mwonekano</string>
     <string name="settings_dynamic_color">Rangi za mandhari</string>
-    <string name="settings_dynamic_color_desc">Tumia rangi za mandhari yako</string>
-    <string name="settings_editor">Kihariri</string>
     <string name="settings_formats">Hufungua na kuhariri DOCX, XLSX, CSV, TXT na Markdown. Huonyesha PPTX. Huonyesha, huweka maelezo, huunganisha na kugawanya PDF.</string>
     <string name="settings_language">Lugha</string>
     <string name="settings_licenses">Hutumia PdfBox-Android (Leseni ya Apache 2.0) na maktaba za AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">Funga fomu</string>
     <string name="pdf_form_flatten_desc">Hubadilisha sehemu kuwa maandishi ya kawaida ili zisiweze kubadilishwa tena.</string>
     <string name="home_folders">Folda</string>
-    <string name="folders_empty_title">Bado hakuna folda</string>
     <string name="folders_empty_body">Ongeza folda ili kuvinjari, kubadilisha majina na kufuta faili zilizomo.</string>
     <string name="folders_add">Ongeza folda</string>
     <string name="folder_new">Folda mpya</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Weka picha</string>
     <string name="table_edit">Hariri jedwali</string>
     <string name="table_delete">Futa jedwali</string>
-    <string name="table_add_row">Safu mlalo</string>
-    <string name="table_add_column">Safu wima</string>
     <string name="table_remove_row">Ondoa safu mlalo</string>
     <string name="table_remove_column">Ondoa safu wima</string>
     <string name="table_rows">Safu mlalo</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Sogeza kulia</string>
     <string name="new_presentation">Wasilisho</string>
     <string name="new_presentation_desc">Slaidi zenye mpangilio wa kichwa na maudhui</string>
-    <string name="error_legacy_format">Faili za zamani za PowerPoint (.ppt) hazitumiki. Hifadhi faili kama .pptx kisha ujaribu tena.</string>
     <string name="legacy_banner">Muundo wa zamani wa Word (.doc). Kuhifadhi huunda nakala ya .docx.</string>
     <string name="error_password_legacy">Faili hii inalindwa na nenosiri. Ifungue katika Office, ondoa nenosiri kisha ujaribu tena.</string>
     <string name="settings_white_paper">Onyesha hati kwenye karatasi nyeupe</string>
     <string name="settings_white_paper_desc">Hati huonekana kwa rangi zake kwenye karatasi nyeupe, hata katika mandhari meusi.</string>
     <string name="theme_black">Nyeusi (AMOLED)</string>
     <string name="tab_close">Funga kichupo</string>
-    <string name="tab_close_others">Funga vichupo vingine</string>
-    <string name="tab_new">Fungua au unda faili</string>
-    <string name="theme_short_system">Mfumo</string>
-    <string name="theme_short_black">Nyeusi</string>
     <string name="home_open_tabs">Faili zilizo wazi (%1$d)</string>
     <string name="tabs_overview">Onyesha faili zote zilizo wazi</string>
     <string name="tabs_close_saved">Funga faili zote zilizohifadhiwa</string>
-    <string name="tabs_home">Mwanzo</string>
     <string name="tabs_unsaved">Mabadiliko ambayo hayajahifadhiwa</string>
     <string name="settings_keep_files_open">Acha faili kadhaa wazi</string>
     <string name="settings_keep_files_open_desc">Nyuma inarudi Mwanzo na faili zinabaki wazi; nambari kwenye upau wa juu inaziorodhesha. Ikizimwa, faili moja tu hufunguliwa na Nyuma huifunga.</string>

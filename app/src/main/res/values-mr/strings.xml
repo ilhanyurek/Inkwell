@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">दस्तऐवजात शोधा</string>
     <string name="pdf_to_page">पर्यंत</string>
     <string name="pdf_tool_highlight">हायलाइट</string>
-    <string name="pdf_tool_text">मजकूर</string>
-    <string name="pdf_tool_view">पहा</string>
     <string name="pdf_unlock">अनलॉक करा</string>
     <string name="presentation_empty">या प्रेझेंटेशनमध्ये एकही स्लाइड नाही.</string>
     <string name="replace_hint">याने बदला</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">माहिती</string>
     <string name="settings_appearance">स्वरूप</string>
     <string name="settings_dynamic_color">वॉलपेपरचे रंग</string>
-    <string name="settings_dynamic_color_desc">तुमच्या वॉलपेपरचे रंग वापरा</string>
-    <string name="settings_editor">संपादक</string>
     <string name="settings_formats">DOCX, XLSX, CSV, TXT आणि Markdown उघडते व संपादित करते. PPTX दाखवते. PDF दाखवते, त्यावर टिपा जोडते, एकत्र करते आणि विभागते.</string>
     <string name="settings_language">भाषा</string>
     <string name="settings_licenses">PdfBox-Android (Apache License 2.0) आणि AndroidX लायब्ररी वापरते.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">फॉर्म लॉक करा</string>
     <string name="pdf_form_flatten_desc">फील्डचे साध्या मजकुरात रूपांतर करते, त्यामुळे ती पुन्हा बदलता येत नाहीत.</string>
     <string name="home_folders">फोल्डर</string>
-    <string name="folders_empty_title">अद्याप फोल्डर नाहीत</string>
     <string name="folders_empty_body">फोल्डरमधील फाइल पाहण्यासाठी, त्यांचे नाव बदलण्यासाठी आणि हटवण्यासाठी फोल्डर जोडा.</string>
     <string name="folders_add">फोल्डर जोडा</string>
     <string name="folder_new">नवीन फोल्डर</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">प्रतिमा घाला</string>
     <string name="table_edit">तक्ता संपादित करा</string>
     <string name="table_delete">तक्ता हटवा</string>
-    <string name="table_add_row">ओळ</string>
-    <string name="table_add_column">स्तंभ</string>
     <string name="table_remove_row">ओळ काढा</string>
     <string name="table_remove_column">स्तंभ काढा</string>
     <string name="table_rows">ओळी</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">उजवीकडे हलवा</string>
     <string name="new_presentation">सादरीकरण</string>
     <string name="new_presentation_desc">शीर्षक आणि मजकूर मांडणी असलेल्या स्लाइड</string>
-    <string name="error_legacy_format">जुन्या PowerPoint फाइल्स (.ppt) समर्थित नाहीत. फाइल .pptx म्हणून सेव्ह करून पुन्हा प्रयत्न करा.</string>
     <string name="legacy_banner">जुना Word फॉरमॅट (.doc). सेव्ह केल्यावर .docx प्रत तयार होते.</string>
     <string name="error_password_legacy">ही फाइल पासवर्डने संरक्षित आहे. ती Office मध्ये उघडा, पासवर्ड काढा आणि पुन्हा प्रयत्न करा.</string>
     <string name="settings_white_paper">दस्तऐवज पांढऱ्या पानावर दाखवा</string>
     <string name="settings_white_paper_desc">डार्क थीममध्येही दस्तऐवज पांढऱ्या पानावर त्यांच्या रंगांसह दिसतात.</string>
     <string name="theme_black">काळा (AMOLED)</string>
     <string name="tab_close">टॅब बंद करा</string>
-    <string name="tab_close_others">इतर टॅब बंद करा</string>
-    <string name="tab_new">फाइल उघडा किंवा तयार करा</string>
-    <string name="theme_short_system">सिस्टम</string>
-    <string name="theme_short_black">काळा</string>
     <string name="home_open_tabs">उघड्या फाइल्स (%1$d)</string>
     <string name="tabs_overview">सर्व उघड्या फाइल्स दाखवा</string>
     <string name="tabs_close_saved">जतन केलेल्या सर्व फाइल्स बंद करा</string>
-    <string name="tabs_home">होम</string>
     <string name="tabs_unsaved">जतन न केलेले बदल</string>
     <string name="settings_keep_files_open">अनेक फाइल्स उघड्या ठेवा</string>
     <string name="settings_keep_files_open_desc">मागे होमवर नेते आणि फाइल्स उघड्या राहतात; वरच्या पट्टीतील संख्या त्यांची यादी दाखवते. बंद असताना एका वेळी एकच फाइल उघडते आणि मागे ती बंद करते.</string>

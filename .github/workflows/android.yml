@@ -97,6 +97,7 @@ jobs:
           script: |
             adb logcat -c || true
             adb shell settings put global hide_error_dialogs 1 || true
+            adb shell 'i=0; while [ $i -lt 30 ] && [ "$(cut -d. -f1 /proc/loadavg)" -ge 3 ]; do sleep 3; i=$((i+1)); done; cat /proc/loadavg' || true
             ./gradlew :app:connectedFossDebugAndroidTest || touch ui-tests-failed
             test ! -f ui-tests-failed || adb logcat -d | grep -E "ANR in|not responding|FATAL EXCEPTION|was not directed at" | tail -30 || true
             ./scripts/smoke_release.sh || touch ui-tests-failed

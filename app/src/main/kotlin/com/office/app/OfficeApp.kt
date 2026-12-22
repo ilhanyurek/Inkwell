@@ -38,10 +38,10 @@ class AppContainer(app: Application) {
     val drafts = com.office.app.data.DraftStore(app)
     val folders = com.office.app.data.FolderStore(app)
     val thumbnails = com.office.app.data.ThumbnailStore(app, files)
-    val tabs = com.office.app.data.OpenTabs(app)
     val reading = com.office.app.data.ReadingStore(app)
     val lock = com.office.app.data.AppLock(app)
     val privateFiles = com.office.app.data.PrivateFiles(app)
+    val tabs = com.office.app.data.OpenTabs(app, isPrivate = privateFiles::isPrivate)
     val review = com.office.app.data.ReviewPrompt(app)
 
     /** Handwritten notes, and how the pens are set. */
@@ -94,7 +94,13 @@ class AppContainer(app: Application) {
             // An unsaved draft still needs the file it belongs to.
             if (drafts.get(com.office.app.data.DraftStore.keyFor(uri)) == null) files.copies.remove(uri)
         }
-        files.onFileWritten = { deviceDocs.notifyChanged(it); review.positiveMoment() }
+        files.onWritten = { uri, size ->
+            review.positiveMoment()
+            // A file found by "Find all documents": keep its size and date right in Android's media index.
+            if (uri.scheme == "file" && !privateFiles.isPrivate(uri)) uri.path?.let { deviceDocs.notifyChanged(it) }
+            appScope.launch { recents.written(uri, size) }
+        }
+        appScope.launch { files.tidyCache() }
         folders.onPathsChanged = { deviceDocs.notifyChanged(*it.toTypedArray()) }
         // One file at a time unless the user keeps several open. Then the files open when the app was last
         // closed are not brought back.
@@ -103,7 +109,10 @@ class AppContainer(app: Application) {
             combine(recents.files, lock.version) { files, _ -> files.take(4).map { it.uri to it.name } to lock.enabled }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { com.office.app.widget.InkwellWidget.refresh(app) }
+                .collect {
+                    if (lock.enabled) com.office.app.data.LastFileShortcut.remove(app)
+                    com.office.app.widget.InkwellWidget.refresh(app)
+                }
         }
         appScope.launch {
             var first = true

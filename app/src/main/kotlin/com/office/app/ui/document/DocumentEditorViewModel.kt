@@ -32,7 +32,6 @@ import com.office.core.docx.DocxTable
 import com.office.core.docx.DocxWriter
 import com.office.core.odf.Odf
 import com.office.core.odf.OfficeReaders
-import com.office.core.doc.DocReader
 import com.office.core.rtf.Rtf
 import com.office.core.odf.OdtReader
 import com.office.core.odf.OdtWriter
@@ -188,7 +187,7 @@ class DocumentEditorViewModel(
         FileKind.DOCUMENT -> if (OfficeReaders.isLegacy(bytes)) {
             originalPackage = null
             viewModelScope.launch { isLegacy = true }
-            DocReader.read(bytes)
+            OfficeReaders.document(bytes)
         } else if (Rtf.isRtf(bytes)) {
             originalPackage = null
             parsedFormatting = null

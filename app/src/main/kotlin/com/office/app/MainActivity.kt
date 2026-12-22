@@ -10,12 +10,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.content.IntentCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.office.app.data.Settings
 import com.office.app.ui.AppNavHost
 import com.office.app.ui.ink.PenWatch
 import com.office.app.ui.ink.SPen
@@ -23,8 +25,11 @@ import com.office.app.ui.theme.OfficeTheme
 
 class MainActivity : AppCompatActivity() {
 
-    /** A file handed to us by another app ("Open with" / share), consumed by the nav host. */
-    private val pendingUri = mutableStateOf<Uri?>(null)
+    /** Files handed to us by another app ("Open with" / share), consumed by the nav host. */
+    private val pendingFiles = mutableStateOf<List<Uri>>(emptyList())
+
+    /** Text another app shared, which becomes a new document: its title and the text. */
+    private val pendingText = mutableStateOf<Pair<String?, String>?>(null)
 
     /** A launcher shortcut ("new_document", "new_sheet", "scan", "tools"), consumed by the nav host. */
     private val pendingShortcut = mutableStateOf<String?>(null)
@@ -33,21 +38,26 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
-            pendingUri.value = extractUri(intent)
-            pendingShortcut.value = extractShortcut(intent)
+            take(intent)
         }
         val container = (application as OfficeApp).container
         setContent {
-            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
-            val locked by container.lock.locked.collectAsStateWithLifecycle()
+            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
+            // Also followed while the app is away, so it comes back covered.
+            val locked by container.lock.locked.collectAsState()
+            val lockVersion by container.lock.version.collectAsState()
+            // With the lock on, the recent-apps preview does not show the open file.
+            if (Build.VERSION.SDK_INT >= 33) LaunchedEffect(lockVersion) { setRecentsScreenshotEnabled(!container.lock.enabled) }
             OfficeTheme(themeMode = settings.theme, accent = settings.accent) {
                 Box(Modifier.fillMaxSize()) {
                     // The app stays composed under the lock, so open files keep their state.
                     Box(if (locked) Modifier.fillMaxSize().clearAndSetSemantics {} else Modifier.fillMaxSize()) {
                         AppNavHost(
                             container = container,
-                            incomingUri = pendingUri.value,
-                            onIncomingConsumed = { pendingUri.value = null },
+                            incomingFiles = pendingFiles.value,
+                            onIncomingConsumed = { pendingFiles.value = emptyList() },
+                            incomingText = pendingText.value,
+                            onTextConsumed = { pendingText.value = null },
                             incomingShortcut = pendingShortcut.value,
                             onShortcutConsumed = { pendingShortcut.value = null },
                         )
@@ -95,11 +105,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        val lock = (application as OfficeApp).container.lock
-        lock.onForeground()
+        (application as OfficeApp).container.lock.onForeground()
         awayForResult = false
-        // With the lock on, the recent-apps preview does not show the open file.
-        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!lock.enabled)
     }
 
     override fun onStop() {
@@ -115,23 +122,33 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        extractUri(intent)?.let { pendingUri.value = it }
+        setIntent(intent)
+        take(intent)
+    }
+
+    private fun take(intent: Intent?) {
+        // Started again from the list of recent apps: what it was started for back then has been done.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val files = extractFiles(intent)
+        if (files.isNotEmpty()) pendingFiles.value = files
+        else if (intent.action == Intent.ACTION_SEND) {
+            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            if (!text.isNullOrBlank()) pendingText.value = intent.getStringExtra(Intent.EXTRA_SUBJECT) to text
+        }
         extractShortcut(intent)?.let { pendingShortcut.value = it }
     }
 
     private fun extractShortcut(intent: Intent?): String? =
         if (intent?.action == SHORTCUT_ACTION) intent.getStringExtra("target") else null
 
-    private fun extractUri(intent: Intent?): Uri? = when (intent?.action) {
-        Intent.ACTION_VIEW, Intent.ACTION_EDIT -> intent.data
-        Intent.ACTION_SEND -> if (Build.VERSION.SDK_INT >= 33) {
-            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        } else {
-            @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+    private fun extractFiles(intent: Intent): List<Uri> = runCatching {
+        when (intent.action) {
+            Intent.ACTION_VIEW, Intent.ACTION_EDIT -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
         }
-        else -> null
-    }
+    }.getOrDefault(emptyList()).filter { it.scheme == "content" || it.scheme == "file" }.distinct().take(20)
 
     companion object {
         const val SHORTCUT_ACTION = "com.office.app.action.SHORTCUT"

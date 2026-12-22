@@ -95,7 +95,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.FileInfo
-import com.office.app.data.Settings
 import com.office.app.export.printPdf
 import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
@@ -136,7 +135,7 @@ fun DocumentEditorScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushDraft() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
 
     var showUnsaved by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }

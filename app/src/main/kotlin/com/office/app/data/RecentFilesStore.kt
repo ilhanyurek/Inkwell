@@ -18,6 +18,8 @@ data class RecentFile(
     val size: Long?,
     val lastOpened: Long,
     val pinned: Boolean = false,
+    /** When it was last saved here; 0 when it never was. */
+    val saved: Long = 0,
 )
 
 private val Context.recentsStore by preferencesDataStore("recents")
@@ -34,9 +36,20 @@ class RecentFilesStore(private val context: Context) {
         if (PrivateFiles(context).isPrivate(info.uri)) return
         update { list ->
             val existing = list.firstOrNull { it.uri == info.uri }
-            val entry = RecentFile(info.uri, info.name, kind, info.size, System.currentTimeMillis(), existing?.pinned ?: false)
-            (listOf(entry) + list.filter { it.uri != info.uri }).take(MAX)
+            val entry = RecentFile(info.uri, info.name, kind, info.size, System.currentTimeMillis(), existing?.pinned ?: false, existing?.saved ?: 0)
+            limited(listOf(entry) + list.filter { it.uri != info.uri })
         }
+    }
+
+    /** Pinned files stay however many others are opened after them. */
+    private fun limited(list: List<RecentFile>): List<RecentFile> {
+        var others = 0
+        return list.filter { it.pinned || others++ < MAX }
+    }
+
+    /** The user saved the file: its entry shows the new size, and its picture is drawn again. */
+    suspend fun written(uri: Uri, size: Long) = update { list ->
+        list.map { if (it.uri == uri) it.copy(size = size, saved = System.currentTimeMillis()) else it }
     }
 
     suspend fun setPinned(uri: Uri, pinned: Boolean) = update { list ->
@@ -46,7 +59,7 @@ class RecentFilesStore(private val context: Context) {
     /** Pins or unpins [file]; a file found on the phone that was never opened is added to the list. */
     suspend fun setPinned(file: RecentFile, pinned: Boolean) = update { list ->
         if (list.any { it.uri == file.uri }) list.map { if (it.uri == file.uri) it.copy(pinned = pinned) else it }
-        else (listOf(file.copy(pinned = pinned)) + list).take(MAX)
+        else limited(listOf(file.copy(pinned = pinned)) + list)
     }
 
     suspend fun remove(uri: Uri) = update { list -> list.filter { it.uri != uri } }
@@ -81,7 +94,8 @@ class RecentFilesStore(private val context: Context) {
                     .put("kind", f.kind.name)
                     .put("size", f.size ?: -1L)
                     .put("time", f.lastOpened)
-                    .put("pinned", f.pinned),
+                    .put("pinned", f.pinned)
+                    .put("saved", f.saved),
             )
         }
     }.toString()
@@ -100,6 +114,7 @@ class RecentFilesStore(private val context: Context) {
                     size = o.optLong("size", -1L).takeIf { it >= 0 },
                     lastOpened = o.optLong("time"),
                     pinned = o.optBoolean("pinned"),
+                    saved = o.optLong("saved"),
                 )
             }
         }.getOrDefault(emptyList())

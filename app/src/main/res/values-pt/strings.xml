@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">Pesquisar no documento</string>
     <string name="pdf_to_page">Até</string>
     <string name="pdf_tool_highlight">Destacar</string>
-    <string name="pdf_tool_text">Texto</string>
-    <string name="pdf_tool_view">Ver</string>
     <string name="pdf_unlock">Desbloquear</string>
     <string name="presentation_empty">Esta apresentação não tem slides.</string>
     <string name="replace_hint">Substituir por</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">Sobre</string>
     <string name="settings_appearance">Aparência</string>
     <string name="settings_dynamic_color">Cores do plano de fundo</string>
-    <string name="settings_dynamic_color_desc">Usar as cores do seu plano de fundo</string>
-    <string name="settings_editor">Editor</string>
     <string name="settings_formats">Abre e edita DOCX, XLSX, CSV, TXT e Markdown. Exibe PPTX. Exibe, anota, combina e divide PDF.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_licenses">Usa PdfBox-Android (licença Apache 2.0) e bibliotecas AndroidX.</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">Bloquear o formulário</string>
     <string name="pdf_form_flatten_desc">Transforma os campos em texto fixo, que não pode mais ser alterado.</string>
     <string name="home_folders">Pastas</string>
-    <string name="folders_empty_title">Nenhuma pasta ainda</string>
     <string name="folders_empty_body">Adicione uma pasta para navegar, renomear e excluir os arquivos dela.</string>
     <string name="folders_add">Adicionar pasta</string>
     <string name="folder_new">Nova pasta</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">Inserir imagem</string>
     <string name="table_edit">Editar tabela</string>
     <string name="table_delete">Excluir tabela</string>
-    <string name="table_add_row">Linha</string>
-    <string name="table_add_column">Coluna</string>
     <string name="table_remove_row">Remover linha</string>
     <string name="table_remove_column">Remover coluna</string>
     <string name="table_rows">Linhas</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">Mover para a direita</string>
     <string name="new_presentation">Apresentação</string>
     <string name="new_presentation_desc">Slides com layouts de título e conteúdo</string>
-    <string name="error_legacy_format">Arquivos antigos do PowerPoint (.ppt) não são compatíveis. Salve o arquivo como .pptx e tente novamente.</string>
     <string name="legacy_banner">Formato antigo do Word (.doc). Ao salvar, é criada uma cópia .docx.</string>
     <string name="error_password_legacy">Este arquivo está protegido por senha. Abra-o no Office, remova a senha e tente novamente.</string>
     <string name="settings_white_paper">Mostrar documentos em papel branco</string>
     <string name="settings_white_paper_desc">Os documentos mantêm as próprias cores numa folha branca, também no tema escuro.</string>
     <string name="theme_black">Preto (AMOLED)</string>
     <string name="tab_close">Fechar aba</string>
-    <string name="tab_close_others">Fechar as outras abas</string>
-    <string name="tab_new">Abrir ou criar um arquivo</string>
-    <string name="theme_short_system">Sistema</string>
-    <string name="theme_short_black">Preto</string>
     <string name="home_open_tabs">Arquivos abertos (%1$d)</string>
     <string name="tabs_overview">Mostrar todos os arquivos abertos</string>
     <string name="tabs_close_saved">Fechar todos os arquivos salvos</string>
-    <string name="tabs_home">Início</string>
     <string name="tabs_unsaved">Alterações não salvas</string>
     <string name="settings_keep_files_open">Manter vários arquivos abertos</string>
     <string name="settings_keep_files_open_desc">Voltar leva ao início e os arquivos continuam abertos; o número na barra superior lista todos. Desativado, só um arquivo fica aberto por vez e Voltar o fecha.</string>

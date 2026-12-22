@@ -133,7 +133,7 @@ fun WelcomeTour(container: AppContainer, onChangeSetting: (SettingKey) -> Unit, 
 /** The first page: the settings that change how Inkwell behaves, with their current values. */
 @Composable
 private fun SettingsPage(container: AppContainer, onChangeSetting: (SettingKey) -> Unit) {
-    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = Settings())
+    val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
     val on = stringResource(R.string.tour_on)
     val off = stringResource(R.string.tour_off)
     PageHeader(Icons.Outlined.Tune, R.string.tour_settings_title)

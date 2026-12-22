@@ -50,8 +50,10 @@ object Routes {
 @Composable
 fun AppNavHost(
     container: AppContainer,
-    incomingUri: Uri?,
+    incomingFiles: List<Uri>,
     onIncomingConsumed: () -> Unit,
+    incomingText: Pair<String?, String>? = null,
+    onTextConsumed: () -> Unit = {},
     incomingShortcut: String? = null,
     onShortcutConsumed: () -> Unit = {},
 ) {
@@ -84,14 +86,27 @@ fun AppNavHost(
         if (tourChecked) return@LaunchedEffect
         tourChecked = true
         val shown = runCatching { nav.getBackStackEntry(Routes.WELCOME) }.isSuccess
-        if (!s.tourSeen && !shown && incomingUri == null && incomingShortcut == null) nav.navigate(Routes.WELCOME)
+        if (!s.tourSeen && !shown && incomingFiles.isEmpty() && incomingText == null && incomingShortcut == null) nav.navigate(Routes.WELCOME)
     }
 
-    LaunchedEffect(incomingUri) {
-        if (incomingUri != null) {
-            nav.navigate(Routes.open(incomingUri)) { launchSingleTop = false }
-            onIncomingConsumed()
+    LaunchedEffect(incomingFiles) {
+        val first = incomingFiles.firstOrNull() ?: return@LaunchedEffect
+        // The others wait among the open files, unless only one is to be open at a time.
+        if (container.settings.last.keepFilesOpen) incomingFiles.drop(1).forEach { container.tabs.open(it) }
+        nav.navigate(Routes.open(first)) { launchSingleTop = false }
+        onIncomingConsumed()
+    }
+
+    LaunchedEffect(incomingText) {
+        val (title, text) = incomingText ?: return@LaunchedEffect
+        val key = com.office.app.data.DraftStore.newKey()
+        val name = title?.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001f]"), " ")?.trim()?.take(60)?.ifEmpty { null } ?: "Untitled"
+        val doc = com.office.core.text.PlainTextCodec.read(com.office.core.text.TextFormat.normalized(text))
+        container.drafts.save(key, null, "$name.docx", FileKind.DOCUMENT) { file ->
+            file.outputStream().use { com.office.core.docx.DocxWriter.write(doc, it) }
         }
+        nav.navigate(Routes.draft(key))
+        onTextConsumed()
     }
 
     NavHost(navController = nav, startDestination = Routes.HOME) {

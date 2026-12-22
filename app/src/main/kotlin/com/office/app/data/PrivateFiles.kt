@@ -36,14 +36,18 @@ class PrivateFiles(private val context: Context) {
             val name = displayName(uri)
             val target = unique(name)
             val copied = runCatching {
-                context.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it) } }
+                context.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it); it.fd.sync() } }
             }.isSuccess
             if (!copied) { target.delete(); kept++; continue }
-            if (move && !runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }.getOrDefault(false)) kept++
+            if (move && !deleteOriginal(uri)) kept++
         }
         refresh()
         if (move) kept else 0
     }
+
+    private fun deleteOriginal(uri: Uri): Boolean = runCatching {
+        if (uri.scheme == "file") File(uri.path!!).delete() else DocumentsContract.deleteDocument(context.contentResolver, uri)
+    }.getOrDefault(false)
 
     fun delete(file: File) {
         if (file.parentFile?.canonicalPath == dir.canonicalPath) file.delete()
@@ -51,7 +55,7 @@ class PrivateFiles(private val context: Context) {
     }
 
     private fun displayName(uri: Uri): String {
-        val name = runCatching {
+        val name = if (uri.scheme == "file") uri.path?.substringAfterLast('/') else runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
             }

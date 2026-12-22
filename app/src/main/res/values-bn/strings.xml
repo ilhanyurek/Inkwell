@@ -104,8 +104,6 @@
     <string name="pdf_search_hint">ডকুমেন্টে খুঁজুন</string>
     <string name="pdf_to_page">পর্যন্ত</string>
     <string name="pdf_tool_highlight">হাইলাইট</string>
-    <string name="pdf_tool_text">টেক্সট</string>
-    <string name="pdf_tool_view">দেখুন</string>
     <string name="pdf_unlock">আনলক করুন</string>
     <string name="presentation_empty">এই প্রেজেন্টেশনে কোনো স্লাইড নেই।</string>
     <string name="replace_hint">এটি দিয়ে বদলান</string>
@@ -113,8 +111,6 @@
     <string name="settings_about">সম্পর্কে</string>
     <string name="settings_appearance">চেহারা</string>
     <string name="settings_dynamic_color">ওয়ালপেপারের রং</string>
-    <string name="settings_dynamic_color_desc">আপনার ওয়ালপেপারের রং ব্যবহার করুন</string>
-    <string name="settings_editor">এডিটর</string>
     <string name="settings_formats">DOCX, XLSX, CSV, TXT ও Markdown খোলে ও এডিট করে। PPTX দেখায়। PDF দেখায়, তাতে মন্তব্য যোগ করে, একত্র করে ও ভাগ করে।</string>
     <string name="settings_language">ভাষা</string>
     <string name="settings_licenses">PdfBox-Android (Apache License 2.0) ও AndroidX লাইব্রেরি ব্যবহার করে।</string>
@@ -198,7 +194,6 @@
     <string name="pdf_form_flatten">ফর্ম লক করুন</string>
     <string name="pdf_form_flatten_desc">ফিল্ডগুলোকে সাধারণ টেক্সটে বদলে দেয়, তাই সেগুলো আর বদলানো যাবে না।</string>
     <string name="home_folders">ফোল্ডার</string>
-    <string name="folders_empty_title">এখনও কোনো ফোল্ডার নেই</string>
     <string name="folders_empty_body">একটি ফোল্ডার যোগ করুন, যাতে তার ফাইল দেখা, নাম বদলানো ও মোছা যায়।</string>
     <string name="folders_add">ফোল্ডার যোগ করুন</string>
     <string name="folder_new">নতুন ফোল্ডার</string>
@@ -388,8 +383,6 @@
     <string name="insert_image">ছবি যোগ করুন</string>
     <string name="table_edit">টেবিল সম্পাদনা</string>
     <string name="table_delete">টেবিল মুছুন</string>
-    <string name="table_add_row">সারি</string>
-    <string name="table_add_column">কলাম</string>
     <string name="table_remove_row">সারি সরান</string>
     <string name="table_remove_column">কলাম সরান</string>
     <string name="table_rows">সারি</string>
@@ -409,21 +402,15 @@
     <string name="slide_move_right">ডানে সরান</string>
     <string name="new_presentation">প্রেজেন্টেশন</string>
     <string name="new_presentation_desc">শিরোনাম ও বিষয়বস্তুর লেআউটসহ স্লাইড</string>
-    <string name="error_legacy_format">পুরনো PowerPoint ফাইল (.ppt) সাপোর্ট করা হয় না। ফাইলটি .pptx হিসেবে সেভ করে আবার চেষ্টা করুন।</string>
     <string name="legacy_banner">পুরনো Word ফরম্যাট (.doc)। সেভ করলে একটি .docx কপি তৈরি হয়।</string>
     <string name="error_password_legacy">এই ফাইলটি পাসওয়ার্ড দিয়ে সুরক্ষিত। Office-এ খুলে পাসওয়ার্ড সরিয়ে আবার চেষ্টা করুন।</string>
     <string name="settings_white_paper">নথি সাদা পাতায় দেখান</string>
     <string name="settings_white_paper_desc">ডার্ক থিমেও নথিগুলো সাদা পাতায় নিজের রঙে দেখায়।</string>
     <string name="theme_black">কালো (AMOLED)</string>
     <string name="tab_close">ট্যাব বন্ধ করুন</string>
-    <string name="tab_close_others">অন্য ট্যাবগুলো বন্ধ করুন</string>
-    <string name="tab_new">ফাইল খুলুন বা তৈরি করুন</string>
-    <string name="theme_short_system">সিস্টেম</string>
-    <string name="theme_short_black">কালো</string>
     <string name="home_open_tabs">খোলা ফাইল (%1$d)</string>
     <string name="tabs_overview">সব খোলা ফাইল দেখান</string>
     <string name="tabs_close_saved">সংরক্ষিত সব ফাইল বন্ধ করুন</string>
-    <string name="tabs_home">হোম</string>
     <string name="tabs_unsaved">অসংরক্ষিত পরিবর্তন</string>
     <string name="settings_keep_files_open">একাধিক ফাইল খোলা রাখুন</string>
     <string name="settings_keep_files_open_desc">ব্যাক হোমে ফেরে এবং ফাইলগুলো খোলা থাকে; উপরের বারের সংখ্যাটি সেগুলোর তালিকা দেখায়। বন্ধ থাকলে একবারে একটি ফাইল খোলে এবং ব্যাক সেটি বন্ধ করে।</string>
