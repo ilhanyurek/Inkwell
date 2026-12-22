@@ -39,10 +39,12 @@ data class InkPage(
     fun on(paper: Paper, items: List<InkItem>): Pair<InkPage, List<InkItem>> {
         val page = copy(paper = paper)
         if (pdf != null || (page.paper.dark == this.paper.dark)) return page to items
+        // What was turned for the dark sheet turns back on a light one.
+        fun ink(rgb: Int): Int = Paper.turned(rgb).takeIf { this.paper.dark && !Paper.shows(it, this.paper.color) } ?: Paper.readable(rgb, paper.color)
         return page to items.map { i ->
             when {
-                i is Stroke && i.pen != Pen.HIGHLIGHTER -> page.recolored(i, Paper.readable(i.color, paper.color))
-                i is TextItem -> page.recolored(i, Paper.readable(i.color, paper.color))
+                i is Stroke && i.pen != Pen.HIGHLIGHTER -> page.recolored(i, ink(i.color))
+                i is TextItem -> page.recolored(i, ink(i.color))
                 else -> i
             }
         }

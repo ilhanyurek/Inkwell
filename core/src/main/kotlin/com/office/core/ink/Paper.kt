@@ -1,5 +1,6 @@
 package com.office.core.ink
 
+import kotlin.math.abs
 import kotlin.math.floor
 
 enum class PaperStyle { BLANK, RULED, GRID, DOTS, CORNELL, TODO, MUSIC }
@@ -115,12 +116,22 @@ data class Paper(val style: PaperStyle = PaperStyle.RULED, val color: Int = WHIT
             return (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
         }
 
+        /** Whether ink of this colour stands out from [paper]. */
+        fun shows(ink: Int, paper: Int): Boolean = abs(brightness(ink) - brightness(paper)) > 0.19f
+
+        /** The same hue, as light as the colour is dark. Turned twice, it is the first colour again. */
+        fun turned(rgb: Int): Int {
+            val ch = intArrayOf((rgb shr 16) and 0xFF, (rgb shr 8) and 0xFF, rgb and 0xFF)
+            val by = 255 - ch.max() - ch.min()
+            return ((ch[0] + by) shl 16) or ((ch[1] + by) shl 8) or (ch[2] + by)
+        }
+
         /** The colour itself, or its light or dark twin when it would vanish on [paper]. */
         fun readable(ink: Int, paper: Int): Int {
-            val gap = brightness(ink) - brightness(paper)
-            if (gap > 0.16f || gap < -0.16f) return ink
-            fun flip(shift: Int) = 255 - ((ink shr shift) and 0xFF)
-            return (flip(16) shl 16) or (flip(8) shl 8) or flip(0)
+            if (shows(ink, paper)) return ink
+            val twin = turned(ink)
+            // Pure blue is its own twin: it needs some white to show on a dark sheet.
+            return if (shows(twin, paper)) twin else blend(twin, if (brightness(paper) < 0.5f) WHITE else 0, 0.4f)
         }
     }
 }

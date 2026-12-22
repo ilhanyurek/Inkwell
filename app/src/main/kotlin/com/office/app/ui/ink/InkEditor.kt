@@ -165,7 +165,7 @@ class InkEditor(
 
     fun recolor(rgb: Int) {
         val page = doc.page(selection?.page ?: return) ?: return
-        change { l -> l.map { page.recolored(it, rgb) } }
+        change { l -> l.map { page.recolored(it, if (it is Stroke && it.pen == Pen.HIGHLIGHTER) rgb else page.visible(rgb)) } }
     }
 
     /** Makes the selected lines thicker or thinner by the same share. */
