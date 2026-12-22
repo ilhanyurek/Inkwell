@@ -44,6 +44,11 @@ class AppContainer(app: Application) {
     val privateFiles = com.office.app.data.PrivateFiles(app)
     val review = com.office.app.data.ReviewPrompt(app)
 
+    /** Handwritten notes, and how the pens are set. */
+    val notes = com.office.app.data.NoteStore(app)
+    val noteCovers = com.office.app.ui.notes.NoteCovers(notes)
+    val ink by lazy { com.office.app.ui.ink.InkSettings(app) }
+
     /** Outlives screens, so drafts can still be written while an editor is closing. */
     val appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
 

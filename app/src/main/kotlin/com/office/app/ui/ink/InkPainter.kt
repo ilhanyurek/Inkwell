@@ -250,7 +250,7 @@ class InkPainter(private val images: (String) -> Bitmap?) {
 
         fun layout(text: String, width: Float, size: Float, color: Int, bold: Boolean): StaticLayout =
             StaticLayout.Builder.obtain(text, 0, text.length, textPaint(size * FINE, color, bold), ceil(width * FINE).toInt().coerceAtLeast(1))
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).setLineSpacing(0f, 1.12f).build()
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL).setIncludePad(false).build()
 
         internal fun layout(t: TextItem): StaticLayout {
             (t.drawn as? LaidOut)?.let { return it.layout }

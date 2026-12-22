@@ -187,6 +187,14 @@ class InkCanvasView(
         return if (i < 0) null else pageX(i) to pageY(i)
     }
 
+    /** The middle of what can be seen of the current page: where new pictures go. */
+    fun middle(): InkSpot? {
+        if (scale == 0f) return null
+        val i = editor.currentPage.coerceIn(pages.indices.takeIf { !it.isEmpty() } ?: return null)
+        val seen = visiblePart(i) ?: InkBox(0f, 0f, pages[i].width, pages[i].height)
+        return InkSpot(pages[i].id, seen.centerX, seen.centerY)
+    }
+
     private var pendingPage: Int? = null
 
     fun scrollToPage(index: Int, smooth: Boolean = false) {
@@ -860,7 +868,7 @@ class InkCanvasView(
         val i = pageAt(x, y) ?: return if (pen) Pan(x, y) else null
         if (tool != InkTool.LASSO) editor.clearSelection()
         // Still being read from its file.
-        if (doc.items(pages[i].id) == null) return Pan(x, y)
+        if (doc.editable(pages[i].id) == null) return Pan(x, y)
         return when (tool) {
             InkTool.PEN -> Writing(i, prefs.style, pressure)
             InkTool.HIGHLIGHTER -> Writing(i, prefs.marker, false, line = prefs.straightHighlighter)
@@ -908,8 +916,9 @@ class InkCanvasView(
     private val hold = Runnable { session?.held(); invalidate() }
 
     /** Writing with a pen or the highlighter. */
-    private inner class Writing(val i: Int, val style: PenStyle, pressure: Boolean, val shape: Boolean = false, val line: Boolean = false) : Session() {
+    private inner class Writing(val i: Int, chosen: PenStyle, pressure: Boolean, val shape: Boolean = false, val line: Boolean = false) : Session() {
         private val page = pages[i]
+        private val style = if (chosen.pen == Pen.HIGHLIGHTER) chosen else chosen.copy(color = page.visible(chosen.color))
         private val dpPerPt = scale / density
         private val b = StrokeBuilder(style.pen, style.width, dpPerPt, prefs.smoothing, pressure)
         private val tail = Floats(60)
@@ -1005,7 +1014,7 @@ class InkCanvasView(
 
         override fun finish(): InkItem? {
             val clean = current() ?: if (shape) ShapeFinder.find(b.track(), dpPerPt) else null
-            val fill = if (shape && prefs.shapeFill) Stroke.tint(style.color) else null
+            val fill = if (shape && prefs.shapeFill) page.inside(style.color) else null
             val s = if (clean != null && !(line && hypot(x - x0, y - y0) < 1f)) clean.stroke(style.pen, style.color, evenWidth(style), style.dash, fill)
             else b.finish(style.color, style.dash) ?: return null
             editor.add(page.id, s)
@@ -1042,8 +1051,8 @@ class InkCanvasView(
                 ShapeChoice.TRIANGLE -> FoundShape(FoundShape.Kind.TRIANGLE, floatArrayOf((l + right) / 2, t, right, b, l, b))
                 else -> FoundShape.rectangle(l, t, right, b)
             }
-            val style = prefs.style
-            return s.stroke(style.pen, style.color, evenWidth(style), style.dash, if (prefs.shapeFill) Stroke.tint(style.color) else null)
+            val style = prefs.style.let { it.copy(color = pages[i].visible(it.color)) }
+            return s.stroke(style.pen, style.color, evenWidth(style), style.dash, if (prefs.shapeFill) pages[i].inside(style.color) else null)
         }
 
         override fun small() = hypot(x - x0, y - y0) * scale < 10 * density
@@ -1283,7 +1292,7 @@ class InkCanvasView(
             val bx = t.x(s.bounds.centerX, s.bounds.centerY)
             val by = t.y(s.bounds.centerX, s.bounds.centerY)
             val on = pageAt(pageX(i) + bx * scale, pageY(i) + by * scale) ?: i
-            if (on == i || doc.items(pages[on].id) == null) editor.transformSelection(t)
+            if (on == i || doc.editable(pages[on].id) == null) editor.transformSelection(t)
             else editor.transformSelection(t.then(Similarity.move(leftOf(i) - leftOf(on), tops[i] - tops[on])), pages[on].id)
             return null
         }

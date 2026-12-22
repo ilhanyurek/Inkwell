@@ -3,6 +3,8 @@ package com.office.app.ui.ink
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import com.office.core.ink.ImageItem
 import com.office.core.ink.InkBox
 import com.office.core.ink.InkEdit
@@ -33,6 +35,24 @@ class InkSelection(val page: String, val items: List<InkItem>) {
     val image: ImageItem? get() = items.singleOrNull() as? ImageItem
 }
 
+/** Text that is being typed, before it becomes part of the page. */
+class InkTyping(
+    val page: String,
+    /** The text that is changed; null for a new one. */
+    val item: TextItem?,
+    /** Its top left corner on the page, in points. */
+    val x: Float,
+    val y: Float,
+    val angle: Float,
+    /** How wide it may get, in points. */
+    val room: Float,
+    /** Its width stays as it is, because the user set it. */
+    val fixed: Boolean,
+    internal val before: List<InkItem>,
+) {
+    var value by mutableStateOf(TextFieldValue(item?.text.orEmpty(), TextRange(item?.text?.length ?: 0)))
+}
+
 /** Everything that can be done to an [InkDocument] besides drawing: selecting, moving, copying, changing colours. */
 class InkEditor(
     val doc: InkDocument,
@@ -49,24 +69,74 @@ class InkEditor(
     fun select(page: String, items: List<InkItem>) { selection = if (items.isEmpty()) null else InkSelection(page, items) }
     fun clearSelection() { selection = null }
 
-    fun undo(): String? { clearSelection(); return doc.undo() }
-    fun redo(): String? { clearSelection(); return doc.redo() }
+    fun undo(): String? { endTyping(); clearSelection(); return doc.undo() }
+    fun redo(): String? { endTyping(); clearSelection(); return doc.redo() }
+
+    // Typing
+
+    var typing: InkTyping? by mutableStateOf(null)
+        private set
+
+    /** Opens a text for typing: the one at that place, or a new one that starts there. */
+    fun startTyping(pageId: String, item: TextItem?, x: Float, y: Float) {
+        endTyping()
+        val page = doc.page(pageId) ?: return
+        val items = doc.editable(pageId) ?: return
+        clearSelection()
+        if (item == null) {
+            val size = settings.prefs.textSize
+            val left = x.coerceIn(4f, max(4f, page.width - 90f))
+            val top = (y - size * 0.6f).coerceIn(0f, max(0f, page.height - size * 1.4f))
+            typing = InkTyping(pageId, null, left, top, 0f, page.width - left - 6f, false, items)
+        } else {
+            // The bar shows and changes the look of this text now.
+            settings.update { copy(textSize = item.size, textColor = item.color, textBold = item.bold) }
+            val corner = item.corners()
+            val wraps = InkPainter.textWidth(item.text, item.size, item.bold) > item.width + 0.5f
+            typing = InkTyping(pageId, item, corner[0], corner[1], item.angle, if (wraps) item.width else max(item.width, page.width - corner[0] - 6f), wraps, items)
+            doc.show(pageId, items.filter { it !== item })
+        }
+    }
+
+    /** Puts what was typed on the page. Returns false when nothing was being typed. */
+    fun endTyping(): Boolean {
+        val t = typing ?: return false
+        typing = null
+        val page = doc.page(t.page) ?: return true
+        val text = t.value.text.trimEnd()
+        // The old text comes back first, so that undo knows it.
+        if (t.item != null) doc.show(t.page, t.before, quiet = true)
+        if (text.isBlank()) { if (t.item != null) replace(t.page, t.item, null); return true }
+        val p = settings.prefs
+        val color = page.visible(p.textColor)
+        if (t.item != null && t.item.text == text && t.item.size == p.textSize && t.item.color == color && t.item.bold == p.textBold) {
+            doc.show(t.page, t.before)
+            return true
+        }
+        val width = if (t.fixed) t.room else min(t.room, InkPainter.textWidth(text, p.textSize, p.textBold) + 1f)
+        val height = InkPainter.textHeight(text, width, p.textSize, p.textBold)
+        // The corner stays where it is, also when the text stands at an angle.
+        val turn = Similarity.about(0f, 0f, 1f, t.angle)
+        val item = TextItem(text, t.x + turn.x(width / 2, height / 2) - width / 2, t.y + turn.y(width / 2, height / 2) - height / 2, width, height, p.textSize, color, t.angle, p.textBold)
+        if (t.item == null) add(t.page, item) else replace(t.page, t.item, item)
+        return true
+    }
 
     fun add(page: String, item: InkItem) {
-        val items = doc.items(page) ?: return
+        val items = doc.editable(page) ?: return
         doc.edit(page, items + item)
     }
 
     /** Puts [after] in the place of [before] on a page; `null` takes it away. */
     fun replace(page: String, before: InkItem, after: InkItem?) {
-        val items = doc.items(page) ?: return
+        val items = doc.editable(page) ?: return
         doc.edit(page, items.mapNotNull { if (it === before) after else it })
     }
 
     /** Changes the selected items and keeps the new ones selected. */
     private fun change(edit: (List<InkItem>) -> List<InkItem>) {
         val s = selection ?: return
-        val items = doc.items(s.page) ?: return
+        val items = doc.editable(s.page) ?: return
         val after = edit(s.items)
         val by = java.util.IdentityHashMap<InkItem, InkItem>()
         s.items.forEachIndexed { i, it -> by[it] = after[i] }
@@ -76,13 +146,16 @@ class InkEditor(
 
     fun deleteSelection() {
         val s = selection ?: return
-        val items = doc.items(s.page) ?: return
+        val items = doc.editable(s.page) ?: return
         val gone = identitySet(s.items)
         clearSelection()
         doc.edit(s.page, items.filter { it !in gone })
     }
 
-    fun recolor(rgb: Int) = change { l -> l.map { it.recolored(rgb) } }
+    fun recolor(rgb: Int) {
+        val page = doc.page(selection?.page ?: return) ?: return
+        change { l -> l.map { page.recolored(it, rgb) } }
+    }
 
     /** Makes the selected lines thicker or thinner by the same share. */
     fun thicken(by: Float) = change { l ->
@@ -108,8 +181,8 @@ class InkEditor(
         val s = selection ?: return
         if (toPage == s.page || doc.page(toPage) == null) { change { l -> l.map { it.transformed(t) } }; return }
         // Dropped on another page: gone from this one, there on that one, in one step.
-        val from = doc.items(s.page) ?: return
-        val to = doc.items(toPage) ?: return
+        val from = doc.editable(s.page) ?: return
+        val to = doc.editable(toPage) ?: return
         val gone = identitySet(s.items)
         val moved = s.items.map { it.transformed(t) }
         doc.edit(mapOf(s.page to from.filter { it !in gone }, toPage to to + moved))
@@ -123,7 +196,7 @@ class InkEditor(
     fun duplicateSelection() {
         val s = selection ?: return
         val page = doc.page(s.page) ?: return
-        val items = doc.items(s.page) ?: return
+        val items = doc.editable(s.page) ?: return
         // Beside the original, but still on the page.
         val dx = if (s.bounds.right + 16 < page.width) 14f else -14f
         val dy = if (s.bounds.bottom + 16 < page.height) 14f else -14f
@@ -135,7 +208,7 @@ class InkEditor(
     /** Puts the copied items on a page, around ([x], [y]) or in its middle. */
     fun paste(pageId: String, x: Float? = null, y: Float? = null) {
         val page = doc.page(pageId) ?: return
-        val items = doc.items(pageId) ?: return
+        val items = doc.editable(pageId) ?: return
         val box = InkBox.around(InkClipboard.items) ?: return
         val copied = InkClipboard.items.mapNotNull { item ->
             if (item is ImageItem) {
@@ -161,7 +234,7 @@ class InkEditor(
 
     fun clearPage(page: String) {
         clearSelection()
-        val items = doc.items(page) ?: return
+        val items = doc.editable(page) ?: return
         if (items.isNotEmpty()) doc.edit(page, emptyList())
     }
 

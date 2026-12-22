@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.office.core.ink.Dash
+import com.office.core.ink.Paper
+import com.office.core.ink.PaperStyle
 import com.office.core.ink.Pen
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,6 +25,13 @@ enum class ShapeChoice { AUTO, LINE, ARROW, RECTANGLE, ELLIPSE, TRIANGLE }
 
 /** What the button on the pen does while it is held. */
 enum class PenButton { ERASER, LASSO, NOTHING }
+
+/** The sheets a note can have, in points. */
+enum class PageSize(val width: Float, val height: Float) {
+    A4(595f, 842f),
+    A5(420f, 595f),
+    LETTER(612f, 792f),
+}
 
 @Immutable
 data class PenStyle(val pen: Pen, val color: Int, val width: Float, val dash: Dash = Dash.SOLID)
@@ -53,8 +62,16 @@ data class InkPrefs(
     val button: PenButton = PenButton.ERASER,
     val textSize: Float = 16f,
     val textColor: Int = 0x1A1D23,
+    val textBold: Boolean = false,
     /** Colours picked with the colour wheel, newest first. */
     val ownColors: List<Int> = emptyList(),
+    /** What the next new note is made of. */
+    val paper: Paper = Paper(),
+    /** Null until chosen: a small sheet on phones, a large one on tablets. */
+    val pageSize: PageSize? = null,
+    val landscape: Boolean = false,
+    /** The user knows how fingers and pen work here. */
+    val hintSeen: Boolean = false,
 ) {
     val drawsWithFinger: Boolean get() = fingerDraws ?: !penSeen
     val style: PenStyle get() = pens[pen] ?: DEFAULT_PENS.getValue(pen)
@@ -64,6 +81,12 @@ data class InkPrefs(
     val active: PenStyle get() = if (tool == InkTool.HIGHLIGHTER) marker else style
 
     fun withStyle(s: PenStyle): InkPrefs = copy(pens = pens + (s.pen to s))
+
+    /** Takes a pen in hand. */
+    fun using(s: PenStyle): InkPrefs = withStyle(s).let { if (s.pen == Pen.HIGHLIGHTER) it.copy(tool = InkTool.HIGHLIGHTER) else it.copy(tool = InkTool.PEN, pen = s.pen) }
+
+    /** Remembers a colour picked with the colour wheel. */
+    fun withOwnColor(rgb: Int): InkPrefs = copy(ownColors = (listOf(rgb) + (ownColors - rgb)).take(OWN_COLORS))
 
     companion object {
         /** Black, white, greys and clear colours that also look right in print. */
@@ -93,6 +116,18 @@ data class InkPrefs(
             Pen.BRUSH, Pen.CALLIGRAPHY -> 1f..14f
             else -> 0.4f..8f
         }
+
+        /** Thin, medium and thick for a pen. */
+        fun presets(pen: Pen): List<Float> = when (pen) {
+            Pen.BALLPOINT -> listOf(0.8f, 1.2f, 2.2f)
+            Pen.FOUNTAIN -> listOf(1f, 1.5f, 2.6f)
+            Pen.BRUSH -> listOf(2f, 3.5f, 6.5f)
+            Pen.CALLIGRAPHY -> listOf(1.8f, 2.8f, 5f)
+            Pen.PENCIL -> listOf(0.9f, 1.4f, 2.6f)
+            Pen.HIGHLIGHTER -> listOf(8f, 12f, 18f)
+        }
+
+        private const val OWN_COLORS = 8
     }
 }
 
@@ -122,8 +157,11 @@ class InkSettings(context: Context) {
         put("smoothing", p.smoothing.toDouble()); put("hold", p.holdForShape)
         p.fingerDraws?.let { put("finger", it) }
         put("penSeen", p.penSeen); put("button", p.button.name)
-        put("textSize", p.textSize.toDouble()); put("textColor", p.textColor)
+        put("textSize", p.textSize.toDouble()); put("textColor", p.textColor); put("textBold", p.textBold)
         put("own", JSONArray(p.ownColors))
+        put("paper", p.paper.style.name); put("paperColor", p.paper.color); put("spacing", p.paper.spacing.toDouble())
+        p.pageSize?.let { put("page", it.name) }
+        put("landscape", p.landscape); put("hintSeen", p.hintSeen)
     }.toString()
 
     private fun read(json: String?): InkPrefs {
@@ -152,7 +190,12 @@ class InkSettings(context: Context) {
             button = named("button", PenButton.entries, d.button),
             textSize = o.optDouble("textSize", d.textSize.toDouble()).toFloat(),
             textColor = o.optInt("textColor", d.textColor),
+            textBold = o.optBoolean("textBold"),
             ownColors = o.optJSONArray("own")?.let { a -> (0 until a.length()).map(a::getInt) }.orEmpty(),
+            paper = Paper(named("paper", PaperStyle.entries, d.paper.style), o.optInt("paperColor", d.paper.color), o.optDouble("spacing", d.paper.spacing.toDouble()).toFloat()),
+            pageSize = PageSize.entries.firstOrNull { it.name == o.optString("page") },
+            landscape = o.optBoolean("landscape"),
+            hintSeen = o.optBoolean("hintSeen"),
         )
     }
 }

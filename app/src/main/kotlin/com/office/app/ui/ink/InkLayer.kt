@@ -15,10 +15,10 @@ import kotlin.math.min
 /** What lies under the ink, and the pictures in it. */
 interface PageSource {
     /**
-     * Draws a PDF page into [targets]: each bitmap with the matrix from page points to its pixels. Called in the
+     * Draws a PDF page into a white picture; [toPixels] leads from page points to its pixels. Called in the
      * background, and only for pages with [InkPage.pdf].
      */
-    fun drawPdf(page: InkPage, targets: List<Pair<Bitmap, Matrix>>) = Unit
+    fun drawPdf(page: InkPage, into: Bitmap, toPixels: Matrix) = Unit
 
     /** A picture of the document, or null when it is not there (yet). May be called from any thread. */
     fun image(name: String): Bitmap? = null
@@ -42,13 +42,11 @@ internal class InkLayer(val page: InkPage, val spec: LayerSpec) {
     /** Every strip reaches one line into the next, so no seam shows when they are drawn at another size. */
     private fun stripHeight(i: Int) = min(STRIP + 1, spec.height - i * STRIP)
 
-    private fun bitmaps() = List(count) { i -> Bitmap.createBitmap(spec.width, stripHeight(i), Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) } }
-
-    private val strips = bitmaps()
+    private val strips = List(count) { i -> Bitmap.createBitmap(spec.width, stripHeight(i), Bitmap.Config.ARGB_8888).apply { setHasAlpha(false) } }
     private val canvases = strips.map { Canvas(it) }
 
     /** The bare PDF page, kept so that ink can be taken away again without rendering the PDF anew. */
-    private var under: List<Bitmap>? = null
+    private var under: Bitmap? = null
 
     /** What is painted in this layer now. */
     var items: List<InkItem> = emptyList()
@@ -57,15 +55,9 @@ internal class InkLayer(val page: InkPage, val spec: LayerSpec) {
     /** Paints everything. Runs in the background, before anybody else sees the layer. */
     fun paint(items: List<InkItem>, painter: InkPainter, source: PageSource) {
         if (page.pdf != null) {
-            val below = bitmaps()
-            below.forEach { it.eraseColor(0xFFFFFFFF.toInt()) }
-            source.drawPdf(page, below.mapIndexed { i, b ->
-                b to Matrix().apply {
-                    setTranslate(-spec.left, -spec.top)
-                    postScale(spec.scale, spec.scale)
-                    postTranslate(0f, -(i * STRIP).toFloat())
-                }
-            })
+            val below = Bitmap.createBitmap(spec.width, spec.height, Bitmap.Config.ARGB_8888)
+            below.eraseColor(0xFFFFFFFF.toInt())
+            source.drawPdf(page, below, Matrix().apply { setTranslate(-spec.left, -spec.top); postScale(spec.scale, spec.scale) })
             under = below
         }
         this.items = items
@@ -82,7 +74,7 @@ internal class InkLayer(val page: InkPage, val spec: LayerSpec) {
             c.save()
             c.clipRect(l, top - y, r, bottom - y)
             val box = InkBox(spec.left + (l - 1) / spec.scale, spec.top + (top - 1) / spec.scale, spec.left + (r + 1) / spec.scale, spec.top + (bottom + 1) / spec.scale)
-            under?.let { c.drawBitmap(it[i], 0f, 0f, null) }
+            under?.let { c.drawBitmap(it, 0f, -y.toFloat(), null) }
             toPage(c, y)
             if (under == null) painter.paper(c, page, box)
             painter.items(c, items, spec.scale, page.dark, box)
