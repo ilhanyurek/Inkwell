@@ -55,6 +55,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        com.office.app.ui.ink.SPen.normal(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     /** Set while a picker or another app we opened is in front, so coming back does not lock at once. */
     private var awayForResult = false
 

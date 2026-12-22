@@ -1,0 +1,158 @@
+package com.office.app.ui.ink
+
+import android.content.Context
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.office.core.ink.Dash
+import com.office.core.ink.Pen
+import org.json.JSONArray
+import org.json.JSONObject
+
+enum class InkTool { PEN, HIGHLIGHTER, ERASER, LASSO, SHAPE, TEXT, LASER }
+
+enum class EraserKind {
+    /** Rubs out only what it touches. */
+    PRECISE,
+    /** Takes away whole lines. */
+    STROKE,
+}
+
+enum class ShapeChoice { AUTO, LINE, ARROW, RECTANGLE, ELLIPSE, TRIANGLE }
+
+/** What the button on the pen does while it is held. */
+enum class PenButton { ERASER, LASSO, NOTHING }
+
+@Immutable
+data class PenStyle(val pen: Pen, val color: Int, val width: Float, val dash: Dash = Dash.SOLID)
+
+/** How the writing tools are set. */
+@Immutable
+data class InkPrefs(
+    val tool: InkTool = InkTool.PEN,
+    val pen: Pen = Pen.BALLPOINT,
+    /** Every pen remembers its own colour and thickness. */
+    val pens: Map<Pen, PenStyle> = DEFAULT_PENS,
+    /** Pens the user keeps at hand. */
+    val favourites: List<PenStyle> = DEFAULT_FAVOURITES,
+    val eraser: EraserKind = EraserKind.PRECISE,
+    /** Across, in dp on the screen. */
+    val eraserSize: Float = 18f,
+    val eraseHighlighterOnly: Boolean = false,
+    val shape: ShapeChoice = ShapeChoice.AUTO,
+    val shapeFill: Boolean = false,
+    val straightHighlighter: Boolean = false,
+    /** 0 to 1: how strongly shaky lines are smoothed. */
+    val smoothing: Float = 0.35f,
+    /** Holding the pen still at the end of a line turns it into a clean shape. */
+    val holdForShape: Boolean = true,
+    /** Null: fingers draw until a pen is used for the first time, then only the pen does. */
+    val fingerDraws: Boolean? = null,
+    val penSeen: Boolean = false,
+    val button: PenButton = PenButton.ERASER,
+    val textSize: Float = 16f,
+    val textColor: Int = 0x1A1D23,
+    /** Colours picked with the colour wheel, newest first. */
+    val ownColors: List<Int> = emptyList(),
+) {
+    val drawsWithFinger: Boolean get() = fingerDraws ?: !penSeen
+    val style: PenStyle get() = pens[pen] ?: DEFAULT_PENS.getValue(pen)
+    val marker: PenStyle get() = pens[Pen.HIGHLIGHTER] ?: DEFAULT_PENS.getValue(Pen.HIGHLIGHTER)
+
+    /** The pen in use: the shape tool draws with the chosen pen. */
+    val active: PenStyle get() = if (tool == InkTool.HIGHLIGHTER) marker else style
+
+    fun withStyle(s: PenStyle): InkPrefs = copy(pens = pens + (s.pen to s))
+
+    companion object {
+        /** Black, white, greys and clear colours that also look right in print. */
+        val COLORS = listOf(
+            0x1A1D23, 0x5B6472, 0xFFFFFF, 0xD93A2B, 0xF97316, 0xEAB308, 0x16A34A, 0x0F766E,
+            0x0EA5E9, 0x2563EB, 0x1E3A8A, 0x7C3AED, 0xDB2777, 0x92400E,
+        )
+        val MARKER_COLORS = listOf(0xFFE14D, 0x8CE99A, 0x7DD3FC, 0xFDA4AF, 0xFDBA74, 0xD8B4FE)
+
+        val DEFAULT_PENS = mapOf(
+            Pen.BALLPOINT to PenStyle(Pen.BALLPOINT, 0x1A1D23, 1.2f),
+            Pen.FOUNTAIN to PenStyle(Pen.FOUNTAIN, 0x1E3A8A, 1.5f),
+            Pen.BRUSH to PenStyle(Pen.BRUSH, 0x1A1D23, 3.5f),
+            Pen.CALLIGRAPHY to PenStyle(Pen.CALLIGRAPHY, 0x1A1D23, 2.8f),
+            Pen.PENCIL to PenStyle(Pen.PENCIL, 0x3A3F47, 1.4f),
+            Pen.HIGHLIGHTER to PenStyle(Pen.HIGHLIGHTER, 0xFFE14D, 12f),
+        )
+        val DEFAULT_FAVOURITES = listOf(
+            PenStyle(Pen.BALLPOINT, 0x1A1D23, 1.2f),
+            PenStyle(Pen.BALLPOINT, 0xD93A2B, 1.2f),
+            PenStyle(Pen.FOUNTAIN, 0x1E3A8A, 1.5f),
+        )
+
+        /** The thinnest and the thickest line of a pen, in points. */
+        fun widths(pen: Pen): ClosedFloatingPointRange<Float> = when (pen) {
+            Pen.HIGHLIGHTER -> 4f..30f
+            Pen.BRUSH, Pen.CALLIGRAPHY -> 1f..14f
+            else -> 0.4f..8f
+        }
+    }
+}
+
+/** Keeps [InkPrefs] between sessions; shared by the note editor and the PDF pen mode. */
+class InkSettings(context: Context) {
+    private val store = context.getSharedPreferences("ink", Context.MODE_PRIVATE)
+
+    var prefs: InkPrefs by mutableStateOf(runCatching { read(store.getString("prefs", null)) }.getOrDefault(InkPrefs()))
+        private set
+
+    fun update(change: InkPrefs.() -> InkPrefs) {
+        val next = prefs.change()
+        if (next == prefs) return
+        prefs = next
+        store.edit().putString("prefs", write(next)).apply()
+    }
+
+    private fun style(s: PenStyle) = JSONObject().put("pen", s.pen.code).put("color", s.color).put("width", s.width.toDouble()).put("dash", s.dash.code)
+    private fun style(o: JSONObject) = PenStyle(Pen.of(o.getInt("pen")), o.getInt("color"), o.getDouble("width").toFloat(), Dash.of(o.optInt("dash")))
+
+    private fun write(p: InkPrefs): String = JSONObject().apply {
+        put("tool", p.tool.name); put("pen", p.pen.code)
+        put("pens", JSONArray(p.pens.values.map(::style)))
+        put("favourites", JSONArray(p.favourites.map(::style)))
+        put("eraser", p.eraser.name); put("eraserSize", p.eraserSize.toDouble()); put("markerOnly", p.eraseHighlighterOnly)
+        put("shape", p.shape.name); put("fill", p.shapeFill); put("straight", p.straightHighlighter)
+        put("smoothing", p.smoothing.toDouble()); put("hold", p.holdForShape)
+        p.fingerDraws?.let { put("finger", it) }
+        put("penSeen", p.penSeen); put("button", p.button.name)
+        put("textSize", p.textSize.toDouble()); put("textColor", p.textColor)
+        put("own", JSONArray(p.ownColors))
+    }.toString()
+
+    private fun read(json: String?): InkPrefs {
+        if (json == null) return InkPrefs()
+        val o = JSONObject(json)
+        val d = InkPrefs()
+        fun <T : Enum<T>> named(key: String, all: List<T>, default: T) = all.firstOrNull { it.name == o.optString(key) } ?: default
+        fun styles(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { style(a.getJSONObject(it)) } }
+        // The laser is for showing something once; the next session starts with a pen.
+        val tool = named("tool", InkTool.entries, d.tool).let { if (it == InkTool.LASER || it == InkTool.LASSO || it == InkTool.ERASER) InkTool.PEN else it }
+        return InkPrefs(
+            tool = tool,
+            pen = Pen.of(o.optInt("pen", d.pen.code)).let { if (it == Pen.HIGHLIGHTER) d.pen else it },
+            pens = d.pens + styles("pens").orEmpty().associateBy { it.pen },
+            favourites = styles("favourites") ?: d.favourites,
+            eraser = named("eraser", EraserKind.entries, d.eraser),
+            eraserSize = o.optDouble("eraserSize", d.eraserSize.toDouble()).toFloat(),
+            eraseHighlighterOnly = o.optBoolean("markerOnly"),
+            shape = named("shape", ShapeChoice.entries, d.shape),
+            shapeFill = o.optBoolean("fill"),
+            straightHighlighter = o.optBoolean("straight"),
+            smoothing = o.optDouble("smoothing", d.smoothing.toDouble()).toFloat().coerceIn(0f, 1f),
+            holdForShape = o.optBoolean("hold", d.holdForShape),
+            fingerDraws = if (o.has("finger")) o.getBoolean("finger") else null,
+            penSeen = o.optBoolean("penSeen"),
+            button = named("button", PenButton.entries, d.button),
+            textSize = o.optDouble("textSize", d.textSize.toDouble()).toFloat(),
+            textColor = o.optInt("textColor", d.textColor),
+            ownColors = o.optJSONArray("own")?.let { a -> (0 until a.length()).map(a::getInt) }.orEmpty(),
+        )
+    }
+}
