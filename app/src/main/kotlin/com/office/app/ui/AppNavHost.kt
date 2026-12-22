@@ -35,6 +35,7 @@ object Routes {
     const val SCAN = "scan"
     const val TEMPLATES = "templates"
     const val PRIVATE = "private"
+    const val NOTE = "note/{id}"
 
     fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
     fun open(uri: Uri, tool: String? = null) = "open?uri=" + Uri.encode(uri.toString()) + (tool?.let { "&tool=$it" } ?: "")
@@ -42,6 +43,7 @@ object Routes {
     fun tool(id: com.office.app.ui.tools.ToolId) = if (id == com.office.app.ui.tools.ToolId.SCAN) SCAN else "tool/${id.name}"
     fun new(kind: FileKind) = "new/${kind.name}"
     fun draft(key: String) = "draft/$key"
+    fun note(id: String) = "note/$id"
     fun folder(uri: Uri, name: String) = "folder?uri=" + Uri.encode(uri.toString()) + "&name=" + Uri.encode(name)
 }
 
@@ -105,6 +107,7 @@ fun AppNavHost(
                 onOpenTabs = { toWorkspace(nav, null) },
                 onTemplates = { nav.navigate(Routes.TEMPLATES) },
                 onPrivate = { nav.navigate(Routes.PRIVATE) },
+                onOpenNote = { nav.navigate(Routes.note(it)) { launchSingleTop = true } },
                 requestedTab = requestedHomeTab,
                 onTabRequestHandled = { requestedHomeTab = null },
             )
@@ -127,6 +130,9 @@ fun AppNavHost(
                 onOpenDraft = { nav.navigate(Routes.draft(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
                 onOpen = { nav.navigate(Routes.open(it)) { popUpTo(Routes.TEMPLATES) { inclusive = true } } },
             )
+        }
+        composable(Routes.NOTE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
+            com.office.app.ui.notes.NoteScreen(container = container, id = entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
         }
         composable(Routes.PRIVATE) {
             com.office.app.ui.privatefiles.PrivateFilesScreen(

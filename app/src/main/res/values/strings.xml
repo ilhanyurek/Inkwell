@@ -905,4 +905,7 @@
         <item quantity="one">%d note restored</item>
         <item quantity="other">%d notes restored</item>
     </plurals>
+    <string name="note_handwritten">Handwritten note</string>
+    <string name="notes_restore_nothing">All notes of this backup are already here.</string>
+    <string name="notes_folder_more">Folder options</string>
 </resources>

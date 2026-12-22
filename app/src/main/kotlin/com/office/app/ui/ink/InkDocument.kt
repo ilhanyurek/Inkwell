@@ -75,8 +75,8 @@ class InkDocument(
     private val settled = HashMap<String, List<InkItem>>()
     private val loading = HashSet<String>()
 
-    /** A page could not be read from its file; it is shown empty and must not be written over. */
-    private val unreadable = HashSet<String>()
+    /** Pages that could not be read from their files; they are shown empty and must not be written over. */
+    private var unreadable by mutableStateOf(emptySet<String>())
 
     private class Step(
         val pagesBefore: List<InkPage>, val pagesAfter: List<InkPage>,
@@ -146,6 +146,14 @@ class InkDocument(
 
     /** Whether the page has contents this app cannot read. Drawing on it would lose them. */
     fun isUnreadable(id: String): Boolean = id in unreadable
+
+    /** Takes over contents that were read elsewhere: a step that changes them needs to know what was there. */
+    fun adopt(id: String, items: List<InkItem>) {
+        if (id in contents) return
+        contents[id] = items
+        settled[id] = items
+        tell(id)
+    }
 
     /** All pages that were read, as they would be saved now. For exports, which run in the background. */
     fun snapshot(): Map<String, List<InkItem>> = HashMap(settled)

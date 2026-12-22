@@ -904,4 +904,7 @@
         <item quantity="one">%d not geri yüklendi</item>
         <item quantity="other">%d not geri yüklendi</item>
     </plurals>
+    <string name="note_handwritten">El yazısı not</string>
+    <string name="notes_restore_nothing">Bu yedekteki notların hepsi zaten burada.</string>
+    <string name="notes_folder_more">Klasör seçenekleri</string>
 </resources>

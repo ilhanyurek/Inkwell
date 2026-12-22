@@ -33,6 +33,9 @@ enum class PageSize(val width: Float, val height: Float) {
     LETTER(612f, 792f),
 }
 
+/** What the list of notes is sorted by. */
+enum class NoteOrder { CHANGED, CREATED, NAME }
+
 @Immutable
 data class PenStyle(val pen: Pen, val color: Int, val width: Float, val dash: Dash = Dash.SOLID)
 
@@ -70,6 +73,7 @@ data class InkPrefs(
     /** Null until chosen: a small sheet on phones, a large one on tablets. */
     val pageSize: PageSize? = null,
     val landscape: Boolean = false,
+    val order: NoteOrder = NoteOrder.CHANGED,
     /** The user knows how fingers and pen work here. */
     val hintSeen: Boolean = false,
 ) {
@@ -161,7 +165,7 @@ class InkSettings(context: Context) {
         put("own", JSONArray(p.ownColors))
         put("paper", p.paper.style.name); put("paperColor", p.paper.color); put("spacing", p.paper.spacing.toDouble())
         p.pageSize?.let { put("page", it.name) }
-        put("landscape", p.landscape); put("hintSeen", p.hintSeen)
+        put("landscape", p.landscape); put("hintSeen", p.hintSeen); put("order", p.order.name)
     }.toString()
 
     private fun read(json: String?): InkPrefs {
@@ -196,6 +200,7 @@ class InkSettings(context: Context) {
             pageSize = PageSize.entries.firstOrNull { it.name == o.optString("page") },
             landscape = o.optBoolean("landscape"),
             hintSeen = o.optBoolean("hintSeen"),
+            order = named("order", NoteOrder.entries, d.order),
         )
     }
 }

@@ -38,12 +38,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DocumentScanner
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Settings
@@ -97,6 +99,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.Draft
+import com.office.app.data.Note
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
 import com.office.app.ui.common.badgeLabel
@@ -113,6 +116,10 @@ import com.office.app.ui.design.PrimaryPillButton
 import com.office.app.ui.design.SectionHeader
 import com.office.app.ui.design.cardBorder
 import com.office.app.ui.design.cardColor
+import com.office.app.ui.notes.NewNoteSheet
+import com.office.app.ui.notes.NotesPlace
+import com.office.app.ui.notes.NotesTab
+import com.office.app.ui.notes.rememberPdfNote
 import com.office.app.ui.pdf.PdfTools
 import com.office.app.ui.settings.SettingsScreen
 import com.office.app.ui.theme.LocalKindColors
@@ -122,8 +129,8 @@ import com.office.core.FileKind
 import kotlinx.coroutines.launch
 
 /**
- * The main screen: Home, Files, Tools and Settings behind a bottom bar (a side rail on wide screens), with the
- * create button in the middle.
+ * The main screen: Home, Files, Notes and Tools behind a bottom bar (a side rail on wide screens), with the create
+ * button in the middle. Phones reach the settings from Home.
  */
 @Composable
 fun HomeScreen(
@@ -137,6 +144,7 @@ fun HomeScreen(
     onOpenTabs: () -> Unit = {},
     onTour: () -> Unit = {},
     onTemplates: () -> Unit = {},
+    onOpenNote: (String) -> Unit = {},
     requestedTab: ShellTab? = null,
     onTabRequestHandled: () -> Unit = {},
 ) {
@@ -161,6 +169,13 @@ fun HomeScreen(
         onPauseOrDispose { job.cancel() }
     }
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    var newNote by rememberSaveable { mutableStateOf(false) }
+    var notesPlace by rememberSaveable { mutableStateOf(NotesPlace.ALL) }
+    // A new note belongs to the folder that is open.
+    val noteFolder = if (tab == ShellTab.NOTES) NotesPlace.folder(notesPlace) else null
+    // Whoever comes back from a new note finds it in the list.
+    val openNewNote = { id: String -> if (tab != ShellTab.NOTES) { tab = ShellTab.NOTES; notesPlace = NotesPlace.ALL }; onOpenNote(id) }
+    val pdfNote = rememberPdfNote(container, noteFolder, openNewNote)
 
     val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpen(uri)
@@ -168,8 +183,9 @@ fun HomeScreen(
     val openFile = { openLauncher.launch(FileKind.openableMimeTypes + "*/*") }
 
     val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val create = { if (tab == ShellTab.NOTES) newNote = true else showCreate = true }
     Surface(color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) { Row(Modifier.fillMaxSize()) {
-        if (wide) ShellRail(tab, onSelect = { tab = it }, onCreate = { showCreate = true })
+        if (wide) ShellRail(tab, onSelect = { tab = it }, onCreate = create)
         Column(Modifier.weight(1f).fillMaxSize()) {
             Box(
                 Modifier
@@ -194,6 +210,8 @@ fun HomeScreen(
                         onTab = { tab = it },
                         onFindFiles = { askFindFiles = true; tab = ShellTab.FILES },
                         onTemplates = onTemplates,
+                        onNewNote = { newNote = true },
+                        onOpenNote = onOpenNote,
                     )
                     ShellTab.FILES -> FilesTab(
                         container = container,
@@ -204,11 +222,12 @@ fun HomeScreen(
                         askFindFiles = askFindFiles,
                         onAskHandled = { askFindFiles = false },
                     )
+                    ShellTab.NOTES -> NotesTab(container, notesPlace, onPlace = { notesPlace = it }, onOpenNote = onOpenNote, onNew = { newNote = true }, onPdf = pdfNote)
                     ShellTab.TOOLS -> ToolsTab(onTool = onTool)
-                    ShellTab.SETTINGS -> SettingsScreen(container = container, onBack = null, onTour = onTour)
+                    ShellTab.SETTINGS -> SettingsScreen(container = container, onBack = if (wide) null else ({ tab = ShellTab.HOME }), onTour = onTour)
                 }
             }
-            if (!wide) ShellBottomBar(tab, onSelect = { tab = it }, onCreate = { showCreate = true })
+            if (!wide) ShellBottomBar(tab, onSelect = { tab = it }, onCreate = create)
         }
     } }
 
@@ -219,7 +238,11 @@ fun HomeScreen(
             onScan = { showCreate = false; onTool(ToolId.SCAN) },
             onOpenFile = { showCreate = false; openFile() },
             onTemplates = { showCreate = false; onTemplates() },
+            onNewNote = { showCreate = false; newNote = true },
         )
+    }
+    if (newNote) {
+        NewNoteSheet(container, noteFolder, onDismiss = { newNote = false }, onCreated = { newNote = false; openNewNote(it) }, onPdf = { newNote = false; pdfNote() })
     }
 }
 
@@ -236,11 +259,14 @@ private fun HomeTab(
     onTab: (ShellTab) -> Unit,
     onFindFiles: () -> Unit,
     onTemplates: () -> Unit,
+    onNewNote: () -> Unit,
+    onOpenNote: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
     val drafts by container.drafts.drafts.collectAsStateWithLifecycle()
+    val notes by container.notes.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var mergeInputs by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
@@ -266,7 +292,10 @@ private fun HomeTab(
     val all = recents
     val openTabs = container.tabs.tabs
     val untitled = stringResource(R.string.untitled)
-    val pinnedColumns = if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
+    val wide = LocalConfiguration.current.screenWidthDp >= 600
+    val pinnedColumns = if (wide) 3 else 2
+    // The search also looks into the notes.
+    LaunchedEffect(query.isBlank()) { if (query.isNotBlank()) container.notes.load() }
 
     // On wide screens the content keeps a readable width in the middle.
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -277,6 +306,9 @@ private fun HomeTab(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Wordmark(Modifier.weight(1f))
+                if (!wide) IconButton(onClick = { onTab(ShellTab.SETTINGS) }, modifier = Modifier.testTag(ShellTab.SETTINGS.tag)) {
+                    Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
+                }
                 HomeMenu(
                     onMerge = { mergePicker.launch(arrayOf("application/pdf")) },
                     onClearRecents = { scope.launch { container.recents.clear() } },
@@ -297,7 +329,10 @@ private fun HomeTab(
                 SearchResults(
                     query = query.trim(),
                     files = all.orEmpty(),
+                    notes = notes.orEmpty(),
                     onOpen = onOpen,
+                    onOpenNote = onOpenNote,
+                    onNewNote = onNewNote,
                     onTool = onTool,
                     onNew = onNew,
                     onOpenFile = onOpenFile,
@@ -313,6 +348,7 @@ private fun HomeTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 QuickAction(Icons.Outlined.DocumentScanner, stringResource(R.string.quick_scan), "quick_scan") { onTool(ToolId.SCAN) }
+                QuickAction(Icons.Outlined.Draw, stringResource(R.string.note_handwritten), "quick_note") { onNewNote() }
                 QuickAction(Icons.Outlined.AutoAwesomeMosaic, stringResource(R.string.templates_title), "quick_templates") { onTemplates() }
                 QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onFindFiles() }
                 QuickAction(Icons.Outlined.FolderOpen, stringResource(R.string.action_open_file), "quick_open") { onOpenFile() }
@@ -704,7 +740,10 @@ private fun EmptyHome(onOpenFile: () -> Unit, onNew: () -> Unit) {
 private fun SearchResults(
     query: String,
     files: List<RecentFile>,
+    notes: List<Note>,
     onOpen: (Uri) -> Unit,
+    onOpenNote: (String) -> Unit,
+    onNewNote: () -> Unit,
     onTool: (ToolId) -> Unit,
     onNew: (FileKind) -> Unit,
     onOpenFile: () -> Unit,
@@ -714,6 +753,7 @@ private fun SearchResults(
     val context = LocalContext.current
     fun String.hit() = contains(query, ignoreCase = true)
     val fileHits = files.filter { it.name.hit() }.take(20)
+    val noteHits = notes.filter { it.trashed == null && it.matches(query) }.sortedByDescending { it.modified }.take(10)
     val toolHits = ToolId.entries.filter { context.getString(it.title).hit() || context.getString(it.desc).hit() }
     val newTitle = stringResource(R.string.new_title)
     val creates = listOf(
@@ -726,13 +766,14 @@ private fun SearchResults(
     ).filter { (_, s) -> context.getString(s).hit() || newTitle.hit() }
     data class Action(val title: String, val icon: ImageVector, val run: () -> Unit)
     val actions = listOf(
+        Action(context.getString(R.string.note_handwritten), Icons.Outlined.Draw, onNewNote),
         Action(context.getString(R.string.action_open_file), Icons.Outlined.FolderOpen, onOpenFile),
         Action(context.getString(R.string.settings_title), Icons.Outlined.Settings) { onTab(ShellTab.SETTINGS) },
         Action(context.getString(R.string.settings_show_tour), Icons.Outlined.TipsAndUpdates, onTour),
     ).filter { it.title.hit() }
 
     Column(Modifier.padding(top = 4.dp).testTag("search_results")) {
-        if (fileHits.isEmpty() && toolHits.isEmpty() && creates.isEmpty() && actions.isEmpty()) {
+        if (fileHits.isEmpty() && noteHits.isEmpty() && toolHits.isEmpty() && creates.isEmpty() && actions.isEmpty()) {
             Text(
                 stringResource(R.string.home_no_matches),
                 style = MaterialTheme.typography.bodyMedium,
@@ -751,6 +792,21 @@ private fun SearchResults(
                         subtitle = formatRelative(f.lastOpened),
                         leading = { KindBadge(f.kind, size = 36.dp) },
                         onClick = { onOpen(f.uri) },
+                    )
+                }
+            }
+        }
+        if (noteHits.isNotEmpty()) {
+            SectionHeader(stringResource(R.string.notes_title))
+            CardGroup {
+                noteHits.forEachIndexed { i, n ->
+                    if (i > 0) CardDivider()
+                    ListRow(
+                        title = n.title.ifBlank { stringResource(R.string.untitled) },
+                        subtitle = formatRelative(n.modified),
+                        leading = { IconTile(Icons.Outlined.Draw) },
+                        onClick = { onOpenNote(n.id) },
+                        modifier = Modifier.testTag("search_note"),
                     )
                 }
             }
@@ -789,14 +845,14 @@ private fun SearchResults(
 /** The create sheet behind the + button. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onScan: () -> Unit, onOpenFile: () -> Unit, onTemplates: () -> Unit) {
+private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onScan: () -> Unit, onOpenFile: () -> Unit, onTemplates: () -> Unit, onNewNote: () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = state,
         containerColor = MaterialTheme.colorScheme.background,
     ) {
-        Column(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(
                 stringResource(R.string.new_title),
                 style = MaterialTheme.typography.headlineSmall,
@@ -815,6 +871,14 @@ private fun CreateSheet(onDismiss: () -> Unit, onPick: (FileKind) -> Unit, onSca
                     leading = { IconTile(Icons.Outlined.AutoAwesomeMosaic) },
                     onClick = onTemplates,
                     modifier = Modifier.testTag("create_template"),
+                )
+                CardDivider()
+                ListRow(
+                    title = stringResource(R.string.note_handwritten),
+                    subtitle = stringResource(R.string.notes_new_desc),
+                    leading = { IconTile(Icons.Outlined.Draw) },
+                    onClick = onNewNote,
+                    modifier = Modifier.testTag("create_note"),
                 )
             }
             Spacer(Modifier.height(12.dp))

@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.runtime.Immutable
+import com.office.app.export.InkPdf
 import com.office.app.tools.PdfOps
 import com.office.app.ui.ink.InkPage
 import com.office.app.ui.ink.PdfRef
@@ -94,7 +95,10 @@ class NoteStore(private val context: Context) {
         }.getOrDefault(emptyList())
         val old = System.currentTimeMillis() - TRASH_DAYS * 24 * 60 * 60 * 1000L
         _notes.value = root.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { dir ->
-            val note = runCatching { parse(dir.name, File(dir, NOTE).readText()) }.getOrNull()
+            val about = File(dir, NOTE)
+            // The app was closed while a PDF was copied: a folder without a note in it.
+            if (!about.exists()) { dir.deleteRecursively(); return@mapNotNull null }
+            val note = runCatching { parse(dir.name, about.readText()) }.getOrNull()
             if (note?.trashed != null && note.trashed < old) { dir.deleteRecursively(); null } else note
         }
     }
@@ -130,11 +134,11 @@ class NoteStore(private val context: Context) {
 
     /** Makes a note whose pages are the pages of a PDF. The file is copied; notes and forms in it become part of the pages. */
     suspend fun importPdf(title: String, folder: String? = null, open: () -> InputStream?): Note {
+        load()
         val id = UUID.randomUUID().toString()
         try {
             val pages = addPdf(id, open)
             return withContext(io) {
-                ready()
                 val now = System.currentTimeMillis()
                 add(Note(id, title, now, now, pages, folder))
             }
@@ -255,6 +259,12 @@ class NoteStore(private val context: Context) {
         media.filter { it.name !in used }.forEach { it.delete() }
     }
 
+    /** Writes a note as a PDF. [open] gives the pages of a note that is being written on. */
+    suspend fun writePdf(id: String, pages: List<InkPage>, out: File, open: (InkPage) -> List<InkItem>? = { null }) = InkPdf.write(
+        pages, contents = { p -> open(p) ?: readPage(id, p.id) },
+        pdf = { File(dir(id), "$PDF/$it") }, media = { File(mediaDir(id), it) }, title = get(id)?.title.orEmpty(), out = out,
+    )
+
     // Backup
 
     /** Writes all notes that are not in the trash, with their folders, into a ZIP file. Returns how many. */
@@ -277,8 +287,11 @@ class NoteStore(private val context: Context) {
         kept.size
     }
 
-    /** Brings notes back from a backup. Notes that are still here unchanged are left alone; changed ones come back as a copy. Returns how many came. */
-    suspend fun restore(input: InputStream): Int = withContext(io) {
+    /**
+     * Brings notes back from a backup. Notes that are still here unchanged are left alone; changed ones come back as a
+     * copy. Returns how many came, or null when the file is no backup.
+     */
+    suspend fun restore(input: InputStream): Int? = withContext(io) {
         ready()
         val temp = File(context.cacheDir, "notes-restore").apply { deleteRecursively(); mkdirs() }
         try {
@@ -292,6 +305,7 @@ class NoteStore(private val context: Context) {
                 }
             }
             val from = File(temp, "notes")
+            if (!from.exists()) return@withContext null
             val folders = runCatching {
                 val a = JSONArray(File(from, FOLDERS).readText())
                 (0 until a.length()).map { a.getJSONObject(it) }.map { NoteFolder(it.getString("id"), it.getString("name")) }

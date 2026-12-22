@@ -167,12 +167,17 @@ class FileRepository(private val context: Context) {
         openInput(uri).use { it.readBytes() }
     }
 
-    suspend fun writeBytes(uri: Uri, bytes: ByteArray) = withContext(Dispatchers.IO) {
+    suspend fun writeBytes(uri: Uri, bytes: ByteArray) = write(uri) { it.write(bytes) }
+
+    /** Copies [file] to [uri] piece by piece, so its size does not matter. */
+    suspend fun writeFile(uri: Uri, file: File) = write(uri) { out -> file.inputStream().use { it.copyTo(out) } }
+
+    private suspend fun write(uri: Uri, content: (java.io.OutputStream) -> Unit) = withContext(Dispatchers.IO) {
         // "wt" truncates; some providers only support "w", which also truncates on most of them.
         val stream = runCatching { resolver.openOutputStream(uri, "wt") }.getOrNull()
             ?: resolver.openOutputStream(uri, "w")
             ?: throw FileNotFoundException(uri.toString())
-        stream.use { it.write(bytes) }
+        stream.use(content)
         // A file found by "Find all documents": keep its size and date right in Android's media index.
         if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { onFileWritten?.invoke(it) }
     }

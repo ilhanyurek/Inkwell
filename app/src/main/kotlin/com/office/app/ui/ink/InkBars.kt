@@ -204,6 +204,7 @@ private fun ToolButtons(editor: InkEditor, paper: Int, tools: List<InkTool>, onP
             ) {
                 if (on && t.hasMore) open = t
                 else {
+                    if (t != InkTool.TEXT) editor.endTyping()
                     if (t != InkTool.LASSO) editor.clearSelection()
                     settings.update { copy(tool = t) }
                 }

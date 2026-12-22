@@ -11,7 +11,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.office.app.AppContainer
 import com.office.app.data.NoteStore
-import com.office.app.export.InkPdf
 import com.office.app.ui.ink.InkDocument
 import com.office.app.ui.ink.InkEditor
 import com.office.app.ui.ink.InkPage
@@ -96,8 +95,9 @@ class NoteViewModel(private val container: AppContainer, val id: String) : ViewM
     }
 
     override fun onCleared() {
-        editor?.endTyping()
+        // Everything is written below; there is no resting pen to wait for any more.
         editor?.doc?.onUnsaved = {}
+        editor?.endTyping()
         val last = save()
         container.appScope.launch {
             last?.join()
@@ -175,6 +175,7 @@ class NoteViewModel(private val container: AppContainer, val id: String) : ViewM
             if (page.id !in pages || page.pdf != null || page.paper == paper) continue
             val flips = page.paper.dark != paper.dark
             val items = if (flips) contents(page.id) ?: continue else emptyList()
+            if (flips) doc.adopt(page.id, items)
             val (next, shown) = page.on(paper, items)
             after[page.id] = next
             if (flips && items.isNotEmpty()) changes[page.id] = shown
@@ -204,10 +205,7 @@ class NoteViewModel(private val container: AppContainer, val id: String) : ViewM
         val doc = editor?.doc ?: return
         editor?.endTyping()
         val open = doc.snapshot()
-        InkPdf.write(
-            doc.pages, contents = { p -> open[p.id] ?: store.readPage(id, p.id) },
-            pdf = { File(store.dir(id), "pdf/$it") }, media = { File(store.mediaDir(id), it) }, title = store.get(id)?.title.orEmpty(), out = out,
-        )
+        store.writePdf(id, doc.pages, out) { p -> open[p.id] }
     }
 
     suspend fun writePicture(page: InkPage, out: File) {

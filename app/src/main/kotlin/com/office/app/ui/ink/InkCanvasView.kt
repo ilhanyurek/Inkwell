@@ -79,9 +79,9 @@ class InkCanvasView(
 
     /** The colour around the pages. */
     var deskColor: Int = 0xFF11141A.toInt()
-        set(v) { field = v; invalidate() }
+        set(v) { if (field != v) { field = v; invalidate() } }
     var accentColor: Int = 0xFF2DD4BF.toInt()
-        set(v) { field = v; invalidate() }
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     /** Pen and fingers only move the page. */
     var readOnly = false
@@ -99,7 +99,7 @@ class InkCanvasView(
 
     /** Room under the last page for bars that cover the bottom of the view, in pixels. */
     var bottomSpace = 0f
-        set(v) { if (field != v) { field = v; clamp(); invalidate() } }
+        set(v) { if (field != v) { field = v; if (scale != 0f) settle() } }
 
     /** For controls that follow the page. */
     var viewport by mutableStateOf(InkViewport(1f, 0f, 0f))

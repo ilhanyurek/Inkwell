@@ -23,15 +23,19 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Draw
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -45,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,10 +65,11 @@ import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.theme.LocalAppearance
 
-/** The four places of the main screen; the create button sits between Files and Tools. */
+/** The places of the main screen. Phones have the first four around the create button; the way to the settings is on Home. */
 enum class ShellTab(val label: Int, val icon: ImageVector, val selectedIcon: ImageVector, val tag: String) {
     HOME(R.string.nav_home, Icons.Outlined.Home, Icons.Rounded.Home, "tab_home"),
     FILES(R.string.home_title, Icons.Outlined.Folder, Icons.Rounded.Folder, "tab_files"),
+    NOTES(R.string.notes_title, Icons.Outlined.Draw, Icons.Rounded.Draw, "tab_notes"),
     TOOLS(R.string.home_tools, Icons.Outlined.Build, Icons.Rounded.Build, "tab_tools"),
     SETTINGS(R.string.settings_title, Icons.Outlined.Settings, Icons.Rounded.Settings, "tab_settings"),
 }
@@ -106,8 +112,8 @@ fun ShellBottomBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, onCreate: (
             NavItem(ShellTab.HOME, selected, onSelect)
             NavItem(ShellTab.FILES, selected, onSelect)
             CreateButton(onCreate)
+            NavItem(ShellTab.NOTES, selected, onSelect)
             NavItem(ShellTab.TOOLS, selected, onSelect)
-            NavItem(ShellTab.SETTINGS, selected, onSelect)
         }
     }
 }
@@ -117,6 +123,8 @@ fun ShellBottomBar(selected: ShellTab, onSelect: (ShellTab) -> Unit, onCreate: (
 fun ShellRail(selected: ShellTab, onSelect: (ShellTab) -> Unit, onCreate: () -> Unit) {
     val chrome = LocalAppearance.current.chrome
     val line = MaterialTheme.colorScheme.outlineVariant
+    // A phone on its side is hardly high enough.
+    val low = LocalConfiguration.current.screenHeightDp < 480
     Column(
         Modifier
             .fillMaxHeight()
@@ -124,12 +132,13 @@ fun ShellRail(selected: ShellTab, onSelect: (ShellTab) -> Unit, onCreate: () -> 
             .drawBehind { drawLine(line, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
             .width(88.dp)
-            .padding(top = 16.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(top = if (low) 6.dp else 16.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(if (low) 2.dp else 14.dp),
     ) {
         CreateButton(onCreate)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(if (low) 2.dp else 6.dp))
         ShellTab.entries.forEach { NavItem(it, selected, onSelect) }
     }
 }
