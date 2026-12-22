@@ -17,7 +17,7 @@ class PalmGuard(
 
     /** The pen touched or is near the screen. */
     fun pen(now: Long, down: Boolean) { penDown = down; hovering = false; lastPen = now }
-    fun hover(now: Long, near: Boolean) { hovering = near; lastPen = now }
+    fun hover(now: Long, near: Boolean) { hovering = near; lastPen = maxOf(lastPen, now) }
 
     /** The pen is gone without a word. */
     fun lost() { penDown = false; hovering = false }
@@ -47,6 +47,22 @@ class PalmGuard(
 
         /** A thumb pressed flat reaches about 20 mm. */
         private const val PALM_MM = 23f
+    }
+}
+
+/**
+ * Where the pen is, heard from the window itself. Compose loses track of a hovering pen when hand and pen take turns,
+ * and it says nothing to the page of a pen that is over the controls while the hand already lies on the page.
+ */
+object PenWatch {
+    private val listeners = ArrayList<(MotionEvent) -> Unit>()
+
+    fun add(listener: (MotionEvent) -> Unit) { listeners += listener }
+    fun remove(listener: (MotionEvent) -> Unit) { listeners -= listener }
+
+    fun tell(e: MotionEvent) {
+        val tool = e.getToolType(0)
+        if (tool == MotionEvent.TOOL_TYPE_STYLUS || tool == MotionEvent.TOOL_TYPE_ERASER) for (i in listeners.indices.reversed()) listeners[i](e)
     }
 }
 

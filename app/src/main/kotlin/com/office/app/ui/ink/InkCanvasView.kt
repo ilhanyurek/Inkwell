@@ -352,11 +352,13 @@ class InkCanvasView(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         doc.listen(changes)
+        PenWatch.add(penInWindow)
         relayout()
     }
 
     override fun onDetachedFromWindow() {
         finishNow()
+        PenWatch.remove(penInWindow)
         doc.unlisten(changes)
         shown.clear()
         super.onDetachedFromWindow()
@@ -471,13 +473,30 @@ class InkCanvasView(
     fun penHover(action: Int, x: Float, y: Float, time: Long) {
         if (readOnly) return
         val near = action != MotionEvent.ACTION_HOVER_EXIT
+        val over = near && x >= 0 && y >= 0 && x < width && y < height
         guard.hover(time, near)
         penSeen()
-        if (near) { stopTouches(time); keepGesturesAway(y) }
-        hovering = near
+        if (near) stopTouches(time)
+        if (over) keepGesturesAway(y)
+        if (over || hovering) invalidate()
+        hovering = over
         hoverX = x
         hoverY = y
-        invalidate()
+    }
+
+    private val at = IntArray(2)
+
+    /** Hears of the pen before anything else does, also when it is over the controls. */
+    private val penInWindow: (MotionEvent) -> Unit = { e ->
+        when (e.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE, MotionEvent.ACTION_HOVER_EXIT -> {
+                getLocationInWindow(at)
+                penHover(e.actionMasked, e.x - at[0], e.y - at[1], e.eventTime)
+            }
+            MotionEvent.ACTION_DOWN -> if (!readOnly) { guard.hover(e.eventTime, true); stopTouches(e.eventTime) }
+            MotionEvent.ACTION_MOVE -> guard.hover(e.eventTime, true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> guard.hover(e.eventTime, false)
+        }
     }
 
     private var quietAround = Float.NaN

@@ -65,7 +65,9 @@ import com.office.app.ui.ink.InkPainter
 import com.office.app.ui.ink.PageSize
 import com.office.core.ink.Paper
 import com.office.core.ink.PaperStyle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import kotlin.math.abs
 
@@ -179,7 +181,8 @@ fun NewNoteSheet(container: AppContainer, folder: String?, onDismiss: () -> Unit
         scope.launch {
             val (w, h) = if (prefs.landscape) size.height to size.width else size.width to size.height
             try {
-                onCreated(container.notes.create("", listOf(InkPage(NoteStore.newId(), w, h, prefs.paper)), folder).id)
+                val note = container.notes.create("", listOf(InkPage(NoteStore.newId(), w, h, prefs.paper)), folder)
+                withContext(Dispatchers.Main) { onCreated(note.id) }
             } catch (_: IOException) {
                 creating = false
                 toast(context, context.getString(R.string.note_save_failed))

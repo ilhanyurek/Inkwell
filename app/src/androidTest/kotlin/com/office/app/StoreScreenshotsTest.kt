@@ -81,6 +81,7 @@ class StoreScreenshotsTest {
             rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("tool_MERGE")).fetchSemanticsNodes().isNotEmpty() }
             rule.screenshot("store_7_tools")
 
+            rule.onNodeWithTag("tab_home").performClick()
             rule.onNodeWithTag("tab_settings").performClick()
             rule.waitForText(str(R.string.settings_appearance))
             rule.screenshot("store_6_settings")

@@ -104,6 +104,7 @@ class ScreensPreview {
             rule.onNodeWithTag("tab_tools").performClick()
             rule.waitForTag("tool_SPLIT")
             shot("${prefix}_2_tools")
+            rule.onNodeWithTag("tab_home").performClick()
             rule.onNodeWithTag("tab_settings").performClick()
             rule.waitForTag("settings_group_appearance")
             shot("${prefix}_3_settings")

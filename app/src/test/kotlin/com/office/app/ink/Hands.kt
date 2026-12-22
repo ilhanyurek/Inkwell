@@ -8,8 +8,11 @@ import org.robolectric.Shadows.shadowOf
 import android.os.Looper
 import java.time.Duration
 
-/** Makes the touch events of a pen and of fingers, the way a tablet sends them: each gets its own stream. */
-class Hands(private val view: View) {
+/**
+ * Makes the touch events of a pen and of fingers, the way a tablet sends them: each gets its own stream. Places are
+ * those of [view] moved by [dx] and [dy], so that a whole window can get the events for one view in it.
+ */
+class Hands(private val view: View, private val dx: Float = 0f, private val dy: Float = 0f) {
 
     private class Contact(val id: Int, var x: Float, var y: Float, var size: Float)
 
@@ -31,7 +34,7 @@ class Hands(private val view: View) {
     fun pen(action: Int, x: Float, y: Float, pressure: Float = 0.5f, tool: Int = penTool) {
         if (action == MotionEvent.ACTION_DOWN) penDownTime = now
         val p = MotionEvent.PointerProperties().apply { id = 0; toolType = tool }
-        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; this.pressure = pressure; size = 0.01f }
+        val c = MotionEvent.PointerCoords().apply { this.x = x + dx; this.y = y + dy; this.pressure = pressure; size = 0.01f }
         send(MotionEvent.obtain(penDownTime, now, action, 1, arrayOf(p), arrayOf(c), 0, buttons, 1f, 1f, 7, 0, InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN, 0))
     }
 
@@ -51,7 +54,7 @@ class Hands(private val view: View) {
 
     fun hover(action: Int, x: Float, y: Float) {
         val p = MotionEvent.PointerProperties().apply { id = 0; toolType = penTool }
-        val c = MotionEvent.PointerCoords().apply { this.x = x; this.y = y }
+        val c = MotionEvent.PointerCoords().apply { this.x = x + dx; this.y = y + dy }
         val e = MotionEvent.obtain(now, now, action, 1, arrayOf(p), arrayOf(c), 0, buttons, 1f, 1f, 7, 0, InputDevice.SOURCE_STYLUS or InputDevice.SOURCE_TOUCHSCREEN, 0)
         view.dispatchGenericMotionEvent(e)
         e.recycle()
@@ -61,7 +64,7 @@ class Hands(private val view: View) {
 
     private fun touch(action: Int, flags: Int = 0) {
         val props = fingers.map { f -> MotionEvent.PointerProperties().apply { id = f.id; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray()
-        val at = fingers.map { f -> MotionEvent.PointerCoords().apply { x = f.x; y = f.y; pressure = 1f; touchMajor = f.size; size = 0.1f } }.toTypedArray()
+        val at = fingers.map { f -> MotionEvent.PointerCoords().apply { x = f.x + dx; y = f.y + dy; pressure = 1f; touchMajor = f.size; size = 0.1f } }.toTypedArray()
         send(MotionEvent.obtain(fingerDown, now, action, fingers.size, props, at, 0, 0, 1f, 1f, 3, 0, InputDevice.SOURCE_TOUCHSCREEN, flags))
     }
 

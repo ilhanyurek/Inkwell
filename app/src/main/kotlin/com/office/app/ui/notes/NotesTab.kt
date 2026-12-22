@@ -526,7 +526,8 @@ fun rememberPdfNote(container: AppContainer, folder: String?, onCreated: (String
         scope.launch {
             val problem = try {
                 val name = container.files.info(uri).name.substringBeforeLast('.')
-                created(container.notes.importPdf(name, into) { container.files.openInput(uri) }.id)
+                val note = container.notes.importPdf(name, into) { container.files.openInput(uri) }
+                withContext(Dispatchers.Main) { created(note.id) }
                 null
             } catch (e: CancellationException) {
                 throw e

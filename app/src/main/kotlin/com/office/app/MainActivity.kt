@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -16,6 +17,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.data.Settings
 import com.office.app.ui.AppNavHost
+import com.office.app.ui.ink.PenWatch
+import com.office.app.ui.ink.SPen
 import com.office.app.ui.theme.OfficeTheme
 
 class MainActivity : AppCompatActivity() {
@@ -55,9 +58,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
-        com.office.app.ui.ink.SPen.normal(ev)
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        SPen.normal(ev)
+        PenWatch.tell(ev)
         return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        PenWatch.tell(ev)
+        return super.dispatchGenericMotionEvent(ev)
     }
 
     /** Set while a picker or another app we opened is in front, so coming back does not lock at once. */

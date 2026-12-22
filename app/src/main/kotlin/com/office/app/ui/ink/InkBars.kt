@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.office.app.R
 import com.office.app.ui.design.appSwitchColors
 import com.office.app.ui.pdf.MarkIcons
@@ -271,7 +272,7 @@ internal fun BarLine() {
 
 /** A card that opens under a control. */
 @Composable
-internal fun InkPopover(onDismiss: () -> Unit, width: Dp = 324.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun InkPopover(onDismiss: () -> Unit, width: Dp = 344.dp, content: @Composable ColumnScope.() -> Unit) {
     DropdownMenu(
         expanded = true,
         onDismissRequest = onDismiss,
@@ -551,7 +552,7 @@ internal fun ColumnScope.PenSettings(settings: InkSettings, paper: Int) {
                     Modifier.fillMaxWidth().height(44.dp).background(rgb(paper), RoundedCornerShape(10.dp)).border(if (on) 2.dp else 1.dp, if (on) scheme.primary else scheme.outline, RoundedCornerShape(10.dp)),
                 )
                 Text(
-                    stringResource(p.label), style = MaterialTheme.typography.labelSmall, color = if (on) scheme.primary else scheme.onSurfaceVariant,
+                    stringResource(p.label), style = MaterialTheme.typography.labelSmall, letterSpacing = 0.sp, color = if (on) scheme.primary else scheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp),
                 )
             }

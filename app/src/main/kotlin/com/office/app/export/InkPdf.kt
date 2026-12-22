@@ -304,6 +304,8 @@ class InkPdf(private val doc: PDDocument, private val media: (String) -> File?) 
                     setItem(COSName.COUNT, COSInteger.ZERO)
                 })
                 val used = HashSet<Int>()
+                // What the pages held before any ink: a page can be in the note more than once, each time with its own ink.
+                val bare = own.map { p -> p.cosObject.getDictionaryObject(COSName.CONTENTS).let { c -> if (c is COSArray) c.toList() else listOfNotNull(c) } }
                 val ink = InkPdf(doc, media)
                 for (p in pages) {
                     ensureActive()
@@ -314,7 +316,10 @@ class InkPdf(private val doc: PDDocument, private val media: (String) -> File?) 
                             val source = load(ref.file).getPage(ref.page)
                             doc.importPage(source).also { it.resources = source.resources; it.annotations = it.annotations.filter { a -> a.subtype != "Link" } }
                         }
-                        else -> own[ref.page].let { if (used.add(ref.page)) it else PDPage(COSDictionary(it.cosObject)) }.also { doc.addPage(it) }
+                        else -> own[ref.page].let { if (used.add(ref.page)) it else PDPage(COSDictionary(it.cosObject)) }.also { page ->
+                            page.cosObject.setItem(COSName.CONTENTS, COSArray().apply { bare[ref.page].forEach(::add) })
+                            doc.addPage(page)
+                        }
                     }
                     ink.add(target, p, contents(p))
                 }
