@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">தலைப்பு மற்றும் உள்ளடக்க அமைப்புடன் ஸ்லைடுகள்</string>
     <string name="error_legacy_format">பழைய PowerPoint கோப்புகள் (.ppt) ஆதரிக்கப்படவில்லை. கோப்பை .pptx ஆகச் சேமித்து மீண்டும் முயலவும்.</string>
     <string name="legacy_banner">பழைய Word வடிவம் (.doc). சேமித்தால் .docx நகல் உருவாகும்.</string>
-    <string name="legacy_banner_sheet">பழைய Excel வடிவம் (.xls). சேமித்தால் .xlsx நகல் உருவாகும்; சூத்திரங்கள் மதிப்புகளாக இருக்கும்.</string>
     <string name="error_password_legacy">இந்தக் கோப்பு கடவுச்சொல்லால் பாதுகாக்கப்பட்டுள்ளது. Office-இல் திறந்து கடவுச்சொல்லை நீக்கி மீண்டும் முயலவும்.</string>
     <string name="settings_white_paper">ஆவணங்களை வெள்ளைத் தாளில் காட்டு</string>
     <string name="settings_white_paper_desc">இருண்ட தீமிலும் ஆவணங்கள் வெள்ளைத் தாளில் அவற்றின் நிறங்களுடன் தெரியும்.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">பேனா பக்கத்தின் மேல் இருக்கும்போது பொத்தானை அழுத்துங்கள், அல்லது அழுத்தியபடி பக்கத்தைத் தொடுங்கள். பேனாக்கள், நிறங்கள் போன்றவை பேனா முனையில் திறக்கும்.</string>
     <string name="pen_quick_menu_note">இதற்குப் பதில் சாதனத்தின் சொந்த மெனு திறந்தால், சாதனத்தின் பேனா அமைப்புகளில் அதை அணைக்கவும்.</string>
     <string name="pen_button_held">அழுத்திப் பிடித்து எழுதும்போது</string>
+    <string name="sheet_functions">செயற்கூறுகள்</string>
+    <string name="sheet_function_search">செயற்கூற்றைத் தேடு</string>
+    <string name="sheet_name_taken">இந்தப் பெயரில் ஏற்கனவே ஒரு தாள் உள்ளது.</string>
+    <string name="sheet_sort_merged">இணைக்கப்பட்ட கலங்கள் உள்ள வரிசைகளை வரிசைப்படுத்த முடியாது.</string>
+    <string name="sheet_hide_rows">வரிசையை மறை</string>
+    <string name="sheet_show_rows">மறைந்த வரிசைகளைக் காட்டு</string>
+    <string name="sheet_hide_cols">நெடுவரிசையை மறை</string>
+    <string name="sheet_show_cols">மறைந்த நெடுவரிசைகளைக் காட்டு</string>
+    <string name="sheet_hide">தாளை மறை</string>
+    <string name="sheet_show">தாளைக் காட்டு</string>
+    <string name="sheet_fit">அகலத்தைப் பொருத்து</string>
+    <string name="error_print">இந்தக் கோப்பை அச்சிட முடியவில்லை.</string>
+    <string name="legacy_banner_sheet">பழைய Excel வடிவம் (.xls). சேமித்தால் .xlsx நகல் உருவாகும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

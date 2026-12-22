@@ -8,11 +8,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,11 +26,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -71,26 +67,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -113,18 +112,8 @@ import com.office.app.ui.common.toast
 import com.office.app.ui.theme.MonoStyle
 import com.office.core.FileKind
 import com.office.core.sheet.CellRef
-import com.office.core.sheet.Value
-import com.office.core.sheet.HAlign
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextDecoration
 import kotlinx.coroutines.launch
-
-private val ROW_HEIGHT = 34.dp
-private val HEADER_HEIGHT = 28.dp
-private val ROW_HEADER_WIDTH = 44.dp
-private const val DP_PER_CHAR = 8.5f
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -179,7 +168,8 @@ fun SheetEditorScreen(
 
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
     BackHandler(enabled = (vm.dirty && !com.office.app.ui.tabs.inWorkspace()) || vm.editing) {
-        if (vm.editing) vm.cancelEdit() else showUnsaved = true
+        // What was typed is kept; the cross next to it throws it away.
+        if (vm.editing) vm.commitEdit(move = false) else showUnsaved = true
     }
 
     when (val st = vm.loadState) {
@@ -227,12 +217,12 @@ fun SheetEditorScreen(
                                     modifier = Modifier.testTag("menu_charts"),
                                 )
                             }
-                            DropdownMenuItem(
+                            if (!vm.isChartSheet) DropdownMenuItem(
                                 text = { Text(stringResource(R.string.sheet_filter)) },
                                 onClick = { menuOpen = false; if (vm.editing) vm.commitEdit(move = false); showFilter = true },
                                 modifier = Modifier.testTag("menu_filter"),
                             )
-                            if (!vm.isCsv && !vm.isOdf) {
+                            if (!vm.isCsv && !vm.isChartSheet) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (vm.isFrozen) R.string.sheet_unfreeze else R.string.sheet_freeze)) },
                                     onClick = {
@@ -259,7 +249,8 @@ fun SheetEditorScreen(
                                 menuOpen = false
                                 scope.launch {
                                     val name = vm.fileName ?: untitled
-                                    runCatching { vm.exportPdfToCache(name) }.onSuccess { printPdf(context, it, name) }
+                                    runCatching { printPdf(context, vm.exportPdfToCache(name), name) }
+                                        .onFailure { toast(context, context.getString(R.string.error_print)) }
                                 }
                             })
                             vm.uri?.let { u ->
@@ -279,15 +270,22 @@ fun SheetEditorScreen(
             if (vm.saving) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
             if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner_sheet))
-            FormulaBar(vm)
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FilterBar(vm)
-            Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
-                Grid(vm)
+            if (vm.isChartSheet) {
+                Charts(vm, Modifier.weight(1f).fillMaxWidth())
+            } else {
+                FormulaBar(vm)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FilterBar(vm)
+                Box(Modifier.weight(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+                    SheetGrid(vm, Modifier.fillMaxSize())
+                }
+                SelectionStats(vm)
             }
-            SelectionStats(vm)
             if (!vm.editing) {
-                ActionBar(vm, onSort = { showSort = true }, onFormat = { showFormat = true })
+                if (!vm.isChartSheet) {
+                    val merged = stringResource(R.string.sheet_sort_merged)
+                    ActionBar(vm, onSort = { if (vm.canSort()) showSort = true else toast(context, merged) }, onFormat = { showFormat = true })
+                }
                 SheetTabs(vm)
             }
         }
@@ -308,8 +306,8 @@ fun SheetEditorScreen(
 
 @Composable
 private fun FilterBar(vm: SheetEditorViewModel) {
-    val f = vm.filter?.takeIf { it.sheet == vm.activeSheetIndex } ?: return
-    val hidden = remember(vm.revision, f) { vm.hiddenRows().size }
+    val f = vm.activeFilter ?: return
+    val hidden = remember(vm.revision, f) { vm.hiddenByFilter().size }
     Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.FilterList, null, Modifier.size(16.dp))
@@ -331,42 +329,30 @@ private fun FormulaBar(vm: SheetEditorViewModel) {
     var fnMenu by remember { mutableStateOf(false) }
 
     LaunchedEffect(vm.editing) {
-        if (!vm.editing) focusManager.clearFocus()
+        if (vm.editing) runCatching { focus.requestFocus() } else focusManager.clearFocus()
     }
 
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        val label = vm.selection.label()
         Text(
-            vm.selection.label(),
-            style = MonoStyle,
+            label,
+            style = if (label.length > 8) MonoStyle.copy(fontSize = 10.sp) else MonoStyle,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(72.dp).padding(start = 4.dp),
             maxLines = 1,
         )
-        Box {
-            TextButton(onClick = { fnMenu = true }) {
-                Text("fx", style = MonoStyle.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-            }
-            DropdownMenu(expanded = fnMenu, onDismissRequest = { fnMenu = false }) {
-                SheetEditorViewModel.FUNCTIONS.forEach { name ->
-                    DropdownMenuItem(
-                        text = { Text(name, style = MonoStyle) },
-                        onClick = {
-                            fnMenu = false
-                            vm.insertFunction(name)
-                            runCatching { focus.requestFocus() }
-                        },
-                    )
-                }
-            }
+        val functions = stringResource(R.string.sheet_functions)
+        TextButton(onClick = { fnMenu = true }, modifier = Modifier.semantics { contentDescription = functions }) {
+            Text("fx", style = MonoStyle.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
         }
         VerticalDivider(Modifier.height(22.dp), color = MaterialTheme.colorScheme.outlineVariant)
         BasicTextField(
             value = vm.editText,
             onValueChange = vm::onEditChange,
-            singleLine = true,
+            maxLines = 4,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, autoCorrectEnabled = false),
@@ -375,7 +361,16 @@ private fun FormulaBar(vm: SheetEditorViewModel) {
                 .weight(1f)
                 .padding(horizontal = 10.dp, vertical = 8.dp)
                 .focusRequester(focus)
-                .onFocusChanged { if (it.isFocused) vm.beginEditing() },
+                .onFocusChanged { if (it.isFocused) vm.beginEditing() }
+                .onPreviewKeyEvent { e ->
+                    val done = e.type == KeyEventType.KeyDown && vm.editing && !e.isCtrlPressed && !e.isAltPressed
+                    when {
+                        done && (e.key == Key.Enter || e.key == Key.NumPadEnter) && !e.isShiftPressed -> { vm.commitEdit(move = true); true }
+                        done && e.key == Key.Tab -> { vm.commitEdit(move = true, across = true); true }
+                        done && e.key == Key.Escape -> { vm.cancelEdit(); true }
+                        else -> false
+                    }
+                },
         )
         if (vm.editing) {
             IconButton(onClick = vm::cancelEdit) { Icon(Icons.Default.Close, stringResource(R.string.action_cancel)) }
@@ -384,244 +379,8 @@ private fun FormulaBar(vm: SheetEditorViewModel) {
             }
         }
     }
-}
-
-private fun widthDp(vm: SheetEditorViewModel, col: Int): Dp = (vm.columnWidthChars(col) * DP_PER_CHAR).coerceIn(40f, 520f).dp
-
-private class GridColors(
-    val gridLine: Color,
-    val headerBg: Color,
-    val selectionBg: Color,
-    val headerSelBg: Color,
-    val focus: Color,
-    val error: Color,
-    val text: Color,
-    val cellBorder: Color,
-    val muted: Color,
-    val frozenLine: Color,
-)
-
-@Composable
-private fun Grid(vm: SheetEditorViewModel) {
-    @Suppress("UNUSED_VARIABLE") val rev = vm.revision // read to recompose on mutations
-    val sheet = vm.sheet
-    val rowCount = maxOf(sheet.maxRow + 40, vm.selection.bottom + 20, 100)
-    val colCount = maxOf(sheet.maxCol + 6, vm.selection.right + 4, 26)
-    val widths = remember(vm.revision, vm.activeSheetIndex, colCount) { List(colCount) { widthDp(vm, it) } }
-    val frozenCols = sheet.frozenCols.coerceIn(0, colCount - 1)
-    val frozenRows = sheet.frozenRows.coerceIn(0, rowCount - 1)
-    val hidden = remember(vm.revision, vm.activeSheetIndex, vm.filter) { vm.hiddenRows() }
-    val topRows = remember(frozenRows, hidden) { (0 until frozenRows).filter { it !in hidden } }
-    val scrollRows = remember(frozenRows, rowCount, hidden) { (frozenRows until rowCount).filter { it !in hidden } }
-    val leftCols = 0 until frozenCols
-    val rightCols = frozenCols until colCount
-
-    val listState = rememberLazyListState()
-    val headerState = rememberLazyListState()
-    val leftState = rememberLazyListState()
-    val hScroll = rememberScrollState()
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
-            .collect { (i, o) ->
-                headerState.scrollToItem(i, o)
-                leftState.scrollToItem(i, o)
-            }
-    }
-
-    val colors = GridColors(
-        gridLine = MaterialTheme.colorScheme.outlineVariant,
-        headerBg = MaterialTheme.colorScheme.surfaceVariant,
-        selectionBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-        headerSelBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-        focus = MaterialTheme.colorScheme.primary,
-        error = MaterialTheme.colorScheme.error,
-        text = MaterialTheme.colorScheme.onSurface,
-        cellBorder = MaterialTheme.colorScheme.onSurfaceVariant,
-        muted = MaterialTheme.colorScheme.onSurfaceVariant,
-        frozenLine = MaterialTheme.colorScheme.outline,
-    )
-    val filterCol = vm.filter?.takeIf { it.sheet == vm.activeSheetIndex }?.col
-
-    @Composable
-    fun Pane(cols: IntRange, state: LazyListState, scrollable: Boolean, modifier: Modifier) {
-        Column(modifier) {
-            ColumnHeaders(vm, cols, widths, colors, filterCol)
-            topRows.forEach { r -> CellRow(vm, r, cols, widths, colors) }
-            if (topRows.isNotEmpty()) FrozenDivider(colors, horizontal = true)
-            LazyColumn(state = state, userScrollEnabled = scrollable, modifier = Modifier.fillMaxSize()) {
-                items(scrollRows.size, key = { scrollRows[it] }) { i -> CellRow(vm, scrollRows[i], cols, widths, colors) }
-            }
-        }
-    }
-
-    Row(Modifier.fillMaxSize()) {
-        // Row numbers
-        Column(Modifier.width(ROW_HEADER_WIDTH).fillMaxHeight().background(colors.headerBg)) {
-            Box(Modifier.height(HEADER_HEIGHT).fillMaxWidth().drawBehind {
-                drawLine(colors.gridLine, Offset(0f, size.height), Offset(size.width, size.height), 1f)
-            })
-            topRows.forEach { r -> RowHeader(vm, r, colors) }
-            if (topRows.isNotEmpty()) FrozenDivider(colors, horizontal = true)
-            LazyColumn(state = headerState, userScrollEnabled = false) {
-                items(scrollRows.size, key = { scrollRows[it] }) { i -> RowHeader(vm, scrollRows[i], colors) }
-            }
-        }
-        if (!leftCols.isEmpty()) {
-            val leftWidth = leftCols.fold(0.dp) { a, c -> a + widths[c] }
-            Pane(leftCols, leftState, scrollable = false, modifier = Modifier.width(leftWidth).fillMaxHeight())
-            FrozenDivider(colors, horizontal = false)
-        }
-        Box(Modifier.fillMaxSize().horizontalScroll(hScroll)) {
-            val width = rightCols.fold(0.dp) { a, c -> a + widths[c] }
-            Pane(rightCols, listState, scrollable = true, modifier = Modifier.width(width))
-        }
-    }
-}
-
-@Composable
-private fun FrozenDivider(colors: GridColors, horizontal: Boolean) {
-    Box(
-        (if (horizontal) Modifier.fillMaxWidth().height(2.dp) else Modifier.fillMaxHeight().width(2.dp))
-            .background(colors.frozenLine),
-    )
-}
-
-@Composable
-private fun RowHeader(vm: SheetEditorViewModel, r: Int, colors: GridColors) {
-    val selected = r in vm.selection.top..vm.selection.bottom
-    Box(
-        Modifier
-            .height(ROW_HEIGHT)
-            .fillMaxWidth()
-            .background(if (selected) colors.headerSelBg else Color.Transparent)
-            .clickable { vm.selectRow(r) }
-            .drawBehind {
-                drawLine(colors.gridLine, Offset(0f, size.height), Offset(size.width, size.height), 1f)
-                drawLine(colors.gridLine, Offset(size.width, 0f), Offset(size.width, size.height), 1f)
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text((r + 1).toString(), fontSize = 11.sp, color = if (selected) colors.focus else colors.muted)
-    }
-}
-
-@Composable
-private fun ColumnHeaders(vm: SheetEditorViewModel, cols: IntRange, widths: List<Dp>, colors: GridColors, filterCol: Int?) {
-    val sel = vm.selection
-    Row(Modifier.height(HEADER_HEIGHT).background(colors.headerBg)) {
-        for (c in cols) {
-            val selected = c in sel.left..sel.right
-            Box(
-                Modifier
-                    .width(widths[c])
-                    .fillMaxHeight()
-                    .background(if (selected) colors.headerSelBg else Color.Transparent)
-                    .clickable { vm.selectColumn(c) }
-                    .drawBehind {
-                        drawLine(colors.gridLine, Offset(size.width, 0f), Offset(size.width, size.height), 1f)
-                        drawLine(colors.gridLine, Offset(0f, size.height), Offset(size.width, size.height), 1f)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(CellRef.columnName(c), fontSize = 11.sp, color = if (selected || c == filterCol) colors.focus else colors.muted)
-                    if (c == filterCol) {
-                        Icon(Icons.Default.FilterList, stringResource(R.string.sheet_filter), Modifier.size(12.dp), tint = colors.focus)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CellRow(vm: SheetEditorViewModel, r: Int, cols: IntRange, widths: List<Dp>, colors: GridColors) {
-    val sheet = vm.sheet
-    val sel = vm.selection
-    val density = LocalDensity.current
-    val starts = remember(widths, cols) { cols.runningFold(0.dp) { a, c -> a + widths[c] } }
-    Row(
-        Modifier
-            .height(ROW_HEIGHT)
-            .pointerInput(r, starts, cols) {
-                fun colAt(x: Float): Int {
-                    val xdp = with(density) { x.toDp() }
-                    val idx = starts.indexOfFirst { it > xdp } - 1
-                    return cols.first + (if (idx < 0) cols.count() - 1 else idx.coerceIn(0, cols.count() - 1))
-                }
-                detectTapGestures(
-                    onTap = { vm.tapCell(CellRef(r, colAt(it.x))) },
-                    onDoubleTap = {
-                        vm.tapCell(CellRef(r, colAt(it.x)))
-                        vm.beginEditing()
-                    },
-                    onLongPress = { vm.extendSelection(CellRef(r, colAt(it.x))) },
-                )
-            },
-    ) {
-        for (c in cols) {
-            val ref = CellRef(r, c)
-            val inSel = ref in sel
-            val isFocus = ref == sel.focus
-            val value = if (c <= sheet.maxCol && r <= sheet.maxRow) vm.display(ref) else Value.Empty
-            val st = sheet.styles[ref]
-            val fill = st?.fill?.let { Color(it) }
-            val align = when (st?.hAlign) {
-                HAlign.LEFT -> TextAlign.Start
-                HAlign.CENTER -> TextAlign.Center
-                HAlign.RIGHT -> TextAlign.End
-                null -> if (value is Value.Num) TextAlign.End else TextAlign.Start
-            }
-            Box(
-                Modifier
-                    .width(widths[c])
-                    .fillMaxHeight()
-                    .then(if (fill != null) Modifier.background(fill) else Modifier)
-                    .background(if (inSel && !sel.isSingle) colors.selectionBg else Color.Transparent)
-                    .drawBehind {
-                        drawLine(colors.gridLine, Offset(size.width, 0f), Offset(size.width, size.height), 1f)
-                        drawLine(colors.gridLine, Offset(0f, size.height), Offset(size.width, size.height), 1f)
-                        if (st?.border == true) {
-                            drawRect(colors.cellBorder, style = Stroke(1.5f))
-                        }
-                    }
-                    .then(if (isFocus) Modifier.border(2.dp, colors.focus) else Modifier)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = when (align) {
-                    TextAlign.End -> Alignment.CenterEnd
-                    TextAlign.Center -> Alignment.Center
-                    else -> Alignment.CenterStart
-                },
-            ) {
-                if (value != Value.Empty) {
-                    val decorations = buildList {
-                        if (st?.underline == true) add(TextDecoration.Underline)
-                        if (st?.strike == true) add(TextDecoration.LineThrough)
-                    }
-                    Text(
-                        vm.displayText(ref, value),
-                        fontSize = (st?.fontSizePt?.let { it * 14f / 11f } ?: 14f).coerceIn(8f, 28f).sp,
-                        fontWeight = if (st?.bold == true) FontWeight.Bold else null,
-                        fontStyle = if (st?.italic == true) FontStyle.Italic else null,
-                        textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
-                        maxLines = if (st?.wrap == true) 2 else 1,
-                        lineHeight = 15.sp,
-                        overflow = TextOverflow.Clip,
-                        softWrap = st?.wrap == true,
-                        textAlign = align,
-                        color = when {
-                            value is Value.Err -> colors.error
-                            st?.fontColor != null -> Color(st.fontColor!!)
-                            // Keep text readable on light fills in dark mode.
-                            fill != null -> if (fill.luminance() > 0.5f) Color(0xFF1B1C1E) else Color(0xFFF5F5F5)
-                            value is Value.Bool -> colors.focus
-                            else -> colors.text
-                        },
-                    )
-                }
-            }
-        }
+    if (fnMenu) {
+        FunctionSheet(vm.locale, onPick = { fnMenu = false; vm.insertFunction(it); runCatching { focus.requestFocus() } }, onDismiss = { fnMenu = false })
     }
 }
 
@@ -635,10 +394,10 @@ private fun SelectionStats(vm: SheetEditorViewModel) {
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             if (stats.numeric > 0) {
-                StatText(stringResource(R.string.stat_sum), Value.formatNumber(stats.sum))
-                StatText(stringResource(R.string.stat_average), Value.formatNumber(Math.round(stats.average * 1e6) / 1e6))
+                StatText(stringResource(R.string.stat_sum), vm.number(stats.sum))
+                StatText(stringResource(R.string.stat_average), vm.number(Math.round(stats.average * 1e6) / 1e6))
             }
-            StatText(stringResource(R.string.stat_count), stats.count.toString())
+            StatText(stringResource(R.string.stat_count), vm.number(stats.count.toDouble()))
         }
     }
 }
@@ -655,6 +414,8 @@ private fun StatText(label: String, value: String) {
 private fun ActionBar(vm: SheetEditorViewModel, onSort: () -> Unit, onFormat: () -> Unit) {
     val context = LocalContext.current
     val clipboard = remember { context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager }
+    val hiddenRows = remember(vm.selection, vm.structure) { vm.hiddenInSelection(rows = true) }
+    val hiddenCols = remember(vm.selection, vm.structure) { vm.hiddenInSelection(rows = false) }
     com.office.app.ui.design.FloatingBar {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -669,10 +430,10 @@ private fun ActionBar(vm: SheetEditorViewModel, onSort: () -> Unit, onFormat: ()
                     Sep()
                 }
                 Action(R.string.sheet_copy) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.copyText()))
+                    runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.copyText())) }
                     toast(context, context.getString(R.string.copied))
                 }
-                Action(R.string.sheet_cut) { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.cut())) }
+                Action(R.string.sheet_cut) { runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.cut())) } }
                 Action(R.string.sheet_paste) {
                     val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
                     if (text != null) vm.paste(text)
@@ -688,7 +449,15 @@ private fun ActionBar(vm: SheetEditorViewModel, onSort: () -> Unit, onFormat: ()
                 Action(R.string.sheet_insert_col_right) { vm.insertColumn(left = false) }
                 Action(R.string.sheet_delete_cols) { vm.deleteColumns() }
                 Sep()
+                if (!vm.isCsv) {
+                    Action(R.string.sheet_hide_rows) { vm.hide(rows = true) }
+                    if (hiddenRows) Action(R.string.sheet_show_rows) { vm.unhide(rows = true) }
+                    Action(R.string.sheet_hide_cols) { vm.hide(rows = false) }
+                    if (hiddenCols) Action(R.string.sheet_show_cols) { vm.unhide(rows = false) }
+                    Sep()
+                }
                 Action(R.string.sheet_sort) { onSort() }
+                Action(R.string.sheet_fit) { vm.fitColumns() }
                 Action(R.string.sheet_narrower) { vm.adjustColumnWidth(-2f) }
                 Action(R.string.sheet_wider) { vm.adjustColumnWidth(2f) }
             }
@@ -718,14 +487,21 @@ private fun SheetTabs(vm: SheetEditorViewModel) {
     val baseName = stringResource(R.string.sheet_default_name)
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            LazyRow(Modifier.weight(1f)) {
+            val tabs = rememberLazyListState(vm.activeSheetIndex)
+            LaunchedEffect(vm.activeSheetIndex, vm.sheets.size) {
+                if (tabs.layoutInfo.visibleItemsInfo.none { it.index == vm.activeSheetIndex && it.offset >= 0 && it.offset + it.size <= tabs.layoutInfo.viewportEndOffset }) {
+                    tabs.animateScrollToItem(vm.activeSheetIndex)
+                }
+            }
+            LazyRow(Modifier.weight(1f), state = tabs) {
                 itemsIndexed(vm.sheets) { i, s ->
                     val selected = i == vm.activeSheetIndex
+                    val hidden = s.state != null
                     Box {
                         Column(
                             Modifier
                                 .fillMaxHeight()
-                                .combinedClickable(onClick = { vm.selectSheet(i) }, onLongClick = { menuFor = i })
+                                .combinedClickable(onClick = { if (selected && !vm.isCsv) menuFor = i else vm.selectSheet(i) }, onLongClick = { if (!vm.isCsv) menuFor = i })
                                 .padding(horizontal = 16.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -733,8 +509,10 @@ private fun SheetTabs(vm: SheetEditorViewModel) {
                             Text(
                                 s.name,
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = (if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = if (hidden) 0.5f else 1f),
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                fontStyle = if (hidden) FontStyle.Italic else null,
+                                maxLines = 1,
                             )
                             Spacer(Modifier.height(4.dp))
                             Box(
@@ -744,6 +522,15 @@ private fun SheetTabs(vm: SheetEditorViewModel) {
                         }
                         DropdownMenu(expanded = menuFor == i, onDismissRequest = { menuFor = null }) {
                             DropdownMenuItem(text = { Text(stringResource(R.string.sheet_rename)) }, onClick = { menuFor = null; renaming = i })
+                            if (s.source?.isGrid != false) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.tool_duplicate)) }, onClick = { menuFor = null; vm.duplicateSheet(i) })
+                            }
+                            if (hidden || vm.sheets.count { it.state == null } > 1) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(if (hidden) R.string.sheet_show else R.string.sheet_hide)) },
+                                    onClick = { menuFor = null; vm.showSheet(i, visible = hidden) },
+                                )
+                            }
                             if (vm.sheets.size > 1) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.sheet_delete)) }, onClick = { menuFor = null; vm.deleteSheet(i) })
                             }
@@ -760,11 +547,19 @@ private fun SheetTabs(vm: SheetEditorViewModel) {
     }
     renaming?.let { index ->
         var name by remember(index) { mutableStateOf(vm.sheets.getOrNull(index)?.name.orEmpty()) }
+        val taken = name.isNotBlank() && !vm.canName(index, name)
         AlertDialog(
             onDismissRequest = { renaming = null },
             title = { Text(stringResource(R.string.sheet_rename)) },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it.take(31) }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { vm.renameSheet(index, name); renaming = null }) { Text(stringResource(R.string.action_ok)) } },
+            text = {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it.take(31) }, singleLine = true, isError = taken,
+                    supportingText = if (taken) { { Text(stringResource(R.string.sheet_name_taken)) } } else null,
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = vm.canName(index, name), onClick = { vm.renameSheet(index, name); renaming = null }) { Text(stringResource(R.string.action_ok)) }
+            },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
@@ -772,13 +567,14 @@ private fun SheetTabs(vm: SheetEditorViewModel) {
 
 @Composable
 private fun SortDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
-    var header by remember { mutableStateOf(true) }
+    var header by remember { mutableStateOf(vm.guessHeader()) }
     val column = CellRef.columnName(vm.selection.focus.col)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sheet_sort_title, column)) },
         text = {
-            Row(Modifier.fillMaxWidth().clickable { header = !header }, verticalAlignment = Alignment.CenterVertically) {
+            // A table knows which of its rows is the header.
+            if (!vm.sortsTable) Row(Modifier.fillMaxWidth().clickable { header = !header }, verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = header, onCheckedChange = { header = it })
                 Text(stringResource(R.string.sheet_sort_has_header))
             }

@@ -1,6 +1,7 @@
 package com.office.app.export
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -26,8 +27,10 @@ import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
 import android.text.style.UnderlineSpan
 import com.office.core.formula.FormulaEngine
+import com.office.core.sheet.CellArea
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.Sheet
+import com.office.core.sheet.Workbook
 import com.office.core.text.Alignment
 import com.office.core.text.EmbedKind
 import com.office.core.text.ListType
@@ -145,111 +148,122 @@ object PdfExporter {
         pdf.close()
     }
 
-    private fun drawFooter(c: android.graphics.Canvas, pageNo: Int) {
+    private fun drawFooter(c: Canvas, pageNo: Int, width: Int = PAGE_W, height: Int = PAGE_H) {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = 8f
             color = Color.rgb(140, 140, 140)
             textAlign = Paint.Align.CENTER
         }
-        c.drawText(pageNo.toString(), PAGE_W / 2f, PAGE_H - MARGIN / 2, p)
+        c.drawText(pageNo.toString(), width / 2f, height - MARGIN / 2, p)
     }
 
-    /** Draws the used range of a sheet as a gridded table, splitting across pages by rows and columns. */
-    fun sheet(sheet: Sheet, engine: FormulaEngine, out: OutputStream) {
+    /** Prints [sheets] one after another. Rows in [hidden] are left out. */
+    fun sheets(workbook: Workbook, sheets: List<Sheet>, out: OutputStream, hidden: Set<Int> = emptySet()) {
         val pdf = PdfDocument()
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; color = Color.rgb(27, 28, 30) }
-        val header = Paint(text).apply { color = Color.rgb(110, 110, 110); typeface = Typeface.DEFAULT_BOLD }
-        val grid = Paint().apply { color = Color.rgb(205, 205, 200); strokeWidth = 0.5f }
-        val rowH = 15f
-        val headerW = 28f
-        val maxRow = sheet.maxRow
-        val maxCol = sheet.maxCol
-        if (maxRow < 0) {
-            val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create())
-            pdf.finishPage(page)
-            pdf.writeTo(out); pdf.close(); return
-        }
-        val values = Array(maxRow + 1) { r ->
-            Array(maxCol + 1) { c ->
-                val ref = CellRef(r, c)
-                val v = engine.value(sheet, ref)
-                val fmt = sheet.styles[ref]?.numFmt
-                if (v is com.office.core.sheet.Value.Num && fmt != null) com.office.core.sheet.NumberFormat.format(v.v, fmt) else v.display()
+        try {
+            var pages = 0
+            drawSheets(workbook, sheets, hidden) { width, height, draw ->
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, ++pages).create())
+                draw(page.canvas)
+                drawFooter(page.canvas, pages, width, height)
+                pdf.finishPage(page)
             }
+            if (pages == 0) pdf.finishPage(pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, 1).create()))
+            pdf.writeTo(out)
+        } finally {
+            pdf.close()
         }
-        val colW = FloatArray(maxCol + 1) { c ->
-            val widest = (0..maxRow).maxOf { r -> text.measureText(values[r][c]) }
-            (widest + 8f).coerceIn(36f, 180f)
-        }
-        val usableW = PAGE_W - 2 * MARGIN - headerW
-        val usableH = PAGE_H - 2 * MARGIN - rowH
-        val rowsPerPage = (usableH / rowH).toInt()
+    }
 
-        // Group columns into page-wide bands.
-        val bands = ArrayList<IntRange>()
-        var bandStart = 0
-        var acc = 0f
-        for (c in 0..maxCol) {
-            if (acc + colW[c] > usableW && c > bandStart) {
-                bands += bandStart until c
-                bandStart = c
-                acc = 0f
-            }
-            acc += colW[c]
-        }
-        bands += bandStart..maxCol
+    /** Calls [page] for every page with its size in points and what draws it. */
+    internal fun drawSheets(workbook: Workbook, sheets: List<Sheet>, hidden: Set<Int>, page: (Int, Int, (Canvas) -> Unit) -> Unit) {
+        val engine = FormulaEngine(workbook)
+        for (sheet in sheets) drawSheet(workbook, sheet, engine, hidden, page)
+    }
 
-        var pageNo = 1
-        for (band in bands) {
-            var rowStart = 0
-            while (rowStart <= maxRow) {
-                val rowEnd = minOf(maxRow, rowStart + rowsPerPage - 1)
-                val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
-                val cv = page.canvas
-                var x = MARGIN + headerW
-                // Column headers
-                for (c in band) {
-                    cv.drawText(CellRef.columnName(c), x + 3f, MARGIN + rowH - 4f, header)
-                    x += colW[c]
+    private val PRINT_AREA = Regex("""!(\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?)""")
+
+    /** What is printed of a sheet: the areas chosen for that, or all cells with something in them or a frame around them. */
+    private fun printAreas(workbook: Workbook, sheet: Sheet, painter: SheetPainter): List<CellArea> {
+        val name = workbook.names.firstOrNull { it.scope == sheet.id && it.name.equals("_xlnm.Print_Area", ignoreCase = true) }
+        name?.let { n -> PRINT_AREA.findAll(n.formula).mapNotNull { CellArea.parse(it.groupValues[1]) }.toList() }?.takeIf { it.isNotEmpty() }?.let { return it }
+        var bottom = painter.lastRow
+        var right = painter.lastCol
+        for ((ref, style) in sheet.styles.entries) {
+            if (style.borders == null && style.fill == null) continue
+            // Files often format far more cells than they use.
+            if (ref.row > painter.lastRow + 60 || ref.col > painter.lastCol + 20) continue
+            if (ref.row > bottom) bottom = ref.row
+            if (ref.col > right) right = ref.col
+        }
+        for (m in sheet.merged) if (painter.content(CellRef(m.top, m.left)) != null) { bottom = maxOf(bottom, m.bottom); right = maxOf(right, m.right) }
+        return if (bottom < 0 || right < 0) emptyList() else listOf(CellArea(0, 0, bottom, right))
+    }
+
+    private fun drawSheet(workbook: Workbook, sheet: Sheet, engine: FormulaEngine, hidden: Set<Int>, page: (Int, Int, (Canvas) -> Unit) -> Unit) {
+        // Lines between the cells help where the sheet has none of its own.
+        val framed = sheet.styles.values.any { it.borders != null }
+        val colors = SheetColors.PAPER.let { if (framed) SheetColors(it.background, it.text, null, it.error) else it }
+        val painter = SheetPainter(workbook, sheet, engine, SheetScale.PAPER, colors)
+        for (area in printAreas(workbook, sheet, painter)) {
+            val cols = (area.left..minOf(area.right, maxOf(area.left, painter.lastCol + 20))).filter { painter.width(it) > 0 }
+            val rows = (area.top..minOf(area.bottom, maxOf(area.top, painter.lastRow + 60))).filter { it !in hidden && painter.height(it) > 0 }
+            if (cols.isEmpty() || rows.isEmpty()) continue
+            val total = cols.sumOf { painter.width(it).toDouble() }.toFloat()
+            val upright = PAGE_W - 2 * MARGIN
+            val lying = PAGE_H - 2 * MARGIN
+            val landscape = total > upright * 1.2f || sheet.extraXml.any { it.first == "pageSetup" && "\"landscape\"" in it.second }
+            val pageW = if (landscape) PAGE_H else PAGE_W
+            val pageH = if (landscape) PAGE_W else PAGE_H
+            val usable = if (landscape) lying else upright
+            // All columns go on one page as long as that stays readable.
+            var scale = minOf(1f, usable / total)
+            val bands = ArrayList<IntRange>()
+            if (scale >= 0.5f) bands += cols.first()..cols.last() else {
+                scale = 0.75f
+                var from = cols.first()
+                var width = 0f
+                for (c in cols) {
+                    val w = painter.width(c) * scale
+                    if (width > 0 && width + w > usable) { bands += from until c; from = c; width = 0f }
+                    width += w
                 }
-                for (r in rowStart..rowEnd) {
-                    val y = MARGIN + rowH * (r - rowStart + 1)
-                    cv.drawText((r + 1).toString(), MARGIN + 2f, y + rowH - 4f, header)
-                    x = MARGIN + headerW
-                    for (c in band) {
-                        val v = values[r][c]
-                        if (v.isNotEmpty()) {
-                            cv.save()
-                            cv.clipRect(x, y, x + colW[c] - 1f, y + rowH)
-                            val numeric = FormulaEngine.parseNumber(v) != null
-                            val tx = if (numeric) x + colW[c] - 3f - text.measureText(v) else x + 3f
-                            cv.drawText(v, tx, y + rowH - 4f, text)
-                            cv.restore()
-                        }
-                        x += colW[c]
+                bands += from..cols.last()
+            }
+            val room = pageH - 2 * MARGIN
+            // Pinned rows are the headings of every page.
+            val titles = (0 until sheet.frozenRows.coerceAtMost(20)).filter { it >= area.top && it !in hidden && painter.height(it) > 0 }
+                .takeIf { t -> t.sumOf { painter.height(it).toDouble() } * scale < room * 0.3 } ?: emptyList()
+            for (band in bands) {
+                var i = 0
+                while (i < rows.size) {
+                    val shown = ArrayList<Int>()
+                    if (i > 0) for (r in titles) if (r < rows[i]) shown += r
+                    var height = shown.sumOf { painter.height(it).toDouble() }.toFloat()
+                    val first = i
+                    while (i < rows.size && (i == first || (height + painter.height(rows[i])) * scale <= room)) {
+                        shown += rows[i]
+                        height += painter.height(rows[i++])
+                    }
+                    page(pageW, pageH) { canvas ->
+                        canvas.save()
+                        canvas.translate(MARGIN, MARGIN)
+                        canvas.scale(scale, scale)
+                        if (colors.grid != null) frame(canvas, painter, band, height, colors.grid)
+                        var y = 0f
+                        for (r in shown) { painter.drawRow(canvas, r, band, 0f, y, area.left); y += painter.height(r) }
+                        canvas.restore()
                     }
                 }
-                // Grid lines
-                val gridBottom = MARGIN + rowH * (rowEnd - rowStart + 2)
-                val gridRight = MARGIN + headerW + band.sumOf { colW[it].toDouble() }.toFloat()
-                for (i in 0..(rowEnd - rowStart + 2)) {
-                    val y = MARGIN + rowH * i
-                    cv.drawLine(MARGIN + headerW, y, gridRight, y, grid)
-                }
-                x = MARGIN + headerW
-                cv.drawLine(x, MARGIN, x, gridBottom, grid)
-                for (c in band) {
-                    x += colW[c]
-                    cv.drawLine(x, MARGIN, x, gridBottom, grid)
-                }
-                drawFooter(cv, pageNo)
-                pdf.finishPage(page)
-                pageNo++
-                rowStart = rowEnd + 1
             }
         }
-        pdf.writeTo(out)
-        pdf.close()
+    }
+
+    /** The lines above the first row and left of the first column; the others come with the cells. */
+    private fun frame(canvas: Canvas, painter: SheetPainter, cols: IntRange, height: Float, color: Int) {
+        val paint = Paint().apply { this.color = color; strokeWidth = SheetScale.PAPER.line }
+        canvas.drawLine(0f, 0f, cols.sumOf { painter.width(it).toDouble() }.toFloat(), 0f, paint)
+        canvas.drawLine(0f, 0f, 0f, height, paint)
     }
 }
 

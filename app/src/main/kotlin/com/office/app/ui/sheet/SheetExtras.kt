@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,13 +30,19 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -53,6 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.office.app.R
+import com.office.app.ui.theme.MonoStyle
+import com.office.core.formula.FormulaEngine
+import com.office.core.formula.FunctionNames
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.ChartSpec
 import com.office.core.sheet.ChartType
@@ -69,8 +81,9 @@ import kotlin.math.pow
 internal fun FilterDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
     val col = vm.selection.focus.col
     val (header, values) = remember(vm.revision, col) { vm.filterChoices(col) }
-    val current = vm.filter?.takeIf { it.sheet == vm.activeSheetIndex && it.col == col }?.allowed
-    val checked = remember(values) { mutableStateListOf(*values.filter { current == null || it in current }.toTypedArray()) }
+    val current = vm.activeFilter?.takeIf { it.col == col }?.blocked
+    /** The values whose rows are to be hidden. */
+    val blocked = remember(values) { mutableStateMapOf<String, Unit>().apply { values.forEach { if (current != null && it in current) put(it, Unit) } } }
     val blank = stringResource(R.string.sheet_filter_blank)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -78,9 +91,9 @@ internal fun FilterDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
         text = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable {
-                    if (checked.size == values.size) checked.clear() else { checked.clear(); checked.addAll(values) }
+                    if (blocked.isEmpty()) blocked.putAll(values.map { it to Unit }) else blocked.clear()
                 }) {
-                    Checkbox(checked = checked.size == values.size, onCheckedChange = null)
+                    Checkbox(checked = blocked.isEmpty(), onCheckedChange = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.sheet_filter_all), style = MaterialTheme.typography.labelLarge)
                 }
@@ -91,10 +104,10 @@ internal fun FilterDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { if (v in checked) checked.remove(v) else checked.add(v) }
+                                .clickable { if (blocked.remove(v) == null) blocked[v] = Unit }
                                 .testTag("filter_value_$v"),
                         ) {
-                            Checkbox(checked = v in checked, onCheckedChange = null)
+                            Checkbox(checked = v !in blocked, onCheckedChange = null)
                             Spacer(Modifier.width(8.dp))
                             Text(v.ifEmpty { blank }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -103,7 +116,7 @@ internal fun FilterDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton(onClick = { vm.setFilter(col, header, checked.toSet(), values.size); onDismiss() }, modifier = Modifier.testTag("filter_apply")) {
+            TextButton(onClick = { vm.setFilter(col, header, blocked.keys.toSet()); onDismiss() }, modifier = Modifier.testTag("filter_apply")) {
                 Text(stringResource(R.string.action_ok))
             }
         },
@@ -130,20 +143,64 @@ internal fun ChartsDialog(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
                     title = { Text(stringResource(R.string.sheet_charts)) },
                 )
             },
-        ) { padding ->
-            LazyColumn(
-                Modifier.fillMaxSize().padding(padding),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-            ) {
-                items(vm.sheet.charts.size) { i ->
-                    val chart = vm.sheet.charts[i]
-                    ChartCard(chart, remember(vm.revision, chart) { vm.chartData(chart) }, Modifier.testTag("chart_$i"))
+        ) { padding -> Charts(vm, Modifier.fillMaxSize().padding(padding)) }
+    }
+}
+
+@Composable
+internal fun Charts(vm: SheetEditorViewModel, modifier: Modifier) {
+    LazyColumn(
+        modifier,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+    ) {
+        items(vm.sheet.charts.size) { i ->
+            val chart = vm.sheet.charts[i]
+            ChartCard(chart, remember(vm.revision, chart) { vm.chartData(chart) }, Modifier.testTag("chart_$i"))
+        }
+    }
+}
+
+/** All functions with a field to look for one; [onPick] gets the name the language uses. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FunctionSheet(locale: java.util.Locale, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    fun name(english: String) = FunctionNames.localized("=$english()", locale).removePrefix("=").removeSuffix("()")
+    val all = remember(locale) {
+        val rest = FormulaEngine.FUNCTIONS.filter { it !in COMMON }.map { name(it) to it }.sortedWith(compareBy(java.text.Collator.getInstance(locale)) { it.first })
+        COMMON.filter { it in FormulaEngine.FUNCTIONS }.map { name(it) to it } + rest
+    }
+    var query by remember { mutableStateOf("") }
+    val shown = remember(query, all) { query.trim().let { q -> if (q.isEmpty()) all else all.filter { (a, b) -> a.contains(q, ignoreCase = true) || a.lowercase(locale).contains(q.lowercase(locale)) || b.contains(q, ignoreCase = true) } } }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxHeight(0.75f).navigationBarsPadding()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.sheet_function_search)) },
+                leadingIcon = { Icon(Icons.Default.Search, null) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("function_search"),
+            )
+            LazyColumn(Modifier.weight(1f)) {
+                items(shown, key = { it.second }) { (local, english) ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onPick(local) }.padding(horizontal = 24.dp, vertical = 12.dp).testTag("function_$english"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(local, style = MonoStyle, modifier = Modifier.weight(1f))
+                        if (local != english) Text(english, style = MonoStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
     }
 }
+
+/** The functions that are used most, first in the list. */
+private val COMMON = listOf(
+    "SUM", "AVERAGE", "COUNT", "COUNTA", "MAX", "MIN", "IF", "SUMIF", "COUNTIF", "VLOOKUP", "XLOOKUP", "ROUND", "IFERROR", "TODAY", "CONCAT", "TEXT",
+)
 
 @Composable
 private fun ChartCard(chart: ChartSpec, data: SheetEditorViewModel.ChartData, modifier: Modifier = Modifier) {
@@ -197,9 +254,9 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPie(data: Sheet
 private fun niceScale(minValue: Double, maxValue: Double): Triple<Double, Double, Double> {
     val lo = min(0.0, minValue)
     val hi = max(0.0, maxValue).let { if (it == lo) lo + 1 else it }
-    val raw = (hi - lo) / 4
+    val raw = (hi / 4 - lo / 4).takeIf { it.isFinite() && it > 0 } ?: 1.0
     val mag = 10.0.pow(floor(log10(raw)))
-    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * mag }.first { it >= raw }
+    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).map { it * mag }.firstOrNull { it >= raw } ?: raw
     return Triple(floor(lo / step) * step, ceil(hi / step) * step, step)
 }
 
@@ -214,7 +271,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAxes(
     style: TextStyle,
     gridColor: Color,
 ) {
-    val all = data.series.flatMap { it.second }.filterNotNull()
+    val all = data.series.flatMap { it.second }.filterNotNull().filter { it.isFinite() }
     if (all.isEmpty()) return
     val (lo, hi, step) = niceScale(all.min(), all.max())
     val count = max(data.categories.size, data.series.maxOf { it.second.size })

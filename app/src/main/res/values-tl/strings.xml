@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Mga slide na may layout ng pamagat at nilalaman</string>
     <string name="error_legacy_format">Hindi suportado ang lumang PowerPoint file (.ppt). I-save ang file bilang .pptx at subukang muli.</string>
     <string name="legacy_banner">Lumang format ng Word (.doc). Gagawa ng kopyang .docx kapag nag-save.</string>
-    <string name="legacy_banner_sheet">Lumang format ng Excel (.xls). Gagawa ng kopyang .xlsx kapag nag-save; mananatiling halaga ang mga formula.</string>
     <string name="error_password_legacy">May password ang file na ito. Buksan ito sa Office, alisin ang password at subukang muli.</string>
     <string name="settings_white_paper">Ipakita ang mga dokumento sa puting papel</string>
     <string name="settings_white_paper_desc">Makikita ang mga dokumento sa puting pahina na may sarili nilang kulay, kahit sa dark theme.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Pindutin ang button habang nasa ibabaw ng page ang panulat, o i-tap ang page habang nakapindot ito. Bubukas sa dulo ng panulat ang mga panulat, kulay at iba pa.</string>
     <string name="pen_quick_menu_note">Kung sariling menu ng device ang bumubukas, i-off iyon sa mga setting ng panulat ng device.</string>
     <string name="pen_button_held">Habang pinipindot ito at sumusulat</string>
+    <string name="sheet_functions">Mga function</string>
+    <string name="sheet_function_search">Maghanap ng function</string>
+    <string name="sheet_name_taken">May sheet na sa pangalang ito.</string>
+    <string name="sheet_sort_merged">Hindi mapagsunod-sunod ang mga row na may pinagsamang cell.</string>
+    <string name="sheet_hide_rows">Itago ang row</string>
+    <string name="sheet_show_rows">Ipakita ang mga nakatagong row</string>
+    <string name="sheet_hide_cols">Itago ang column</string>
+    <string name="sheet_show_cols">Ipakita ang mga nakatagong column</string>
+    <string name="sheet_hide">Itago ang sheet</string>
+    <string name="sheet_show">Ipakita ang sheet</string>
+    <string name="sheet_fit">Isakto ang lapad</string>
+    <string name="error_print">Hindi na-print ang file na ito.</string>
+    <string name="legacy_banner_sheet">Lumang format ng Excel (.xls). Gagawa ng kopyang .xlsx kapag nag-save.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

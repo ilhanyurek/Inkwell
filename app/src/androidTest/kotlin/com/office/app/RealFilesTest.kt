@@ -13,6 +13,8 @@ import androidx.compose.ui.test.longClick
 import com.office.core.zip.ZipPackage
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -25,10 +27,11 @@ class RealFilesTest {
     @get:Rule
     val rule = createEmptyComposeRule()
 
-    private fun open(name: String, mime: String, vararg expected: String, shot: String) = rule.explainFailure {
+    private fun open(name: String, mime: String, vararg expected: String, shot: String, then: () -> Unit = {}) = rule.explainFailure {
         ActivityScenario.launch<MainActivity>(Fixtures.viewIntent(Fixtures.asset(name), mime)).use {
             expected.forEach { rule.waitForText(it) }
             rule.screenshot(shot)
+            then()
         }
     }
 
@@ -40,9 +43,12 @@ class RealFilesTest {
 
     @Test fun excelBudget() = open(
         "budget.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Kalem", "Defter", "Sales", "Notes", "3.50 ₺", "12.01.2025",
+        "Kalem", "Defter", "Sales", "Notes", "3.50 ₺",
         shot = "21_real_xlsx",
-    )
+    ) {
+        rule.onNodeWithTag("sheet_grid").performTouchInput { swipeLeft() }
+        rule.waitForText("12.01.2025")
+    }
 
     @Test fun excelChartsFilterAndFreeze() = rule.explainFailure {
         val file = Fixtures.asset("budget.xlsx")

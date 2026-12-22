@@ -11,14 +11,14 @@ import android.graphics.pdf.PdfRenderer
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.LruCache
+import com.office.app.export.SheetColors
+import com.office.app.export.SheetPainter
+import com.office.app.export.SheetScale
 import com.office.app.ui.slides.SlideRenderer
 import com.office.core.odf.OfficeReaders
 import com.office.core.FileKind
 import com.office.core.csv.Csv
 import com.office.core.formula.FormulaEngine
-import com.office.core.sheet.CellRef
-import com.office.core.sheet.NumberFormat
-import com.office.core.sheet.Value
 import com.office.core.text.MarkdownCodec
 import com.office.core.text.ParagraphStyle
 import com.office.core.text.PlainTextCodec
@@ -139,31 +139,24 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
     private fun sheet(file: RecentFile): Bitmap {
         val data = bytes(file)
         val wb = if (file.kind == FileKind.CSV) Csv.toWorkbook(Csv.parse(data)) else OfficeReaders.workbook(ByteArrayInputStream(data))
-        val sheet = wb.sheets.first()
-        val engine = FormulaEngine(wb)
+        val sheet = wb.sheets.getOrNull(wb.active)?.takeIf { it.state == null } ?: wb.sheets.firstOrNull { it.state == null } ?: wb.sheets.first()
+        val painter = SheetPainter(wb, sheet, FormulaEngine(wb), SheetScale.PAPER, SheetColors.PAPER)
         val bmp = Bitmap.createBitmap(WIDTH, (WIDTH * 0.8f).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp).apply { drawColor(Color.WHITE) }
-        val cols = 4
-        val rows = 12
-        val cw = WIDTH / cols.toFloat()
-        val rh = bmp.height / rows.toFloat()
-        val grid = Paint().apply { color = Color.rgb(215, 215, 210); strokeWidth = 1f }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = rh * 0.5f; color = Color.rgb(40, 40, 40) }
-        for (r in 0 until rows) for (c in 0 until cols) {
-            val ref = CellRef(r, c)
-            sheet.styles[ref]?.fill?.let { canvas.drawRect(c * cw, r * rh, (c + 1) * cw, (r + 1) * rh, Paint().apply { color = it.toInt() }) }
-            val v = engine.value(sheet, ref)
-            val s = sheet.styles[ref]?.numFmt?.let { f -> if (v is Value.Num) NumberFormat.format(v.v, f) else null } ?: v.display()
-            if (s.isNotEmpty()) {
-                text.isFakeBoldText = sheet.styles[ref]?.bold == true
-                canvas.save()
-                canvas.clipRect(c * cw, r * rh, (c + 1) * cw, (r + 1) * rh)
-                canvas.drawText(s, c * cw + 4f, (r + 1) * rh - rh * 0.3f, text)
-                canvas.restore()
-            }
+        // As many of the first columns as stay readable.
+        var cols = 0
+        var width = 0f
+        while (cols <= painter.lastCol && width < 400f) width += painter.width(cols++)
+        val shown = width.coerceIn(230f, 480f)
+        while (width < shown && cols < 100) width += painter.width(cols++)
+        val scale = WIDTH / shown
+        canvas.scale(scale, scale)
+        var y = 0f
+        var row = 0
+        while (y * scale < bmp.height && row < 500) {
+            painter.drawRow(canvas, row, 0 until cols, 0f, y)
+            y += painter.height(row++)
         }
-        for (r in 0..rows) canvas.drawLine(0f, r * rh, WIDTH.toFloat(), r * rh, grid)
-        for (c in 0..cols) canvas.drawLine(c * cw, 0f, c * cw, bmp.height.toFloat(), grid)
         return bmp
     }
 

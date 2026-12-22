@@ -435,7 +435,7 @@
     <string name="new_presentation_desc">Başlık ve içerik düzenli slaytlar</string>
     <string name="legacy_banner">Eski Word biçimi (.doc). Kaydedince .docx kopyası oluşturulur.</string>
     <string name="legacy_banner_slides">Eski PowerPoint biçimi (.ppt). Kaydedince .pptx kopyası oluşturulur.</string>
-    <string name="legacy_banner_sheet">Eski Excel biçimi (.xls). Kaydedince .xlsx kopyası oluşturulur; formüller değer olarak kalır.</string>
+    <string name="legacy_banner_sheet">Eski Excel biçimi (.xls). Kaydedince .xlsx kopyası oluşturulur.</string>
     <string name="error_password_legacy">Bu dosya parolalı. Office\'te açıp parolayı kaldırın ve yeniden deneyin.</string>
     <string name="settings_white_paper">Belgeleri beyaz sayfada göster</string>
     <string name="settings_white_paper_desc">Belgeler koyu temada da beyaz bir sayfada, kendi renkleriyle görünür.</string>
@@ -913,4 +913,16 @@
     <string name="pen_quick_menu_desc">Kalem sayfanın üzerindeyken düğmeye basın ya da düğme basılıyken sayfaya dokunun. Kalemler, renkler ve diğerleri kalemin ucunda açılır.</string>
     <string name="pen_quick_menu_note">Bunun yerine cihazın kendi menüsü açılıyorsa onu cihazın kalem ayarlarından kapatın.</string>
     <string name="pen_button_held">Basılı tutup yazarken</string>
+    <string name="sheet_functions">Fonksiyonlar</string>
+    <string name="sheet_function_search">Fonksiyon arayın</string>
+    <string name="sheet_name_taken">Bu adda bir sayfa zaten var.</string>
+    <string name="sheet_sort_merged">Birleştirilmiş hücre içeren satırlar sıralanamaz.</string>
+    <string name="sheet_hide_rows">Satırı gizle</string>
+    <string name="sheet_show_rows">Gizli satırları göster</string>
+    <string name="sheet_hide_cols">Sütunu gizle</string>
+    <string name="sheet_show_cols">Gizli sütunları göster</string>
+    <string name="sheet_hide">Sayfayı gizle</string>
+    <string name="sheet_show">Sayfayı göster</string>
+    <string name="sheet_fit">Genişliği sığdır</string>
+    <string name="error_print">Bu dosya yazdırılamadı.</string>
 </resources>

@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Trang chiếu có bố cục tiêu đề và nội dung</string>
     <string name="error_legacy_format">Không hỗ trợ tệp PowerPoint cũ (.ppt). Hãy lưu tệp thành .pptx rồi thử lại.</string>
     <string name="legacy_banner">Định dạng Word cũ (.doc). Khi lưu sẽ tạo bản sao .docx.</string>
-    <string name="legacy_banner_sheet">Định dạng Excel cũ (.xls). Khi lưu sẽ tạo bản sao .xlsx; công thức được giữ dưới dạng giá trị.</string>
     <string name="error_password_legacy">Tệp này có mật khẩu. Hãy mở trong Office, gỡ mật khẩu rồi thử lại.</string>
     <string name="settings_white_paper">Hiển thị tài liệu trên giấy trắng</string>
     <string name="settings_white_paper_desc">Tài liệu giữ màu gốc trên trang trắng, kể cả khi dùng giao diện tối.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Nhấn nút khi bút ở phía trên trang, hoặc chạm vào trang trong lúc giữ nút. Bút, màu và nhiều thứ khác mở ra ở đầu bút.</string>
     <string name="pen_quick_menu_note">Nếu thiết bị mở menu riêng thay vào đó, hãy tắt menu ấy trong phần cài đặt bút của thiết bị.</string>
     <string name="pen_button_held">Khi giữ nút và viết</string>
+    <string name="sheet_functions">Hàm</string>
+    <string name="sheet_function_search">Tìm hàm</string>
+    <string name="sheet_name_taken">Đã có trang tính mang tên này.</string>
+    <string name="sheet_sort_merged">Không thể sắp xếp các hàng có ô đã gộp.</string>
+    <string name="sheet_hide_rows">Ẩn hàng</string>
+    <string name="sheet_show_rows">Hiện các hàng bị ẩn</string>
+    <string name="sheet_hide_cols">Ẩn cột</string>
+    <string name="sheet_show_cols">Hiện các cột bị ẩn</string>
+    <string name="sheet_hide">Ẩn trang tính</string>
+    <string name="sheet_show">Hiện trang tính</string>
+    <string name="sheet_fit">Vừa chiều rộng</string>
+    <string name="error_print">Không thể in tệp này.</string>
+    <string name="legacy_banner_sheet">Định dạng Excel cũ (.xls). Khi lưu sẽ tạo bản sao .xlsx.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

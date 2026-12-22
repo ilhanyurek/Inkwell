@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Slaidi zenye mpangilio wa kichwa na maudhui</string>
     <string name="error_legacy_format">Faili za zamani za PowerPoint (.ppt) hazitumiki. Hifadhi faili kama .pptx kisha ujaribu tena.</string>
     <string name="legacy_banner">Muundo wa zamani wa Word (.doc). Kuhifadhi huunda nakala ya .docx.</string>
-    <string name="legacy_banner_sheet">Muundo wa zamani wa Excel (.xls). Kuhifadhi huunda nakala ya .xlsx; fomula hubaki kama thamani.</string>
     <string name="error_password_legacy">Faili hii inalindwa na nenosiri. Ifungue katika Office, ondoa nenosiri kisha ujaribu tena.</string>
     <string name="settings_white_paper">Onyesha hati kwenye karatasi nyeupe</string>
     <string name="settings_white_paper_desc">Hati huonekana kwa rangi zake kwenye karatasi nyeupe, hata katika mandhari meusi.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Bonyeza kitufe kalamu ikiwa juu ya ukurasa, au gusa ukurasa huku umekishikilia. Kalamu, rangi na zaidi hufunguka kwenye ncha ya kalamu.</string>
     <string name="pen_quick_menu_note">Ikiwa kifaa chako kinafungua menyu yake badala yake, izime katika mipangilio ya kalamu ya kifaa.</string>
     <string name="pen_button_held">Unapokishikilia na kuandika</string>
+    <string name="sheet_functions">Vitendakazi</string>
+    <string name="sheet_function_search">Tafuta kitendakazi</string>
+    <string name="sheet_name_taken">Tayari kuna laha yenye jina hili.</string>
+    <string name="sheet_sort_merged">Safu mlalo zenye visanduku vilivyounganishwa haziwezi kupangwa.</string>
+    <string name="sheet_hide_rows">Ficha safu mlalo</string>
+    <string name="sheet_show_rows">Onyesha safu mlalo zilizofichwa</string>
+    <string name="sheet_hide_cols">Ficha safu wima</string>
+    <string name="sheet_show_cols">Onyesha safu wima zilizofichwa</string>
+    <string name="sheet_hide">Ficha laha</string>
+    <string name="sheet_show">Onyesha laha</string>
+    <string name="sheet_fit">Linganisha upana</string>
+    <string name="error_print">Faili hii haikuweza kuchapishwa.</string>
+    <string name="legacy_banner_sheet">Muundo wa zamani wa Excel (.xls). Kuhifadhi huunda nakala ya .xlsx.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

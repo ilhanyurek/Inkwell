@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">शीर्षक आणि मजकूर मांडणी असलेल्या स्लाइड</string>
     <string name="error_legacy_format">जुन्या PowerPoint फाइल्स (.ppt) समर्थित नाहीत. फाइल .pptx म्हणून सेव्ह करून पुन्हा प्रयत्न करा.</string>
     <string name="legacy_banner">जुना Word फॉरमॅट (.doc). सेव्ह केल्यावर .docx प्रत तयार होते.</string>
-    <string name="legacy_banner_sheet">जुना Excel फॉरमॅट (.xls). सेव्ह केल्यावर .xlsx प्रत तयार होते; सूत्रे मूल्ये म्हणून राहतात.</string>
     <string name="error_password_legacy">ही फाइल पासवर्डने संरक्षित आहे. ती Office मध्ये उघडा, पासवर्ड काढा आणि पुन्हा प्रयत्न करा.</string>
     <string name="settings_white_paper">दस्तऐवज पांढऱ्या पानावर दाखवा</string>
     <string name="settings_white_paper_desc">डार्क थीममध्येही दस्तऐवज पांढऱ्या पानावर त्यांच्या रंगांसह दिसतात.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">पेन पानाच्या वर असताना बटण दाबा, किंवा बटण दाबून ठेवून पानावर टॅप करा. पेन, रंग आणि इतर पर्याय पेनच्या टोकाजवळ उघडतात.</string>
     <string name="pen_quick_menu_note">त्याऐवजी डिव्हाइसचा स्वतःचा मेनू उघडत असल्यास तो डिव्हाइसच्या पेन सेटिंग्जमध्ये बंद करा.</string>
     <string name="pen_button_held">दाबून ठेवून लिहिताना</string>
+    <string name="sheet_functions">फंक्शन</string>
+    <string name="sheet_function_search">फंक्शन शोधा</string>
+    <string name="sheet_name_taken">या नावाची शीट आधीपासून आहे.</string>
+    <string name="sheet_sort_merged">एकत्र केलेले सेल असलेल्या ओळी क्रमाने लावता येत नाहीत.</string>
+    <string name="sheet_hide_rows">ओळ लपवा</string>
+    <string name="sheet_show_rows">लपवलेल्या ओळी दाखवा</string>
+    <string name="sheet_hide_cols">स्तंभ लपवा</string>
+    <string name="sheet_show_cols">लपवलेले स्तंभ दाखवा</string>
+    <string name="sheet_hide">शीट लपवा</string>
+    <string name="sheet_show">शीट दाखवा</string>
+    <string name="sheet_fit">रुंदी जुळवा</string>
+    <string name="error_print">ही फाइल प्रिंट करता आली नाही.</string>
+    <string name="legacy_banner_sheet">जुना Excel फॉरमॅट (.xls). सेव्ह केल्यावर .xlsx प्रत तयार होते.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

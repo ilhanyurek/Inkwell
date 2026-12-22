@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Diapositives avec titre et contenu</string>
     <string name="error_legacy_format">Les anciens fichiers PowerPoint (.ppt) ne sont pas pris en charge. Enregistrez le fichier en .pptx et réessayez.</string>
     <string name="legacy_banner">Ancien format Word (.doc). L\'enregistrement crée une copie .docx.</string>
-    <string name="legacy_banner_sheet">Ancien format Excel (.xls). L\'enregistrement crée une copie .xlsx ; les formules sont conservées comme valeurs.</string>
     <string name="error_password_legacy">Ce fichier est protégé par un mot de passe. Ouvrez-le dans Office, supprimez le mot de passe et réessayez.</string>
     <string name="settings_white_paper">Afficher les documents sur papier blanc</string>
     <string name="settings_white_paper_desc">Les documents gardent leurs couleurs sur une feuille blanche, même avec le thème sombre.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Appuyez sur le bouton lorsque le stylet est au-dessus de la page, ou touchez la page en le maintenant enfoncé. Stylos, couleurs et plus s\'ouvrent à la pointe du stylet.</string>
     <string name="pen_quick_menu_note">Si votre appareil ouvre son propre menu à la place, désactivez-le dans les réglages du stylet de l\'appareil.</string>
     <string name="pen_button_held">Maintenu enfoncé pendant l\'écriture</string>
+    <string name="sheet_functions">Fonctions</string>
+    <string name="sheet_function_search">Rechercher une fonction</string>
+    <string name="sheet_name_taken">Une feuille porte déjà ce nom.</string>
+    <string name="sheet_sort_merged">Les lignes contenant des cellules fusionnées ne peuvent pas être triées.</string>
+    <string name="sheet_hide_rows">Masquer la ligne</string>
+    <string name="sheet_show_rows">Afficher les lignes masquées</string>
+    <string name="sheet_hide_cols">Masquer la colonne</string>
+    <string name="sheet_show_cols">Afficher les colonnes masquées</string>
+    <string name="sheet_hide">Masquer la feuille</string>
+    <string name="sheet_show">Afficher la feuille</string>
+    <string name="sheet_fit">Ajuster la largeur</string>
+    <string name="error_print">Impossible d\'imprimer ce fichier.</string>
+    <string name="legacy_banner_sheet">Ancien format Excel (.xls). L\'enregistrement crée une copie .xlsx.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

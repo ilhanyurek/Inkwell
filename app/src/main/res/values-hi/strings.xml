@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">शीर्षक और सामग्री लेआउट वाली स्लाइड</string>
     <string name="error_legacy_format">पुरानी PowerPoint फ़ाइलें (.ppt) काम नहीं करतीं। फ़ाइल को .pptx के रूप में सेव करके फिर से कोशिश करें।</string>
     <string name="legacy_banner">पुराना Word फ़ॉर्मैट (.doc)। सेव करने पर .docx कॉपी बनती है।</string>
-    <string name="legacy_banner_sheet">पुराना Excel फ़ॉर्मैट (.xls)। सेव करने पर .xlsx कॉपी बनती है; फ़ॉर्मूले मानों के रूप में रहते हैं।</string>
     <string name="error_password_legacy">यह फ़ाइल पासवर्ड से सुरक्षित है। इसे Office में खोलें, पासवर्ड हटाएं और फिर से कोशिश करें।</string>
     <string name="settings_white_paper">दस्तावेज़ सफ़ेद पेज पर दिखाएं</string>
     <string name="settings_white_paper_desc">डार्क थीम में भी दस्तावेज़ सफ़ेद पेज पर अपने रंगों के साथ दिखते हैं।</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">पेन पेज के ऊपर हो तब बटन दबाएं, या बटन दबाए रखकर पेज पर टैप करें। पेन, रंग और बाकी विकल्प पेन की नोक के पास खुलते हैं।</string>
     <string name="pen_quick_menu_note">अगर इसकी जगह डिवाइस का अपना मेन्यू खुले, तो उसे डिवाइस की पेन सेटिंग में बंद करें।</string>
     <string name="pen_button_held">दबाए रखकर लिखते समय</string>
+    <string name="sheet_functions">फ़ंक्शन</string>
+    <string name="sheet_function_search">फ़ंक्शन खोजें</string>
+    <string name="sheet_name_taken">इस नाम की शीट पहले से है।</string>
+    <string name="sheet_sort_merged">मर्ज किए गए सेल वाली पंक्तियाँ क्रम में नहीं लगाई जा सकतीं।</string>
+    <string name="sheet_hide_rows">पंक्ति छिपाएँ</string>
+    <string name="sheet_show_rows">छिपी पंक्तियाँ दिखाएँ</string>
+    <string name="sheet_hide_cols">कॉलम छिपाएँ</string>
+    <string name="sheet_show_cols">छिपे कॉलम दिखाएँ</string>
+    <string name="sheet_hide">शीट छिपाएँ</string>
+    <string name="sheet_show">शीट दिखाएँ</string>
+    <string name="sheet_fit">चौड़ाई फ़िट करें</string>
+    <string name="error_print">यह फ़ाइल प्रिंट नहीं हो सकी।</string>
+    <string name="legacy_banner_sheet">पुराना Excel फ़ॉर्मैट (.xls)। सेव करने पर .xlsx कॉपी बनती है।</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

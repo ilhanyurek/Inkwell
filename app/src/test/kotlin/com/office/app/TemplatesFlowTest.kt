@@ -35,7 +35,7 @@ class TemplatesFlowTest {
         rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("templates_grid")).fetchSemanticsNodes().isNotEmpty() }
         rule.onNodeWithTag("templates_grid").performScrollToNode(hasTestTag("template_INVOICE"))
         rule.onNodeWithTag("template_INVOICE").performClick()
-        rule.waitUntil(15_000) { rule.onAllNodes(hasText(ctx.getString(R.string.tpl_unit_price), substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(15_000) { rule.onAllNodes(hasText(ctx.getString(R.string.tpl_quantity), substring = true)).fetchSemanticsNodes().isNotEmpty() }
         scenario.close()
     }
 }

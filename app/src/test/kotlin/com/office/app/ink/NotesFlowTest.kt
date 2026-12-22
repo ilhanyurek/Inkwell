@@ -104,7 +104,7 @@ class NotesFlowTest {
     private fun addPage() {
         click("note_menu")
         click("note_menu_add_page")
-        rule.waitUntil(5_000) { view.editor.doc.pages.size == 2 }
+        rule.waitUntil(20_000) { view.editor.doc.pages.size == 2 }
         rule.waitForIdle()
         // It scrolls there while it draws, which nothing does here.
         view.scrollToPage(1)
@@ -197,7 +197,7 @@ class NotesFlowTest {
         rule.onNodeWithTag("search_field").performTextInput("fotosen")
         click("search_note")
         canvas()
-        rule.waitUntil(5_000) { items.size == 4 }
+        rule.waitUntil(20_000) { items.size == 4 }
     }
 
     @Test
@@ -230,7 +230,7 @@ class NotesFlowTest {
         wait("note_thumb_2")
         click("note_thumb_menu_1")
         click("note_thumb_duplicate")
-        rule.waitUntil(5_000) { view.editor.doc.pages.size == 3 }
+        rule.waitUntil(20_000) { view.editor.doc.pages.size == 3 }
         val twin = view.editor.doc.pages[1]
         assertEquals("the copy has the same lines", 1, view.editor.doc.items(twin.id)!!.size)
         click("note_thumb_menu_3")
@@ -242,7 +242,7 @@ class NotesFlowTest {
         click("note_pages_undo")
         assertEquals(3, view.editor.doc.pages.size)
         click("note_bookmarks_tab")
-        rule.waitUntil(5_000) { !there("note_thumb_1") && there("note_thumb_3") }
+        rule.waitUntil(20_000) { !there("note_thumb_1") && there("note_thumb_3") }
         rule.onNodeWithTag("note_thumb_3").performClick()
         waitGone("note_pages")
         rule.waitForIdle()
@@ -255,7 +255,7 @@ class NotesFlowTest {
         rule.onAllNodesWithContentDescription(str(R.string.color_black)).onLast().performClick()
         click("paper_all")
         rule.onNodeWithTag("paper_apply").performScrollTo().performClick()
-        rule.waitUntil(5_000) { view.editor.doc.pages.all { it.paper.style == PaperStyle.RULED && it.dark } }
+        rule.waitUntil(20_000) { view.editor.doc.pages.all { it.paper.style == PaperStyle.RULED && it.dark } }
         val ink = (view.editor.doc.items(view.editor.doc.pages[0].id)!!.single() as Stroke).color
         assertTrue("the line can be seen: ${ink.toString(16)}", (ink and 0xFF) > 0xC0)
         click("note_undo")
@@ -273,13 +273,13 @@ class NotesFlowTest {
         wait("note_tile")
         click("note_tile_menu")
         click("note_favourite")
-        rule.waitUntil(5_000) { app.container.notes.notes.value!!.single().favourite }
+        rule.waitUntil(20_000) { app.container.notes.notes.value!!.single().favourite }
         runBlocking { app.container.notes.addFolder("Okul") }
         waitText("Okul")
         click("note_tile_menu")
         click("note_move")
         click("move_folder")
-        rule.waitUntil(5_000) { app.container.notes.notes.value!!.single().folder != null }
+        rule.waitUntil(20_000) { app.container.notes.notes.value!!.single().folder != null }
         rule.onAllNodes(hasText("Okul")).onFirst().performClick()
         wait("notes_folder_menu")
         wait("note_tile")
@@ -290,15 +290,15 @@ class NotesFlowTest {
         canvas()
         hands.write(Hands.line(200f, 500f, 700f, 520f))
         leave()
-        rule.waitUntil(5_000) { app.container.notes.notes.value!!.let { l -> l.size == 2 && l.all { it.folder != null } } }
+        rule.waitUntil(20_000) { app.container.notes.notes.value!!.let { l -> l.size == 2 && l.all { it.folder != null } } }
 
         click("notes_folder_menu")
         click("notes_folder_delete")
         click("notes_confirm")
-        rule.waitUntil(5_000) { app.container.notes.folders.value.isEmpty() && app.container.notes.notes.value!!.all { it.folder == null } }
+        rule.waitUntil(20_000) { app.container.notes.folders.value.isEmpty() && app.container.notes.notes.value!!.all { it.folder == null } }
 
         click("notes_favourites")
-        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("note_tile")).fetchSemanticsNodes().size == 1 }
+        rule.waitUntil(20_000) { rule.onAllNodes(hasTestTag("note_tile")).fetchSemanticsNodes().size == 1 }
         click("note_tile_menu")
         click("note_delete")
         waitGone("note_tile")

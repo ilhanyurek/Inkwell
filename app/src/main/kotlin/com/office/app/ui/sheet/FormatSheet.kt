@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
@@ -37,11 +39,16 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.office.app.R
+import com.office.core.sheet.CellBorders
 import com.office.core.sheet.CellStyle
 import com.office.core.sheet.HAlign
 import com.office.core.sheet.NumberFormat
@@ -55,14 +62,14 @@ fun FormatSheet(vm: SheetEditorViewModel, onDismiss: () -> Unit) {
     @Suppress("UNUSED_VARIABLE") val rev = vm.revision
     val st = vm.focusStyle
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.format_title, vm.selection.label()), style = MaterialTheme.typography.titleMedium)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tool(Icons.Default.FormatBold, R.string.format_bold, st.bold) { vm.applyStyle { it.copy(bold = !st.bold) } }
                 Tool(Icons.Default.FormatItalic, R.string.format_italic, st.italic) { vm.applyStyle { it.copy(italic = !st.italic) } }
                 Tool(Icons.Default.FormatUnderlined, R.string.format_underline, st.underline) { vm.applyStyle { it.copy(underline = !st.underline) } }
                 Tool(Icons.Default.FormatStrikethrough, R.string.format_strike, st.strike) { vm.applyStyle { it.copy(strike = !st.strike) } }
-                Tool(Icons.Default.BorderAll, R.string.format_border, st.border) { vm.applyStyle { it.copy(border = !st.border) } }
+                Tool(Icons.Default.BorderAll, R.string.format_border, st.border) { vm.applyStyle { it.copy(borders = if (st.border) null else CellBorders.BOX) } }
                 Tool(Icons.AutoMirrored.Filled.WrapText, R.string.format_wrap, st.wrap) { vm.applyStyle { it.copy(wrap = !st.wrap) } }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -104,22 +111,46 @@ private fun Tool(icon: ImageVector, label: Int, checked: Boolean, onClick: () ->
 }
 
 @Composable
+private fun colorName(color: Long): String = stringResource(
+    when (color) {
+        0xFF1B1C1E -> R.string.color_black
+        0xFF5B5E63 -> R.string.color_dark_grey
+        0xFFC0392B -> R.string.color_red
+        0xFFD35400, 0xFFFCE4D6 -> R.string.color_orange
+        0xFF1E7F4F, 0xFFE2EFDA -> R.string.color_green
+        0xFF2B59C3 -> R.string.color_blue
+        0xFF6C3483 -> R.string.color_violet
+        0xFFFFF2CC -> R.string.color_yellow
+        0xFFDDEBF7 -> R.string.color_light_blue
+        0xFFF2DCDB -> R.string.color_pink
+        0xFFEDEDED -> R.string.color_grey
+        else -> R.string.color_white
+    },
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun Palette(title: String, colors: List<Long>, current: Long?, onPick: (Long?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = { onPick(null) }) { Text(stringResource(R.string.format_auto)) }
             colors.forEach { c ->
+                val name = colorName(c)
                 Box(
                     Modifier
-                        .size(26.dp)
+                        .align(Alignment.CenterVertically)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable { onPick(c) }
+                        .semantics { contentDescription = name; selected = current == c }
+                        .padding(4.dp)
                         .background(Color(c), CircleShape)
                         .border(
                             if (current == c) 2.5.dp else 1.dp,
                             if (current == c) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                             CircleShape,
-                        )
-                        .clickable { onPick(c) },
+                        ),
                 )
             }
         }

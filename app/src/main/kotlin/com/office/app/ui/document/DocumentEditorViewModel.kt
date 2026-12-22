@@ -39,6 +39,7 @@ import com.office.core.odf.OdtWriter
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
 import com.office.core.text.TextDocument
+import com.office.core.text.TextFormat
 import com.office.core.zip.ZipPackage
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
@@ -99,6 +100,9 @@ class DocumentEditorViewModel(
 
     /** The .doc file this editor was opened with, which saving must not overwrite. */
     private val initialLegacyUri: Uri? = initialUri
+
+    /** The encoding and line ends of a text file; it is saved with the same ones. */
+    private var textFormat = TextFormat()
 
     private val bitmaps = HashMap<Int, ImageBitmap?>()
 
@@ -202,8 +206,11 @@ class DocumentEditorViewModel(
             viewModelScope.launch { isOdf = odf }
             if (odf) OdtReader.read(pkg) else DocxReader.read(pkg)
         }
-        FileKind.MARKDOWN -> MarkdownCodec.read(bytes)
-        else -> PlainTextCodec.read(bytes)
+        else -> {
+            val (text, format) = TextFormat.read(bytes)
+            textFormat = format
+            if (kind == FileKind.MARKDOWN) MarkdownCodec.read(text) else PlainTextCodec.read(text)
+        }
     }
 
     private fun apply(doc: TextDocument) {
@@ -511,8 +518,8 @@ class DocumentEditorViewModel(
             FileKind.DOCUMENT -> if (isRtf) Rtf.write(doc) else ByteArrayOutputStream().also {
                 if (isOdf) OdtWriter.write(doc, it, originalPackage) else DocxWriter.write(doc, it, originalPackage)
             }.toByteArray()
-            FileKind.MARKDOWN -> MarkdownCodec.write(doc)
-            else -> PlainTextCodec.write(doc)
+            FileKind.MARKDOWN -> MarkdownCodec.write(doc, textFormat)
+            else -> PlainTextCodec.write(doc, textFormat)
         }
     }
 

@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Folien mit Titel- und Inhaltslayout</string>
     <string name="error_legacy_format">Alte PowerPoint-Dateien (.ppt) werden nicht unterstützt. Speichern Sie die Datei als .pptx und versuchen Sie es erneut.</string>
     <string name="legacy_banner">Altes Word-Format (.doc). Beim Speichern entsteht eine .docx-Kopie.</string>
-    <string name="legacy_banner_sheet">Altes Excel-Format (.xls). Beim Speichern entsteht eine .xlsx-Kopie; Formeln bleiben als Werte erhalten.</string>
     <string name="error_password_legacy">Diese Datei ist kennwortgeschützt. Öffnen Sie sie in Office, entfernen Sie das Kennwort und versuchen Sie es erneut.</string>
     <string name="settings_white_paper">Dokumente auf weißem Papier zeigen</string>
     <string name="settings_white_paper_desc">Dokumente behalten ihre eigenen Farben auf einem weißen Blatt, auch im dunklen Design.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Drücken Sie die Taste, während der Stift über der Seite schwebt, oder tippen Sie mit gedrückter Taste auf die Seite. Stifte, Farben und mehr öffnen sich an der Stiftspitze.</string>
     <string name="pen_quick_menu_note">Öffnet Ihr Gerät stattdessen ein eigenes Menü, schalten Sie es in den Stifteinstellungen des Geräts aus.</string>
     <string name="pen_button_held">Gedrückt halten und schreiben</string>
+    <string name="sheet_functions">Funktionen</string>
+    <string name="sheet_function_search">Funktion suchen</string>
+    <string name="sheet_name_taken">Es gibt schon ein Blatt mit diesem Namen.</string>
+    <string name="sheet_sort_merged">Zeilen mit verbundenen Zellen lassen sich nicht sortieren.</string>
+    <string name="sheet_hide_rows">Zeile ausblenden</string>
+    <string name="sheet_show_rows">Ausgeblendete Zeilen zeigen</string>
+    <string name="sheet_hide_cols">Spalte ausblenden</string>
+    <string name="sheet_show_cols">Ausgeblendete Spalten zeigen</string>
+    <string name="sheet_hide">Blatt ausblenden</string>
+    <string name="sheet_show">Blatt einblenden</string>
+    <string name="sheet_fit">Breite anpassen</string>
+    <string name="error_print">Diese Datei konnte nicht gedruckt werden.</string>
+    <string name="legacy_banner_sheet">Altes Excel-Format (.xls). Beim Speichern entsteht eine .xlsx-Kopie.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

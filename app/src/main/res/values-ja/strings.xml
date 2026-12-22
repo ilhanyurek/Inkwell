@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">タイトルとコンテンツのレイアウトのスライド</string>
     <string name="error_legacy_format">古い PowerPoint ファイル（.ppt）には対応していません。.pptx 形式で保存してからもう一度お試しください。</string>
     <string name="legacy_banner">古い Word 形式（.doc）です。保存すると .docx のコピーが作成されます。</string>
-    <string name="legacy_banner_sheet">古い Excel 形式（.xls）です。保存すると .xlsx のコピーが作成され、数式は値として保存されます。</string>
     <string name="error_password_legacy">このファイルはパスワードで保護されています。Office で開いてパスワードを解除してから、もう一度お試しください。</string>
     <string name="settings_white_paper">文書を白い用紙に表示</string>
     <string name="settings_white_paper_desc">ダークテーマでも、文書は白い用紙の上に元の色で表示されます。</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">ペンをページに近づけてボタンを押すか、ボタンを押したままページをタップします。ペンや色などがペン先のそばに開きます。</string>
     <string name="pen_quick_menu_note">代わりに端末のメニューが開く場合は、端末のペン設定でオフにしてください。</string>
     <string name="pen_button_held">押したまま書くとき</string>
+    <string name="sheet_functions">関数</string>
+    <string name="sheet_function_search">関数を検索</string>
+    <string name="sheet_name_taken">この名前のシートは既にあります。</string>
+    <string name="sheet_sort_merged">結合されたセルを含む行は並べ替えできません。</string>
+    <string name="sheet_hide_rows">行を非表示</string>
+    <string name="sheet_show_rows">非表示の行を表示</string>
+    <string name="sheet_hide_cols">列を非表示</string>
+    <string name="sheet_show_cols">非表示の列を表示</string>
+    <string name="sheet_hide">シートを非表示</string>
+    <string name="sheet_show">シートを表示</string>
+    <string name="sheet_fit">幅を合わせる</string>
+    <string name="error_print">このファイルを印刷できませんでした。</string>
+    <string name="legacy_banner_sheet">古い Excel 形式（.xls）です。保存すると .xlsx のコピーが作成されます。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

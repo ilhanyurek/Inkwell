@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">제목 및 내용 레이아웃의 슬라이드</string>
     <string name="error_legacy_format">이전 PowerPoint 파일(.ppt)은 지원되지 않습니다. 파일을 .pptx로 저장한 후 다시 시도하세요.</string>
     <string name="legacy_banner">이전 Word 형식(.doc)입니다. 저장하면 .docx 사본이 만들어집니다.</string>
-    <string name="legacy_banner_sheet">이전 Excel 형식(.xls)입니다. 저장하면 .xlsx 사본이 만들어지며 수식은 값으로 저장됩니다.</string>
     <string name="error_password_legacy">이 파일은 암호로 보호되어 있습니다. Office에서 열어 암호를 해제한 후 다시 시도하세요.</string>
     <string name="settings_white_paper">문서를 흰 종이에 표시</string>
     <string name="settings_white_paper_desc">어두운 테마에서도 문서는 흰 종이 위에 원래 색으로 표시됩니다.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">펜을 페이지 위에 띄운 채 버튼을 누르거나, 버튼을 누른 채 페이지를 탭하세요. 펜, 색상 등이 펜 끝에서 열립니다.</string>
     <string name="pen_quick_menu_note">대신 기기의 자체 메뉴가 열리면 기기의 펜 설정에서 끄세요.</string>
     <string name="pen_button_held">누른 채로 쓸 때</string>
+    <string name="sheet_functions">함수</string>
+    <string name="sheet_function_search">함수 검색</string>
+    <string name="sheet_name_taken">같은 이름의 시트가 이미 있습니다.</string>
+    <string name="sheet_sort_merged">병합된 셀이 있는 행은 정렬할 수 없습니다.</string>
+    <string name="sheet_hide_rows">행 숨기기</string>
+    <string name="sheet_show_rows">숨긴 행 표시</string>
+    <string name="sheet_hide_cols">열 숨기기</string>
+    <string name="sheet_show_cols">숨긴 열 표시</string>
+    <string name="sheet_hide">시트 숨기기</string>
+    <string name="sheet_show">시트 표시</string>
+    <string name="sheet_fit">너비 맞춤</string>
+    <string name="error_print">이 파일을 인쇄할 수 없습니다.</string>
+    <string name="legacy_banner_sheet">이전 Excel 형식(.xls)입니다. 저장하면 .xlsx 사본이 만들어집니다.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

@@ -17,7 +17,6 @@ import com.office.app.ui.slides.SlideRenderer
 import com.office.core.odf.OfficeReaders
 import com.office.core.csv.Csv
 import com.office.core.docx.DocxWriter
-import com.office.core.formula.FormulaEngine
 import com.office.core.pptx.PptxWriter
 import com.office.core.text.MarkdownCodec
 import com.office.core.text.Paragraph
@@ -293,17 +292,8 @@ object PdfOps {
     /** Every sheet of a workbook (or a CSV) one after another. */
     suspend fun sheetToPdf(input: File, csv: Boolean, output: File) = withContext(Dispatchers.IO) {
         val wb = if (csv) Csv.toWorkbook(Csv.parse(input.readBytes())) else input.inputStream().use { OfficeReaders.workbook(it) }
-        val engine = FormulaEngine(wb)
-        val parts = wb.sheets.mapIndexed { i, sheet ->
-            File(output.parentFile, "${output.nameWithoutExtension}-part$i.pdf").also { f ->
-                f.outputStream().use { PdfExporter.sheet(sheet, engine, it) }
-            }
-        }
-        try {
-            if (parts.size == 1) parts[0].copyTo(output, overwrite = true) else merge(parts, output)
-        } finally {
-            parts.forEach { it.delete() }
-        }
+        val shown = wb.sheets.filter { it.state == null && it.source?.isGrid != false }.ifEmpty { wb.sheets }
+        output.outputStream().use { PdfExporter.sheets(wb, shown, it) }
     }
 
     suspend fun slidesToPdf(input: File, output: File) = withContext(Dispatchers.IO) {

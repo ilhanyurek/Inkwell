@@ -38,7 +38,7 @@ class TemplatesTest {
         rule.screenshot("36_templates")
         pick("template_INVOICE")
         rule.waitForText(str(R.string.tpl_description))
-        rule.waitForText(str(R.string.tpl_unit_price))
+        rule.waitForText(str(R.string.tpl_quantity))
         assertTrue(drafts.drafts.value.any { it.uri == null && it.name == str(R.string.tpl_invoice) + ".xlsx" })
         rule.screenshot("37_template_invoice")
     }

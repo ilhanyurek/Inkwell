@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Слайды с заголовком и содержимым</string>
     <string name="error_legacy_format">Старые файлы PowerPoint (.ppt) не поддерживаются. Сохраните файл в формате .pptx и попробуйте снова.</string>
     <string name="legacy_banner">Старый формат Word (.doc). При сохранении создаётся копия .docx.</string>
-    <string name="legacy_banner_sheet">Старый формат Excel (.xls). При сохранении создаётся копия .xlsx; формулы сохраняются как значения.</string>
     <string name="error_password_legacy">Файл защищён паролем. Откройте его в Office, снимите пароль и попробуйте снова.</string>
     <string name="settings_white_paper">Показывать документы на белой странице</string>
     <string name="settings_white_paper_desc">Документы сохраняют свои цвета на белом листе, даже в тёмной теме.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Нажмите кнопку, когда перо находится над страницей, или коснитесь страницы, удерживая кнопку. Перья, цвета и другое откроются у кончика пера.</string>
     <string name="pen_quick_menu_note">Если вместо этого открывается меню самого устройства, отключите его в настройках пера на устройстве.</string>
     <string name="pen_button_held">При удержании во время письма</string>
+    <string name="sheet_functions">Функции</string>
+    <string name="sheet_function_search">Поиск функции</string>
+    <string name="sheet_name_taken">Лист с таким именем уже есть.</string>
+    <string name="sheet_sort_merged">Строки с объединёнными ячейками нельзя отсортировать.</string>
+    <string name="sheet_hide_rows">Скрыть строку</string>
+    <string name="sheet_show_rows">Показать скрытые строки</string>
+    <string name="sheet_hide_cols">Скрыть столбец</string>
+    <string name="sheet_show_cols">Показать скрытые столбцы</string>
+    <string name="sheet_hide">Скрыть лист</string>
+    <string name="sheet_show">Показать лист</string>
+    <string name="sheet_fit">Подогнать ширину</string>
+    <string name="error_print">Не удалось напечатать этот файл.</string>
+    <string name="legacy_banner_sheet">Старый формат Excel (.xls). При сохранении создаётся копия .xlsx.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

@@ -411,7 +411,6 @@
     <string name="new_presentation_desc">Slide dengan tata letak judul dan konten</string>
     <string name="error_legacy_format">File PowerPoint lama (.ppt) tidak didukung. Simpan file sebagai .pptx lalu coba lagi.</string>
     <string name="legacy_banner">Format Word lama (.doc). Menyimpan akan membuat salinan .docx.</string>
-    <string name="legacy_banner_sheet">Format Excel lama (.xls). Menyimpan akan membuat salinan .xlsx; rumus disimpan sebagai nilai.</string>
     <string name="error_password_legacy">File ini dilindungi kata sandi. Buka di Office, hapus kata sandinya, lalu coba lagi.</string>
     <string name="settings_white_paper">Tampilkan dokumen di kertas putih</string>
     <string name="settings_white_paper_desc">Dokumen tampil dengan warnanya sendiri di lembar putih, juga dalam tema gelap.</string>
@@ -873,6 +872,19 @@
     <string name="pen_quick_menu_desc">Tekan tombol saat pena berada di atas halaman, atau ketuk halaman sambil menahannya. Pena, warna, dan lainnya terbuka di ujung pena.</string>
     <string name="pen_quick_menu_note">Jika perangkat Anda malah membuka menunya sendiri, matikan di pengaturan pena perangkat.</string>
     <string name="pen_button_held">Saat ditahan sambil menulis</string>
+    <string name="sheet_functions">Fungsi</string>
+    <string name="sheet_function_search">Cari fungsi</string>
+    <string name="sheet_name_taken">Sudah ada sheet dengan nama ini.</string>
+    <string name="sheet_sort_merged">Baris dengan sel gabungan tidak dapat diurutkan.</string>
+    <string name="sheet_hide_rows">Sembunyikan baris</string>
+    <string name="sheet_show_rows">Tampilkan baris tersembunyi</string>
+    <string name="sheet_hide_cols">Sembunyikan kolom</string>
+    <string name="sheet_show_cols">Tampilkan kolom tersembunyi</string>
+    <string name="sheet_hide">Sembunyikan sheet</string>
+    <string name="sheet_show">Tampilkan sheet</string>
+    <string name="sheet_fit">Paskan lebar</string>
+    <string name="error_print">File ini tidak dapat dicetak.</string>
+    <string name="legacy_banner_sheet">Format Excel lama (.xls). Menyimpan akan membuat salinan .xlsx.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>
