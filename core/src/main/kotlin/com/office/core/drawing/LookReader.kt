@@ -4,6 +4,7 @@ import com.office.core.xml.XmlElement
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.tan
 
 /** Reads fills, lines and shadows; [picture] finds a picture by the id a part has for it. */
 internal class LookReader(val palette: Palette, private val picture: (String) -> Pair<ByteArray, String>?) {
@@ -120,7 +121,12 @@ internal class LookReader(val palette: Palette, private val picture: (String) ->
         val color = palette.inside(s) ?: return null
         val far = (s.attr("dist")?.toDoubleOrNull() ?: 0.0) / EMU_PER_POINT
         val way = (s.attr("dir")?.toDoubleOrNull() ?: 0.0) / 60000 * PI / 180
-        return Shadow(color, (s.attr("blurRad")?.toFloatOrNull() ?: 0f) / EMU_PER_POINT, (far * cos(way)).toFloat(), (far * sin(way)).toFloat())
+        fun size(n: String) = s.attr(n)?.let { v -> if (v.endsWith("%")) v.dropLast(1).toFloatOrNull()?.div(100f) else v.toFloatOrNull()?.div(100000f) } ?: 1f
+        fun lean(n: String) = tan((s.attr(n)?.toDoubleOrNull() ?: 0.0) / 60000 * PI / 180).toFloat().coerceIn(-10f, 10f)
+        return Shadow(
+            color, (s.attr("blurRad")?.toFloatOrNull() ?: 0f) / EMU_PER_POINT, (far * cos(way)).toFloat(), (far * sin(way)).toFloat(),
+            size("sx"), size("sy"), lean("kx"), lean("ky"), s.attr("algn") ?: "b",
+        )
     }
 
     /** What the style of a shape makes of its fill, line and shadow. */

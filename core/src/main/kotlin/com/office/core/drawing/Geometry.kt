@@ -225,7 +225,7 @@ class Geometry private constructor(val name: String?, val adjust: Map<String, Do
             return properties?.child("custGeom")?.let(::own)
         }
 
-        private fun values(list: XmlElement?): List<Pair<String, Double>> = list?.children("gd").orEmpty().mapNotNull { gd ->
+        internal fun values(list: XmlElement?): List<Pair<String, Double>> = list?.children("gd").orEmpty().mapNotNull { gd ->
             val n = gd.attr("name") ?: return@mapNotNull null
             n to (gd.attr("fmla")?.trim()?.removePrefix("val")?.trim()?.toDoubleOrNull() ?: return@mapNotNull null)
         }

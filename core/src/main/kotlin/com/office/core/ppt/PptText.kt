@@ -1,6 +1,7 @@
 package com.office.core.ppt
 
 import com.office.core.docx.Symbols
+import com.office.core.drawing.Shadow
 import com.office.core.ole.ArtLook
 import com.office.core.ole.Rec
 import com.office.core.pptx.SlideParagraph
@@ -42,8 +43,9 @@ internal class ParaSays(
 internal class RunSays(
     val bold: Boolean? = null, val italic: Boolean? = null, val underline: Boolean? = null, val font: Int? = null, val symbols: Int? = null, val size: Int? = null,
     val color: Int? = null, val position: Int? = null, /** Which entry of the list that newer versions added belongs to this text. */ val extra: Int? = null,
+    val shadow: Boolean? = null,
 ) {
-    fun over(b: RunSays) = RunSays(bold ?: b.bold, italic ?: b.italic, underline ?: b.underline, font ?: b.font, symbols ?: b.symbols, size ?: b.size, color ?: b.color, position ?: b.position, extra)
+    fun over(b: RunSays) = RunSays(bold ?: b.bold, italic ?: b.italic, underline ?: b.underline, font ?: b.font, symbols ?: b.symbols, size ?: b.size, color ?: b.color, position ?: b.position, extra, shadow ?: b.shadow)
 
     companion object {
         val EMPTY = RunSays()
@@ -93,7 +95,7 @@ private fun Reader.run(): RunSays {
     val size = if (bit(17)) u16().takeIf { it in 1..4000 } else null
     val color = if (bit(18)) i32() else null
     val position = if (bit(19)) i16() else null
-    return RunSays(flag(0), flag(1), flag(2), font, symbols, size, color, position, if (has and 0x3C00 != 0) flags ushr 10 and 0xF else null)
+    return RunSays(flag(0), flag(1), flag(2), font, symbols, size, color, position, if (has and 0x3C00 != 0) flags ushr 10 and 0xF else null, flag(4))
 }
 
 private fun Reader.counted(): Counted {
@@ -339,11 +341,12 @@ internal class PptTextReader(private val fonts: List<String?>, private val links
     private fun run(text: String, p: RunSays, scheme: List<Long>, kind: Int, link: String?): SlideRun {
         val font = p.font?.let(fonts::getOrNull)
         val linkColor = if (link == null) null else scheme.getOrNull(6)
+        val color = linkColor ?: color(p.color, scheme) ?: scheme.getOrNull(if (kind == 0 || kind == 6) 3 else 1) ?: 0xFF000000
         return SlideRun(
             Symbols.plain(text.replace('\u000B', '\n').replace('\u0000', ' '), font, p.symbols?.let(fonts::getOrNull)),
             bold = p.bold == true, italic = p.italic == true, underline = p.underline == true || link != null, sizePt = (p.size ?: 18).toFloat(),
-            color = linkColor ?: color(p.color, scheme) ?: scheme.getOrNull(if (kind == 0 || kind == 6) 3 else 1) ?: 0xFF000000,
-            font = font?.takeIf { !Symbols.isFont(it) }, vertical = (p.position ?: 0).let { if (it > 0) 1 else if (it < 0) -1 else 0 }, link = link,
+            color = color,
+            font = font?.takeIf { !Symbols.isFont(it) }, vertical = (p.position ?: 0).let { if (it > 0) 1 else if (it < 0) -1 else 0 }, link = link, shadow = if (p.shadow == true) shadow(color) else null,
         )
     }
 
@@ -362,6 +365,12 @@ internal class PptTextReader(private val fonts: List<String?>, private val links
     }
 
     companion object {
+        /** The shadow of text in this [color]: programs of that time made it light behind dark letters and black behind light ones. */
+        fun shadow(color: Long): Shadow {
+            val light = (0.299 * (color shr 16 and 0xFF) + 0.587 * (color shr 8 and 0xFF) + 0.114 * (color and 0xFF)) / 255
+            return Shadow(if (light < 0.5) 0xFFC0C0C0 else 0xFF000000, 3f, 2.12f, 2.12f)
+        }
+
         /** The ways to count, in the order of their numbers. */
         private val KINDS = listOf(
             "alphaLcPeriod", "alphaUcPeriod", "arabicParenR", "arabicPeriod", "romanLcParenBoth", "romanLcParenR", "romanLcPeriod", "romanUcPeriod", "alphaLcParenBoth", "alphaLcParenR",

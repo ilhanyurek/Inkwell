@@ -2,7 +2,10 @@ package com.office.core.pptx
 
 import com.office.core.docx.DocxNumbering
 import com.office.core.docx.Symbols
+import com.office.core.drawing.Fill
+import com.office.core.drawing.LookReader
 import com.office.core.drawing.Palette
+import com.office.core.drawing.Shadow
 import com.office.core.drawing.yes
 import com.office.core.text.Alignment
 import com.office.core.text.ParaLook
@@ -46,30 +49,31 @@ internal class ParaProps(
 internal class RunProps(
     val size: Float? = null, val bold: Boolean? = null, val italic: Boolean? = null, val underline: Boolean? = null, val strike: Boolean? = null,
     val baseline: Int? = null, val caps: String? = null, val color: Long? = null, val highlight: Long? = null, val font: String? = null, val language: String? = null,
-    val spacing: Float? = null,
+    val spacing: Float? = null, val fill: Fill? = null, val outline: LookReader.Line? = null, val shadow: Shadow? = null,
 ) {
     fun over(b: RunProps) = RunProps(
         size ?: b.size, bold ?: b.bold, italic ?: b.italic, underline ?: b.underline, strike ?: b.strike, baseline ?: b.baseline, caps ?: b.caps,
-        color ?: b.color, highlight ?: b.highlight, font ?: b.font, language ?: b.language, spacing ?: b.spacing,
+        color ?: b.color, highlight ?: b.highlight, font ?: b.font, language ?: b.language, spacing ?: b.spacing, fill ?: b.fill, outline?.over(b.outline) ?: b.outline, shadow ?: b.shadow,
     )
 
     companion object {
         val EMPTY = RunProps()
 
-        fun of(r: XmlElement?, palette: Palette): RunProps {
+        /** Says that there is no shadow, whatever lies beneath. */
+        private val NO_SHADOW = Shadow(0L, 0f, 0f, 0f)
+
+        /** [looks] also knows the pictures of the part that [r] stands in. */
+        fun of(r: XmlElement?, palette: Palette, looks: LookReader = LookReader(palette) { null }): RunProps {
             if (r == null) return EMPTY
-            val fill = r.elements.firstOrNull { it.localName == "solidFill" || it.localName == "gradFill" || it.localName == "pattFill" }
-            val color = when (fill?.localName) {
-                null -> null
-                "solidFill" -> palette.inside(fill)
-                "gradFill" -> fill.child("gsLst")?.children("gs").orEmpty().let { s -> s.getOrNull(s.size / 2) }?.let(palette::inside)
-                else -> palette.inside(fill.child("fgClr"))
-            }
+            // A picture that is not there is no reason to show nothing.
+            val fill = looks.fill(r)?.takeIf { it != Fill.None || r.child("noFill") != null }
+            val color = (fill as? Fill.Pattern)?.front ?: fill?.main
             return RunProps(
                 r.attr("sz")?.toFloatOrNull()?.div(100f)?.takeIf { it > 0f }, r.attr("b")?.yes(), r.attr("i")?.yes(), r.attr("u")?.let { it != "none" }, r.attr("strike")?.let { it != "noStrike" },
                 r.attr("baseline")?.removeSuffix("%")?.toFloatOrNull()?.let { if (it > 0) 1 else if (it < 0) -1 else 0 },
                 r.attr("cap"), color, r.child("highlight")?.let(palette::inside), palette.theme.font(r.child("latin")?.attr("typeface")), r.attr("lang"),
                 r.attr("spc")?.let { v -> if (v.endsWith("pt")) v.dropLast(2).toFloatOrNull() else v.toFloatOrNull()?.div(100f) },
+                fill, looks.line(r.child("ln")), if (r.child("effectLst") == null) null else looks.shadow(r) ?: NO_SHADOW,
             )
         }
     }
@@ -109,6 +113,7 @@ internal class TextReader(
     private val scale: Float = 1f, private val lessSpace: Float = 0f,
     /** The picture that this `buBlip` stands for. */
     private val picture: (XmlElement) -> SlideSign? = { null },
+    private val looks: LookReader = LookReader(palette) { null },
 ) {
     /** A number of the slide was among the text. */
     var numbered = false
@@ -132,7 +137,7 @@ internal class TextReader(
         for (el in p.elements) when (el.localName) {
             "r", "fld" -> {
                 val rPr = el.child("rPr")
-                val own = RunProps.of(rPr, palette).over(baseRun)
+                val own = RunProps.of(rPr, palette, looks).over(baseRun)
                 var text = el.child("t")?.text().orEmpty()
                 if (el.localName == "fld" && el.attr("type") == "slidenum") { text = slideNumber.toString(); numbered = true }
                 runs += run(text, own, rPr)
@@ -183,7 +188,7 @@ internal class TextReader(
                 }
             }
             val face = para.bulletFont?.takeIf { it.localName == "buFont" }?.attr("typeface")?.let(palette.theme::font)?.takeIf { !Symbols.isFont(it) }
-            m.copy(color = color ?: m.color, sizePt = size ?: m.sizePt, font = face ?: m.font, underline = false, strike = false, link = null, vertical = 0, highlight = null, italic = m.italic && kind != null)
+            m.copy(color = color ?: m.color, sizePt = size ?: m.sizePt, font = face ?: m.font, underline = false, strike = false, link = null, vertical = 0, highlight = null, italic = m.italic && kind != null, fill = m.fill.takeIf { color == null })
         }
 
         // --- indents and space
@@ -229,7 +234,8 @@ internal class TextReader(
             bold = p.bold == true, italic = p.italic == true, underline = p.underline == true || linkColor != null,
             sizePt = (p.size ?: 18f) * scale, color = linkColor ?: p.color ?: palette.named("tx1") ?: 0xFF000000,
             font = p.font, strike = p.strike == true, vertical = p.baseline ?: 0, highlight = p.highlight, smallCaps = p.caps == "small", link = target,
-            spacingPt = (p.spacing ?: 0f) * scale,
+            spacingPt = (p.spacing ?: 0f) * scale, shadow = p.shadow?.takeIf { it.color ushr 24 != 0L },
+            fill = p.fill?.takeIf { linkColor == null && it !is Fill.Solid }, outline = p.outline?.stroke(),
         )
     }
 

@@ -1,5 +1,9 @@
 package com.office.core.text
 
+import com.office.core.drawing.Fill
+import com.office.core.drawing.Shadow
+import com.office.core.drawing.Stroke
+
 /** How a run of text really looks once styles and direct formatting are combined. */
 data class RunLook(
     val font: String? = null,
@@ -22,6 +26,11 @@ data class RunLook(
     val language: String? = null,
     /** Room added between the letters, in points; negative where they stand closer. */
     val spacingPt: Float = 0f,
+    val shadow: Shadow? = null,
+    /** What the letters are painted with when that is more than their [color]. */
+    val fill: Fill? = null,
+    /** The line around the letters. */
+    val outline: Stroke? = null,
 )
 
 /** A line on one side of a paragraph; null colour stands for the automatic one. Lengths are in points. */

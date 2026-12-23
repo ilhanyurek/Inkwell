@@ -231,6 +231,41 @@ class SlideLooksTest {
         assertFalse(s.hidden)
     }
 
+    @Test fun lettersWithShadowsColoursAndLines() {
+        val shadow = "<a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\"><a:srgbClr val=\"000000\"><a:alpha val=\"40000\"/></a:srgbClr></a:outerShdw></a:effectLst>"
+        val colours = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"5400000\"/></a:gradFill>"
+        fun run(inside: String, list: String = "", look: String = "<a:noFill/>") =
+            deck(shape(look, "<a:p><a:r><a:rPr>$inside</a:rPr><a:t>x</a:t></a:r></a:p>", list = "<a:lvl1pPr><a:defRPr>$list</a:defRPr></a:lvl1pPr>")).box().paragraphs[0].runs[0]
+
+        val r = run("<a:ln w=\"25400\">${solid("00FF00")}</a:ln>$colours$shadow")
+        assertEquals(2f, r.outline!!.widthPt, 0.01f)
+        assertEquals(0xFF00FF00, r.outline!!.color)
+        assertEquals(listOf(0f to 0xFFFF0000, 1f to 0xFF0000FF), (r.fill as Fill.Gradient).stops)
+        assertEquals("3 points to the lower right", 2.12f, r.shadow!!.downPt, 0.01f)
+        assertEquals(0x66000000L, r.shadow!!.color)
+
+        assertNotNull("the style says so", run("", shadow).shadow)
+        assertNull("the text says that it has none", run("<a:effectLst/>", shadow).shadow)
+        assertNull("a colour in place of the colours of the style", run(solid("112233"), colours).fill)
+        assertEquals("only lines", Fill.None, run("<a:ln w=\"25400\">${solid("00FF00")}</a:ln><a:noFill/>").fill)
+        assertNull(run("<a:ln w=\"25400\"><a:noFill/></a:ln>").outline)
+
+        assertNotNull("the shadow of a box without a ground is that of its text", run("", look = "<a:noFill/>$shadow").shadow)
+        assertNull("that of a box with one is not", run("", look = solid("FFFFFF") + shadow).shadow)
+        val flat = deck(shape(solid("FFFFFF") + shadow.replace("dir=", "sx=\"90000\" sy=\"-19000\" kx=\"2700000\" algn=\"bl\" dir="))).figure().look.shadow!!
+        assertEquals(listOf(0.9f, -0.19f, 1f), listOf(flat.wide, flat.high, flat.leanX).map { Math.round(it * 100) / 100f })
+        assertEquals("bl", flat.from)
+    }
+
+    @Test fun textThatIsBent() {
+        fun place(body: String) = deck(shape(text = words("x"), body = body)).box().place.warp
+        val w = place("<a:bodyPr fromWordArt=\"1\"><a:prstTxWarp prst=\"textWave1\"><a:avLst><a:gd name=\"adj1\" fmla=\"val 20000\"/><a:gd name=\"adj2\" fmla=\"val -3000\"/></a:avLst></a:prstTxWarp></a:bodyPr>")!!
+        assertEquals("textWave1", w.name)
+        assertEquals(mapOf("adj1" to 20000.0, "adj2" to -3000.0), w.adjust)
+        assertTrue(w.stretched)
+        assertNull("the kind that does nothing", place("<a:bodyPr><a:prstTxWarp prst=\"textNoShape\"><a:avLst/></a:prstTxWarp></a:bodyPr>"))
+    }
+
     @Test fun everyPresetShapeHasAnOutline() {
         assertEquals(187, Geometry.names.size)
         for (name in Geometry.names) for ((w, h) in listOf(100.0 to 60.0, 30.0 to 200.0, 0.0 to 50.0, 0.0 to 0.0)) {

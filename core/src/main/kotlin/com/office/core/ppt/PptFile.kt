@@ -2,6 +2,7 @@ package com.office.core.ppt
 
 import com.office.core.drawing.Fill
 import com.office.core.drawing.ShapeLook
+import com.office.core.drawing.TextWarp
 import com.office.core.ole.ArtForms
 import com.office.core.ole.ArtLook
 import com.office.core.ole.ArtProps
@@ -12,9 +13,12 @@ import com.office.core.ole.Rec
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
+import com.office.core.pptx.SlideParagraph
+import com.office.core.pptx.SlideRun
 import com.office.core.pptx.SlideShape
 import com.office.core.pptx.SlideSign
 import com.office.core.pptx.TextPlace
+import com.office.core.text.Alignment
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -254,15 +258,32 @@ internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, curr
             val fill = if (line || bare && p.on(ArtLook.FILL_FLAGS, 0x10) != true) null else art.fill(p)
             val stroke = if (bare && p.on(ArtLook.LINE_FLAGS, 0x8) != true) null else art.stroke(p)
             val look = ShapeLook(form.geometry, fill, stroke, art.shadow(p))
+            if (ArtForms.isWordArt(type)) return listOfNotNull(wordArt(type, p, frame, look))
             val out = ArrayList<SlideShape>()
             val t = text(sp)
-            val paragraphs = t?.let { text.paragraphs(it, styles, scheme, fields) }.orEmpty()
+            var paragraphs = t?.let { text.paragraphs(it, styles, scheme, fields) }.orEmpty()
+            // Where there is nothing but text it is the text that throws the shadow.
+            if (look.shadow != null && fill == null) paragraphs = paragraphs.map { q -> q.copy(runs = q.runs.map { if (it.shadow == null) it.copy(shadow = look.shadow) else it }) }
             val written = paragraphs.any { q -> q.runs.any { it.text.isNotBlank() } }
             if (picture != null) out += SlideShape.Picture(frame, picture.first, picture.second, look, art.cut(p), art.changes(p))
             if (written) out += SlideShape.TextBox(
                 frame, paragraphs, if (picture != null) ShapeLook.NONE else look, isTitle = t!!.kind == 0 || t.kind == 6, place = place(p),
             ) else if (picture == null && look.visible) out += SlideShape.Figure(frame, look)
             return out
+        }
+
+        /** Text whose letters are painted the way other shapes are. */
+        private fun wordArt(type: Int, p: ArtProps, frame: Frame, look: ShapeLook): SlideShape? {
+            val words = p.text(0x00C0)?.takeIf { it.isNotBlank() } ?: return null
+            fun flag(bit: Int) = p.on(0x00FF, bit) == true
+            val size = p.fixed(0x00C3)?.takeIf { it > 0f } ?: 36f
+            val run = SlideRun(
+                "", bold = flag(0x20), italic = flag(0x10), underline = flag(0x8), strike = flag(0x1), smallCaps = flag(0x2), sizePt = size, color = look.fill?.main ?: 0xFF000000,
+                font = p.text(0x00C5), spacingPt = ((p.fixed(0x00C4) ?: 1f) - 1f) * size / 2, shadow = look.shadow, fill = (look.fill ?: Fill.None).takeIf { it !is Fill.Solid }, outline = look.stroke,
+            )
+            val side = when (p[0x00C2] ?: 1) { 1 -> Alignment.CENTER; 2 -> Alignment.START; 3 -> Alignment.END; else -> Alignment.JUSTIFY }
+            val lines = words.trimEnd().replace("\r\n", "\n").split('\r', '\n', '\u000B').map { SlideParagraph(listOf(run.copy(text = it)), alignment = side) }
+            return SlideShape.TextBox(frame, lines, place = TextPlace(0f, 0f, 0f, 0f, wrap = false, warp = TextWarp.old(type, p[0x0147], p[0x0148])))
         }
 
         private fun place(p: ArtProps): TextPlace {

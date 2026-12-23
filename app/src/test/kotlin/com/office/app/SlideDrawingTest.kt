@@ -22,7 +22,10 @@ import com.office.core.docx.LayoutRun
 import com.office.core.drawing.Fill
 import com.office.core.drawing.Geometry
 import com.office.core.drawing.PictureChanges
+import com.office.core.drawing.Shadow
 import com.office.core.drawing.ShapeLook
+import com.office.core.drawing.Stroke
+import com.office.core.drawing.TextWarp
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
@@ -33,6 +36,9 @@ import com.office.core.pptx.TextPlace
 import com.office.core.text.Alignment
 import com.office.core.text.ParaLook
 import com.office.core.text.RunLook
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,9 +48,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 
 /** What slides look like, by the colours at single places. */
 @RunWith(AndroidJUnit4::class)
@@ -93,6 +96,62 @@ class SlideDrawingTest {
         assertColor("the left half", 0xFF0000, b.getPixel(80, 50))
         assertColor("the right half", 0x0000FF, b.getPixel(120, 50))
         assertColor("outside of the round", 0xFFFFFF, b.getPixel(62, 22))
+    }
+
+    @Test
+    fun bentTextFillsItsBoxOrStandsOnItsLine() {
+        fun box(kind: String, text: String, vararg adjust: Pair<String, Double>) =
+            SlideShape.TextBox(frame(40, 30, 120, 60), listOf(words(text, 20f)), place = TextPlace(0f, 0f, 0f, 0f, warp = TextWarp(kind, adjust.toMap())))
+        val plain = drawn(box("textPlain", "HI")).dark()
+        assertTrue("from edge to edge: $plain", plain.left in 38..42 && plain.right in 158..162 && plain.top in 28..32 && plain.bottom in 88..92)
+        val two = drawn(box("textPlain", "H\nH")).dark()
+        assertTrue("and with two lines: $two", two.top in 28..32 && two.bottom in 88..92)
+        val hill = drawn(box("textTriangle", "HHHHHHH", "adj" to 50000.0))
+        assertTrue("low at the sides", (30 until 55).none { Color.red(hill.getPixel(43, it)) < 110 })
+        assertTrue("high in the middle", (30 until 45).any { y -> (90 until 110).any { Color.red(hill.getPixel(it, y)) < 110 } })
+        val arch = drawn(box("textArchUp", "HHHHHHHHHHHHHHHHHHHH")).dark()
+        assertTrue("above the upper half: $arch", arch.top in 15..29 && arch.bottom < 66)
+        val none = drawn(box("textOfAnotherWorld", "HI")).dark()
+        assertTrue("a kind nobody knows is shown as it is: $none", none.width() < 40)
+    }
+
+    @Test
+    fun lettersWithColoursLinesAndShadows() {
+        fun box(more: SlideRun.() -> SlideRun, warp: TextWarp? = null) =
+            SlideShape.TextBox(frame(0, 0, 200, 100), listOf(words("HHHHHH", 60f) { copy(font = "Arial", bold = true).more() }), place = TextPlace(0f, 0f, 0f, 0f, warp = warp))
+        val colours = Fill.Gradient(listOf(0f to 0xFFFF0000, 0.5f to 0xFFFF0000, 0.5f to 0xFF0000FF, 1f to 0xFF0000FF))
+        fun Bitmap.count(x: IntRange, y: IntRange = 0 until 100, what: (Int) -> Boolean) = x.sumOf { i -> y.count { what(getPixel(i, it)) } }
+        val red = { c: Int -> Color.red(c) > 200 && Color.blue(c) < 60 && Color.green(c) < 60 }
+        val blue = { c: Int -> Color.blue(c) > 200 && Color.red(c) < 60 && Color.green(c) < 60 }
+        for (warp in listOf(null, TextWarp("textPlain"))) {
+            val b = drawn(box({ copy(fill = colours) }, warp))
+            assertTrue("red on the left ($warp)", b.count(0 until 80, what = red) > 300 && b.count(0 until 80, what = blue) == 0)
+            assertTrue("blue on the right ($warp)", b.count(130 until 200, what = blue) > 300 && b.count(130 until 200, what = red) == 0)
+            val lines = drawn(box({ copy(fill = Fill.None, outline = Stroke(2f, 0xFFFF0000)) }, warp))
+            assertTrue("only lines ($warp)", lines.count(0 until 200, what = red) > 100 && lines.count(0 until 200) { Color.red(it) < 110 } == 0)
+        }
+        val both = drawn(box({ copy(color = 0xFF0000FF, outline = Stroke(2f, 0xFFFF0000)) }))
+        assertTrue("letters and the lines around them", both.count(0 until 200, what = red) > 100 && both.count(0 until 200, what = blue) > 300)
+        for (warp in listOf(null, TextWarp("textPlain"))) {
+            val shape = box({ copy(color = 0xFF0000FF, shadow = Shadow(0xFFFF0000, 0f, 0f, 40f)) }, warp)
+            val b = drawn(if (warp == null) shape else shape.copy(frame = frame(0, 0, 200, 40)))
+            assertTrue("the shadow is below ($warp)", b.count(0 until 200, 62 until 80, red) > 100 && b.count(0 until 200, 0 until 38, red) == 0)
+        }
+    }
+
+    @Test
+    fun picturesWithHolesHaveShadowsWithHoles() {
+        val ring = ByteArrayOutputStream().also { out ->
+            Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply { for (x in 0 until 40) for (y in 0 until 40) if (x !in 10 until 30 || y !in 10 until 30) setPixel(x, y, Color.BLUE) }.compress(Bitmap.CompressFormat.PNG, 100, out)
+        }.toByteArray()
+        val b = drawn(SlideShape.Picture(frame(10, 10, 80, 80), ring, "ring.png", ShapeLook(shadow = Shadow(0xFFFF0000, 0f, 100f, 0f))))
+        assertColor("the picture", 0x0000FF, b.getPixel(15, 50))
+        assertColor("its hole", 0xFFFFFF, b.getPixel(50, 50))
+        assertColor("the shadow", 0xFF0000, b.getPixel(115, 50))
+        assertColor("the hole of the shadow", 0xFFFFFF, b.getPixel(150, 50))
+        val flat = drawn(SlideShape.Figure(frame(20, 20, 60, 60), ShapeLook(fill = Fill.Solid(0xFF0000FF), shadow = Shadow(0xFFFF0000, 0f, 0f, 0f, high = 0.5f, leanX = -1f, from = "bl"))))
+        assertColor("leans to the right behind the shape", 0xFF0000, flat.getPixel(92, 60))
+        assertColor("and is not as high", 0xFFFFFF, flat.getPixel(92, 40))
     }
 
     @Test

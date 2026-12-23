@@ -26,7 +26,7 @@ fun SlideParagraph.item(): LayoutItem.Para = LayoutItem.Para(
 
 fun SlideRun.look() = RunLook(
     font = font ?: "Calibri", sizePt = sizePt ?: 18f, color = color, highlight = highlight, bold = bold, italic = italic, underline = underline, strike = strike, vertical = vertical, smallCaps = smallCaps,
-    spacingPt = spacingPt,
+    spacingPt = spacingPt, shadow = shadow, fill = fill, outline = outline,
 )
 
 /** Reads tables with the look that their style gives them. [styles] is the part of the file with the styles it uses. */

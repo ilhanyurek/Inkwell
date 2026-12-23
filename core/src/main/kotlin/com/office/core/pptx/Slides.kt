@@ -4,7 +4,10 @@ import com.office.core.docx.TableLayout
 import com.office.core.drawing.Edges
 import com.office.core.drawing.Fill
 import com.office.core.drawing.PictureChanges
+import com.office.core.drawing.Shadow
 import com.office.core.drawing.ShapeLook
+import com.office.core.drawing.Stroke
+import com.office.core.drawing.TextWarp
 import com.office.core.text.Alignment
 import com.office.core.text.ParaLook
 import kotlin.math.PI
@@ -64,6 +67,11 @@ data class SlideRun(
     val link: String? = null,
     /** Room added between the letters, in points. */
     val spacingPt: Float = 0f,
+    val shadow: Shadow? = null,
+    /** What the letters are painted with when that is more than their [color]. */
+    val fill: Fill? = null,
+    /** The line around the letters. */
+    val outline: Stroke? = null,
 )
 
 /** A picture that stands in front of a paragraph as its bullet. */
@@ -109,6 +117,7 @@ data class TextPlace(
     val turned: Float = 0f,
     val columns: Int = 1,
     val columnGap: Float = 0f,
+    val warp: TextWarp? = null,
 )
 
 sealed class SlideShape {

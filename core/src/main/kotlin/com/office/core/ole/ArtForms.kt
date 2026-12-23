@@ -56,6 +56,9 @@ internal object ArtForms {
 
     fun isLine(type: Int) = type == 20 || type in 32..40
 
+    /** Shapes that are nothing but text in letters of any size and form. */
+    fun isWordArt(type: Int) = type in 24..31 || type in 136..175
+
     /** The form of a shape of this [type] that is [w] wide and [h] high. */
     fun of(type: Int, p: ArtProps, w: Double, h: Double): Form {
         if (type == 0 || type >= NAMES.size) return Form(free(p) ?: Geometry.RECT)

@@ -3,8 +3,10 @@ package com.office.app.export
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import android.text.Layout
@@ -26,6 +28,7 @@ import com.office.core.docx.PageField
 import com.office.core.docx.PageSetup
 import com.office.core.docx.PicturePlace
 import com.office.core.docx.TableLayout
+import com.office.core.drawing.Fill
 import com.office.core.text.Alignment
 import com.office.core.text.ParaBorder
 import com.office.core.text.ParaLook
@@ -48,6 +51,9 @@ internal abstract class Typesetter(
     /** Text on slides: no space above the first and below the last paragraph, and wide lines have their space above them. */
     private val onSlide: Boolean = false,
 ) {
+    /** What letters are painted with that have more than one colour, for a line [w] wide and [h] high. */
+    protected open fun shader(fill: Fill, w: Float, h: Float): Shader? = null
+
     /** Where a picture goes that is placed on the page or next to text that begins at ([x], [y]) and is [width] wide. */
     fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float): RectF {
         val place = p.place!!
@@ -276,6 +282,9 @@ internal abstract class Typesetter(
     ) {
         private val layout: StaticLayout
         private val left: Float
+        private val brush = Brush()
+        private val painted = p.runs.mapNotNull { it.look.fill }.distinct().filter { it != Fill.None }
+        private val outlined = p.runs.any { it.look.outline != null }
         private val noteAt = ArrayList<Pair<Int, Int>>()
         val lines: Int get() = layout.lineCount
         val height: Float get() = layout.height / SCALE
@@ -325,12 +334,12 @@ internal abstract class Typesetter(
                     if (!sign) { pieces += Piece(start, sb.length, tall, 0f, true); return }
                     val tab = sb.length
                     sb.append("$JOIN$TAB$JOIN")
-                    sb.setSpan(LookSpan(r.look, face, size * SCALE, ink), tab, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(LookSpan(r.look, face, size * SCALE, ink, brush), tab, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     return
                 }
                 // A tab is as wide as the way to the next stop, which is worked out below.
                 sb.append(text.replace('\t', TAB))
-                sb.setSpan(LookSpan(r.look, face, size * SCALE, ink), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                sb.setSpan(LookSpan(r.look, face, size * SCALE, ink, brush), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 pieces += Piece(start, sb.length, face.ascent * size, face.descent * size, false)
                 r.note?.let { noteAt += start to it }
             }
@@ -427,7 +436,28 @@ internal abstract class Typesetter(
             c.translate(0f, -top.toFloat())
             if (from > 0 || to < lines) c.clipRect(-1000 * SCALE, top.toFloat(), layout.width + 1000 * SCALE, layout.getLineBottom(to - 1).toFloat())
             layout.draw(c)
+            if (painted.isNotEmpty() || outlined) colourful(c, from, to)
             c.restore()
+        }
+
+        /** Letters that are more than one colour: every line shows all of their colours from its top to its bottom. */
+        private fun colourful(c: Canvas, from: Int, to: Int) {
+            val begin = (from until to).minOf { layout.getLineLeft(it) }
+            val wide = (from until to).maxOf { layout.getLineRight(it) } - begin
+            for (fill in painted) for (i in from until to) {
+                val (top, bottom) = layout.getLineTop(i).toFloat() to layout.getLineBottom(i).toFloat()
+                val shader = shader(fill, wide / SCALE, (bottom - top) / SCALE) ?: continue
+                shader.setLocalMatrix(Matrix().apply { shader.getLocalMatrix(this); postScale(SCALE, SCALE); postTranslate(begin, top) })
+                brush.fill = fill
+                brush.shader = shader
+                c.save()
+                c.clipRect(-1000 * SCALE, top, layout.width + 1000 * SCALE, bottom)
+                layout.draw(c)
+                c.restore()
+            }
+            brush.fill = null
+            brush.shader = null
+            if (outlined) { brush.lines = true; layout.draw(c); brush.lines = false }
         }
     }
 
@@ -460,7 +490,10 @@ internal abstract class Typesetter(
         }
     }
 
-    private class LookSpan(private val look: RunLook, private val face: Face, private val size: Float, private val ink: Int) : MetricAffectingSpan() {
+    /** What is painted right now: the text in plain colours, that with a [fill] of its own or the [lines] around letters. */
+    private class Brush(var fill: Fill? = null, var shader: Shader? = null, var lines: Boolean = false)
+
+    private class LookSpan(private val look: RunLook, private val face: Face, private val size: Float, private val ink: Int, private val brush: Brush) : MetricAffectingSpan() {
         override fun updateMeasureState(p: TextPaint) {
             p.typeface = face.typeface
             p.textSize = if (look.vertical != 0) size * 0.65f else size
@@ -477,7 +510,17 @@ internal abstract class Typesetter(
             p.color = look.color?.toInt() ?: if (back != null) inkOn(back) else ink
             p.isUnderlineText = look.underline
             p.isStrikeThruText = look.strike
-            if (back != null) p.bgColor = back.toInt()
+            if (back != null && brush.fill == null && !brush.lines) p.bgColor = back.toInt()
+            val line = look.outline
+            val seen = when {
+                brush.lines -> line != null
+                brush.fill != null -> look.fill == brush.fill
+                else -> look.fill == null
+            }
+            if (!seen) { p.color = Color.TRANSPARENT; p.isUnderlineText = false; p.isStrikeThruText = false; return }
+            if (brush.lines) { p.color = line!!.color.toInt(); p.style = Paint.Style.STROKE; p.strokeWidth = line.widthPt * SCALE; p.strokeJoin = Paint.Join.ROUND }
+            else if (brush.fill != null) { p.color = Color.BLACK; p.shader = brush.shader }
+            if (!brush.lines || look.fill == Fill.None) look.shadow?.takeIf { !it.lies }?.let { p.setShadowLayer(max(0.01f, it.blurPt / 2 * SCALE), it.rightPt * SCALE, it.downPt * SCALE, it.color.toInt()) }
         }
     }
 

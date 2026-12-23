@@ -76,7 +76,9 @@ internal class SlideWriter(private val media: SlideMedia) {
     }
 
     private fun form(g: Geometry): String = if (g.name == null) g.custom() else
-        "<a:prstGeom prst=\"${g.name}\">${g.adjust.entries.joinToString("", "<a:avLst>", "</a:avLst>") { (n, v) -> "<a:gd name=\"$n\" fmla=\"val ${v.toLong()}\"/>" }}</a:prstGeom>"
+        "<a:prstGeom prst=\"${g.name}\">${adjust(g.adjust)}</a:prstGeom>"
+
+    private fun adjust(all: Map<String, Double>) = all.entries.joinToString("", "<a:avLst>", "</a:avLst>") { (n, v) -> "<a:gd name=\"$n\" fmla=\"val ${v.toLong()}\"/>" }
 
     private fun color(argb: Long): String {
         val alpha = argb ushr 24 and 0xFF
@@ -126,15 +128,18 @@ internal class SlideWriter(private val media: SlideMedia) {
     private fun shadow(s: Shadow): String {
         val far = kotlin.math.hypot(s.rightPt.toDouble(), s.downPt.toDouble())
         val way = Math.toDegrees(kotlin.math.atan2(s.downPt.toDouble(), s.rightPt.toDouble())).mod(360.0)
-        return "<a:effectLst><a:outerShdw blurRad=\"${(s.blurPt * 12700).toInt()}\" dist=\"${(far * 12700).toInt()}\" dir=\"${(way * 60000).toInt()}\" algn=\"ctr\" rotWithShape=\"0\">${color(s.color)}</a:outerShdw></a:effectLst>"
+        fun lean(v: Float) = (Math.toDegrees(kotlin.math.atan(v.toDouble())) * 60000).toInt()
+        val form = if (!s.lies) " algn=\"ctr\"" else " sx=\"${share(s.wide)}\" sy=\"${share(s.high)}\" kx=\"${lean(s.leanX)}\" ky=\"${lean(s.leanY)}\" algn=\"${s.from}\""
+        return "<a:effectLst><a:outerShdw blurRad=\"${(s.blurPt * 12700).toInt()}\" dist=\"${(far * 12700).toInt()}\" dir=\"${(way * 60000).toInt()}\"$form rotWithShape=\"0\">${color(s.color)}</a:outerShdw></a:effectLst>"
     }
 
     private fun place(p: TextPlace): String {
         fun emu(v: Float) = (v * 12700).toInt()
         val turn = p.turned.mod(360f)
         val way = when (turn) { 90f -> " vert=\"vert\""; 270f -> " vert=\"vert270\""; 0f -> ""; else -> " rot=\"${(turn * 60000).toInt()}\"" }
-        return "<a:bodyPr$way wrap=\"${if (p.wrap) "square" else "none"}\" lIns=\"${emu(p.left)}\" tIns=\"${emu(p.top)}\" rIns=\"${emu(p.right)}\" bIns=\"${emu(p.bottom)}\"" +
-            (if (p.columns > 1) " numCol=\"${p.columns}\" spcCol=\"${emu(p.columnGap)}\"" else "") + " anchor=\"${when (p.anchor) { 1 -> "ctr"; 2 -> "b"; else -> "t" }}\"${if (p.centered) " anchorCtr=\"1\"" else ""}>" +
+        val bent = p.warp?.let { "<a:prstTxWarp prst=\"${xmlEscape(it.name)}\">${adjust(it.adjust)}</a:prstTxWarp>" }.orEmpty()
+        return "<a:bodyPr$way${if (p.warp?.stretched == true) " fromWordArt=\"1\"" else ""} wrap=\"${if (p.wrap) "square" else "none"}\" lIns=\"${emu(p.left)}\" tIns=\"${emu(p.top)}\" rIns=\"${emu(p.right)}\" bIns=\"${emu(p.bottom)}\"" +
+            (if (p.columns > 1) " numCol=\"${p.columns}\" spcCol=\"${emu(p.columnGap)}\"" else "") + " anchor=\"${when (p.anchor) { 1 -> "ctr"; 2 -> "b"; else -> "t" }}\"${if (p.centered) " anchorCtr=\"1\"" else ""}>" + bent +
             (if (p.shrinks) "<a:normAutofit/>" else if (p.fitted) "<a:spAutoFit/>" else "<a:noAutofit/>") + "</a:bodyPr>"
     }
 
@@ -204,7 +209,8 @@ internal class SlideWriter(private val media: SlideMedia) {
         // A link has the colour of the text and not that of the links in the theme.
         val own = "<a:extLst><a:ext uri=\"{A12FA001-AC4F-418D-AE19-62706E023703}\"><ahyp:hlinkClr xmlns:ahyp=\"http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor\" val=\"tx\"/></a:ext></a:extLst>"
         val link = run.link?.let { "<a:hlinkClick r:id=\"${relation("hyperlink", it, external = true)}\">${if (run.color != null) own else ""}</a:hlinkClick>" }.orEmpty()
-        return "<a:rPr$a dirty=\"0\">${run.color?.let(::solid).orEmpty()}${run.highlight?.let { "<a:highlight>${color(it)}</a:highlight>" }.orEmpty()}$fonts$link</a:rPr>"
+        val fill = (run.fill ?: run.color?.let { Fill.Solid(it) })?.let(::fill).orEmpty()
+        return "<a:rPr$a dirty=\"0\">${run.outline?.let(::line).orEmpty()}$fill${run.shadow?.let(::shadow).orEmpty()}${run.highlight?.let { "<a:highlight>${color(it)}</a:highlight>" }.orEmpty()}$fonts$link</a:rPr>"
     }
 
     private fun table(t: TableLayout): String {

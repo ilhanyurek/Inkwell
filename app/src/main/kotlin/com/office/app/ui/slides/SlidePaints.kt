@@ -3,6 +3,7 @@ package com.office.app.ui.slides
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorMatrix
@@ -22,6 +23,7 @@ import com.office.core.drawing.Edges
 import com.office.core.drawing.Fill
 import com.office.core.drawing.OutlinePath
 import com.office.core.drawing.PictureChanges
+import com.office.core.drawing.Shadow
 import com.office.core.drawing.Stroke
 import com.office.core.drawing.Tip
 import kotlin.math.PI
@@ -97,13 +99,22 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
         when (fill) {
             Fill.None, Fill.Behind -> return
             is Fill.Solid -> paint.color = fill.color.toInt()
-            is Fill.Gradient -> paint.shader = gradient(fill, w, h) ?: return
-            is Fill.Pattern -> paint.shader = pattern(fill)
+            is Fill.Gradient, is Fill.Pattern -> paint.shader = shader(fill, w, h) ?: return
             is Fill.Image -> { image(c, path, fill, w, h); if (shade == 0) return }
         }
         if (fill !is Fill.Image) c.drawPath(path, paint)
         // Some shapes have sides that are lighter or darker than the rest.
         if (shade != 0) c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = if (shade > 0) Color.argb(shade, 255, 255, 255) else Color.argb(-shade, 0, 0, 0) })
+    }
+
+    /** Paints with this [fill] whatever is drawn in a place [w] wide and [h] high. */
+    fun shader(fill: Fill, w: Float, h: Float): Shader? = when (fill) {
+        is Fill.Gradient -> gradient(fill, w, h)
+        is Fill.Pattern -> pattern(fill)
+        is Fill.Image -> tiles(fill, w, h) ?: pictures.get(fill.image, (max(w, h) * dots).toInt(), fill.changes.clear)?.let { b ->
+            BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(w / b.width, h / b.height) }) }
+        }
+        else -> null
     }
 
     private fun gradient(g: Fill.Gradient, w: Float, h: Float): Shader? {
@@ -151,36 +162,63 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
 
     /** A picture inside of [path]; without a tile it is pulled to the size of the shape. */
     private fun image(c: Canvas, path: Path, f: Fill.Image, w: Float, h: Float) {
-        val tile = f.tile
-        if (tile == null) {
+        if (f.tile == null) {
             picture(c, path, f.image, f.cut, f.changes, RectF(f.inset.left * w, f.inset.top * h, w - f.inset.right * w, h - f.inset.bottom * h))
             return
         }
-        val (fullW, fullH) = pictures.size(f.image) ?: return
+        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = tiles(f, w, h) ?: return; change(f.changes) })
+    }
+
+    /** A picture again and again, side by side. */
+    private fun tiles(f: Fill.Image, w: Float, h: Float): Shader? {
+        val tile = f.tile ?: return null
+        val (fullW, fullH) = pictures.size(f.image) ?: return null
         val tw = fullW * 0.75f * tile.scaleX
         val th = fullH * 0.75f * tile.scaleY
-        val bitmap = pictures.get(f.image, (max(tw, th) * dots).toInt(), f.changes.clear) ?: return
-        if (tw <= 0f || th <= 0f) return
+        val bitmap = pictures.get(f.image, (max(tw, th) * dots).toInt(), f.changes.clear) ?: return null
+        if (tw <= 0f || th <= 0f) return null
         val x = tile.x / EMU + when (tile.from.lastOrNull()) { 'r' -> w - tw; 'l' -> 0f; else -> (w - tw) / 2 }
         val y = tile.y / EMU + when (tile.from.firstOrNull()) { 't' -> 0f; 'b' -> h - th; else -> (h - th) / 2 }
         val shader = BitmapShader(
             bitmap, if ('x' in tile.mirror) Shader.TileMode.MIRROR else Shader.TileMode.REPEAT, if ('y' in tile.mirror) Shader.TileMode.MIRROR else Shader.TileMode.REPEAT,
         )
         shader.setLocalMatrix(Matrix().apply { setScale(tw / bitmap.width, th / bitmap.height); postTranslate(x, y) })
-        c.drawPath(path, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { this.shader = shader; change(f.changes) })
+        return shader
+    }
+
+    /** Where all of a picture would be when what is left of it after the [cut] goes into the place [to]. */
+    private fun whole(cut: Edges, to: RectF): RectF? {
+        val shownW = 1 - cut.left - cut.right
+        val shownH = 1 - cut.top - cut.bottom
+        if (shownW <= 0.001f || shownH <= 0.001f || to.width() <= 0f || to.height() <= 0f) return null
+        val left = to.left - to.width() * cut.left / shownW
+        val top = to.top - to.height() * cut.top / shownH
+        return RectF(left, top, left + to.width() / shownW, top + to.height() / shownH)
+    }
+
+    /** The shadow of a picture that one can see through in some places; false when it is that of its whole form. */
+    fun shadow(c: Canvas, path: Path, bytes: ByteArray, cut: Edges, changes: PictureChanges, to: RectF, s: Shadow): Boolean {
+        val whole = whole(cut, to) ?: return true
+        val bitmap = pictures.get(bytes, (max(whole.width(), whole.height()) * dots).toInt().coerceAtMost(600), changes.clear)?.takeIf { it.hasAlpha() } ?: return false
+        val step = bitmap.width / whole.width()
+        val aside = IntArray(2)
+        val blur = s.blurPt / 2 * step
+        val form = bitmap.extractAlpha(if (blur > 0.2f) Paint().apply { maskFilter = BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) } else null, aside)
+        c.save()
+        val room = RectF()
+        path.computeBounds(room, true)
+        room.inset(-s.blurPt, -s.blurPt)
+        c.clipRect(room)
+        c.translate(whole.left, whole.top)
+        c.scale(1 / step, whole.height() / bitmap.height)
+        c.drawBitmap(form, aside[0].toFloat(), aside[1].toFloat(), Paint(Paint.FILTER_BITMAP_FLAG).apply { color = s.color.toInt() })
+        c.restore()
+        return true
     }
 
     /** Draws a picture in the form of [path]. What is left of it after the [cut] goes into the place [to]. */
     fun picture(c: Canvas, path: Path, bytes: ByteArray, cut: Edges, changes: PictureChanges, to: RectF): Boolean {
-        val shownW = 1 - cut.left - cut.right
-        val shownH = 1 - cut.top - cut.bottom
-        if (shownW <= 0.001f || shownH <= 0.001f || to.width() <= 0f || to.height() <= 0f) return true
-        val whole = RectF().apply {
-            left = to.left - to.width() * cut.left / shownW
-            top = to.top - to.height() * cut.top / shownH
-            right = left + to.width() / shownW
-            bottom = top + to.height() / shownH
-        }
+        val whole = whole(cut, to) ?: return true
         val bitmap = pictures.get(bytes, (max(whole.width(), whole.height()) * dots).toInt(), changes.clear) ?: return false
         val shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         shader.setLocalMatrix(Matrix().apply { setRectToRect(RectF(0f, 0f, bitmap.width.toFloat(), bitmap.height.toFloat()), whole, Matrix.ScaleToFit.FILL) })
@@ -290,6 +328,22 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
 
     companion object {
         private const val EMU = 12700f
+
+        fun shadow(s: Shadow) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = s.color.toInt()
+            if (s.blurPt > 0.2f) maskFilter = BlurMaskFilter(s.blurPt / 2, BlurMaskFilter.Blur.NORMAL)
+        }
+
+        /** Shadows of a shape [w] wide and [h] high that lie on the ground are flat and lean to the side. */
+        fun lay(c: Canvas, s: Shadow, w: Float, h: Float) {
+            if (!s.lies) return
+            val x = when (s.from.lastOrNull()) { 'l' -> 0f; 'r' -> w; else -> w / 2 }
+            val y = when (s.from.firstOrNull()) { 't' -> 0f; 'b' -> h; else -> h / 2 }
+            c.translate(x, y)
+            c.skew(s.leanX, s.leanY)
+            c.scale(s.wide, s.high)
+            c.translate(-x, -y)
+        }
 
         fun path(p: OutlinePath, into: Path = Path()): Path {
             var i = 0

@@ -5,6 +5,7 @@ import com.office.core.drawing.Geometry
 import com.office.core.drawing.LookReader
 import com.office.core.drawing.Palette
 import com.office.core.drawing.ShapeLook
+import com.office.core.drawing.TextWarp
 import com.office.core.drawing.Theme
 import com.office.core.drawing.yes
 import com.office.core.xml.XmlElement
@@ -184,7 +185,7 @@ private class SlideReader(private val pkg: ZipPackage) {
             val fit = bodyPr.firstNotNullOfOrNull { b -> b.elements.firstOrNull { it.localName.endsWith("Autofit") || it.localName == "spAutoFit" } }
             val reader = TextReader(
                 palette, number, link = { id -> part.rels[id]?.takeIf { it.external }?.target },
-                scale = fit?.takeIf { it.localName == "normAutofit" }?.share("fontScale") ?: 1f, lessSpace = fit?.share("lnSpcReduction") ?: 0f, picture = ::sign,
+                scale = fit?.takeIf { it.localName == "normAutofit" }?.share("fontScale") ?: 1f, lessSpace = fit?.share("lnSpcReduction") ?: 0f, picture = ::sign, looks = looks,
             )
             val texts = master?.root?.child("txStyles")
             val kind = above.lastOrNull()?.type ?: ph?.attr("type") ?: if (ph != null) "body" else null
@@ -196,7 +197,7 @@ private class SlideReader(private val pkg: ZipPackage) {
                 else -> listOf(texts?.child("bodyStyle"))
             }
             val styles = TextStyles(lists + rest, palette, styled + 1, chain.getOrNull(styled)?.path("style", "fontRef"))
-            val paragraphs = reader.paragraphs(body, styles)
+            var paragraphs = reader.paragraphs(body, styles)
             if (reader.numbered) numbered = true
             val hasText = paragraphs.any { it.text.isNotBlank() }
 
@@ -213,6 +214,8 @@ private class SlideReader(private val pkg: ZipPackage) {
             val shadow = seen.firstOrNull { it.path("spPr", "effectLst") != null || it.path("style", "effectRef") != null }
                 ?.let { if (it.path("spPr", "effectLst") != null) looks.shadow(it.child("spPr")) else looks.styleShadow(it.child("style")) }
             val look = ShapeLook(geometry, fill.takeIf { it != Fill.None && (it as? Fill.Solid)?.color?.ushr(24) != 0L }, stroke?.stroke(), shadow)
+            // Where there is nothing but text it is the text that throws the shadow.
+            if (shadow != null && look.fill == null) paragraphs = paragraphs.map { p -> p.copy(runs = p.runs.map { if (it.shadow == null) it.copy(shadow = shadow) else it }) }
 
             val type = ph?.attr("type")
             // Empty places are kept, so that something can be written into them.
@@ -234,12 +237,14 @@ private class SlideReader(private val pkg: ZipPackage) {
             fun said(n: String) = all.firstNotNullOfOrNull { it.attr(n) }
             fun inset(n: String, default: Float) = said(n)?.toFloatOrNull()?.div(EMU_PER_POINT) ?: default
             val fit = all.firstNotNullOfOrNull { b -> b.elements.firstOrNull { it.localName.endsWith("Autofit") || it.localName == "spAutoFit" } }
+            val bent = all.firstNotNullOfOrNull { it.child("prstTxWarp") }?.takeIf { it.attr("prst") != "textNoShape" }
             return TextPlace(
                 inset("lIns", 7.2f), inset("tIns", 3.6f), inset("rIns", 7.2f), inset("bIns", 3.6f),
                 anchor = when (said("anchor")) { "ctr" -> 1; "b" -> 2; else -> 0 },
                 centered = said("anchorCtr").yes(), wrap = said("wrap") != "none", shrinks = fit?.localName == "normAutofit", fitted = fit?.localName == "spAutoFit",
                 turned = when (said("vert")) { "vert", "eaVert", "wordArtVert", "mongolianVert" -> 90f; "vert270" -> 270f; else -> 0f } + (said("rot")?.toFloatOrNull() ?: 0f) / 60000f,
                 columns = (said("numCol")?.toIntOrNull() ?: 1).coerceIn(1, 16), columnGap = (said("spcCol")?.toFloatOrNull() ?: 0f) / EMU_PER_POINT,
+                warp = bent?.let { TextWarp(it.attr("prst").orEmpty(), Geometry.values(it.child("avLst")).toMap(), stretched = said("fromWordArt").yes()) },
             )
         }
 

@@ -107,7 +107,18 @@ data class Stroke(
 }
 
 /** What a shape throws behind itself; lengths are in points. */
-data class Shadow(val color: Long, val blurPt: Float, val rightPt: Float, val downPt: Float)
+data class Shadow(
+    val color: Long, val blurPt: Float, val rightPt: Float, val downPt: Float,
+    /** How large it is next to the shape. */
+    val wide: Float = 1f, val high: Float = 1f,
+    /** How far it leans to the side: the way that a point moves for every one that it is away from [from]. */
+    val leanX: Float = 0f, val leanY: Float = 0f,
+    /** The place of the shape that stays where it is: "t", "b", "l", "r", two of them or "ctr". */
+    val from: String = "b",
+) {
+    /** It has another form than the shape. */
+    val lies: Boolean get() = wide != 1f || high != 1f || leanX != 0f || leanY != 0f
+}
 
 /** The outside of a shape. */
 data class ShapeLook(val geometry: Geometry = Geometry.RECT, val fill: Fill? = null, val stroke: Stroke? = null, val shadow: Shadow? = null) {

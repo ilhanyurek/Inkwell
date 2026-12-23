@@ -159,6 +159,45 @@ class PptLooksTest {
         assertEquals(listOf("Page 7", "Page 8", "Page 9"), pres.slides.map { s -> (s.backdrop.single() as SlideShape.TextBox).text })
     }
 
+    /** Text in letters that are shapes: the words and the font stand behind the properties. */
+    private fun letters(words: String, font: String, vararg p: Pair<Int, Int>): ByteArray {
+        val (a, b) = wide(words + "\u0000") to wide(font + "\u0000")
+        val all = listOf(0x80C0 to a.size, 0x80C5 to b.size) + p
+        return atom(0xF00B, bytes(*all.map { (id, v) -> bytes(u16(id), i32(v)) }.toTypedArray(), a, b), all.size, 3)
+    }
+
+    @Test
+    fun wordArtAndShadowsOfText() {
+        fun run(color: Int, flags: Int) = atom(0x0FA1, bytes(i32(6), u16(0), i32(0), i32(6), i32(0x00040010), u16(flags), i32(color)))
+        val pres = read(
+            { ids -> document(ids, 1) }, master(),
+            box(
+                0x03EE, slideAtom(100), scheme,
+                drawing(
+                    background(0x01BF to 0x00100000),
+                    shape(156, 2051, anchor(100, 100, 2000, 700), letters("Hello\r\nthere", "Impact", 0x00C2 to 3, 0x00C3 to (24 shl 16), 0x00FF to 0x00300020, 0x0147 to 2700, 0x0148 to 12960, 0x0181 to 0x000000FF, 0x01BF to 0x00100010, 0x01C0 to 0x00FF0000)),
+                    shape(202, 2052, anchor(100, 1000, 2000, 1400), props(0x01BF to 0x00100000), text(4, "Light", run(0xFEFFFFFF.toInt(), 0x10))),
+                    shape(202, 2053, anchor(100, 1600, 2000, 1900), props(0x01BF to 0x00100000), text(4, "Dark!", run(0xFE000000.toInt(), 0x10))),
+                    shape(202, 2054, anchor(100, 2000, 2000, 2300), props(0x01BF to 0x00100000), text(4, "Plain", run(0xFE000000.toInt(), 0))),
+                ),
+            ),
+        )
+        for (p in listOf(pres, pres.converted())) {
+            val (art, light, dark, plain) = p.boxes(0)
+            assertEquals(listOf("Hello", "there"), art.paragraphs.map { it.text })
+            assertEquals("textWave1", art.place.warp!!.name)
+            assertEquals(12500.0, art.place.warp!!.adjust.getValue("adj1"), 0.5)
+            assertEquals(10000.0, art.place.warp!!.adjust.getValue("adj2"), 0.5)
+            assertTrue(art.place.warp!!.stretched)
+            assertNull("the letters are painted, not the box", art.look.fill)
+            val r = art.paragraphs[0].runs[0]
+            assertEquals(listOf<Any?>("Impact", 24f, true, false, 0xFFFF0000, 0xFF0000FF), listOf(r.font, r.sizePt, r.bold, r.italic, r.color, r.outline?.color))
+            assertEquals(Alignment.END, art.paragraphs[0].alignment)
+            fun shadow(b: SlideShape.TextBox) = b.paragraphs[0].runs[0].shadow?.color
+            assertEquals(listOf(0xFF000000, 0xFFC0C0C0, null), listOf(shadow(light), shadow(dark), shadow(plain)))
+        }
+    }
+
     @Test
     fun shapesInGroupsStandWhereTheGroupIs() {
         val turned = 0x0004 to (90 shl 16)

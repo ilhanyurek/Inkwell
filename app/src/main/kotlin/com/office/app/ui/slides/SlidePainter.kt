@@ -1,6 +1,5 @@
 package com.office.app.ui.slides
 
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -76,10 +75,11 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         c.mirror(f, w, h)
         // Through a picture with holes one would see the whole shadow.
         look.shadow?.takeIf { (look.fill as? Fill.Image)?.let { pictures.get(it.image, 64)?.hasAlpha() } != true }?.let { s ->
-            val paint = shadow(s)
+            val paint = SlidePaints.shadow(s)
             val (dx, dy) = beside(s, f)
             c.save()
             c.translate(dx, dy)
+            SlidePaints.lay(c, s, w, h)
             for ((p, path) in parts) if (look.fill != null && p.shade != Shade.NONE) c.drawPath(path, paint)
             else if (look.fill == null && p.stroked) look.stroke?.let { c.drawPath(path, paints.stroke(it).apply { color = paint.color; maskFilter = paint.maskFilter }) }
             c.restore()
@@ -112,11 +112,6 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         c.restore()
     }
 
-    private fun shadow(s: Shadow) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = s.color.toInt()
-        if (s.blurPt > 0.2f) maskFilter = BlurMaskFilter(s.blurPt / 2, BlurMaskFilter.Blur.NORMAL)
-    }
-
     /** Shadows fall the same way however the shape itself is turned. */
     private fun beside(s: Shadow, f: Frame): Pair<Float, Float> {
         val a = -f.turned * PI / 180
@@ -129,11 +124,12 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         val path = Path().apply { for (p in s.look.geometry.outline(w.toDouble(), h.toDouble()).paths) SlidePaints.path(p, this) }
         c.save()
         c.mirror(s.frame, w, h)
-        s.look.shadow?.takeIf { s.look.fill != null || pictures.get(s.image, 64)?.hasAlpha() == false }?.let {
+        s.look.shadow?.let {
             val (dx, dy) = beside(it, s.frame)
             c.save()
             c.translate(dx, dy)
-            c.drawPath(path, shadow(it))
+            SlidePaints.lay(c, it, w, h)
+            if (s.look.fill != null || !paints.shadow(c, path, s.image, s.cut, s.changes, RectF(0f, 0f, w, h), it)) c.drawPath(path, SlidePaints.shadow(it))
             c.restore()
         }
         s.look.fill?.let { paints.fill(c, path, it, w, h) }
@@ -163,6 +159,7 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         c.translate(inner.centerX(), inner.centerY())
         if (turn != 0f) c.rotate(turn)
         c.translate(-width / 2, -height / 2)
+        if (place.warp?.let { WordArt(paints, width, height.coerceAtLeast(1f), ink) { s -> beside(s, f) }.draw(c, box.paragraphs, it, place.wrap) } == true) { c.restore(); return }
 
         val columns = place.columns
         val gap = if (columns > 1) place.columnGap else 0f
@@ -227,6 +224,8 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         val tall = (p.marker?.sizePt ?: 18f) * 0.72f
         return made.copy(label = made.label?.copy(picture = LayoutItem.Picture(sign.image, tall * w / h, tall, Alignment.START)))
     }
+
+    override fun shader(fill: Fill, w: Float, h: Float) = paints.shader(fill, w, h)
 
     private fun smaller(p: LayoutItem.Para, k: Float): LayoutItem.Para = p.copy(
         runs = p.runs.map { r -> r.copy(look = r.look.copy(sizePt = r.look.sizePt?.times(k))) },
