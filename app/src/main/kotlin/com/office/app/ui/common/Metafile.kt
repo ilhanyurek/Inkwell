@@ -867,6 +867,7 @@ object Metafile {
                 0x020C -> { s.winH = f(p); s.winW = f(p + 2); moved() }
                 0x020F -> { s.winY += f(p); s.winX += f(p + 2); moved() }
                 0x0410 -> { s.winH = s.winH * f(p + 2) / f(p).let { if (it == 0f) 1f else it }; s.winW = s.winW * f(p + 6) / f(p + 4).let { if (it == 0f) 1f else it }; moved() }
+                0x0412 -> { s.outH = s.outH * f(p + 2) / f(p).let { if (it == 0f) 1f else it }; s.outW = s.outW * f(p + 6) / f(p + 4).let { if (it == 0f) 1f else it }; moved() }
                 0x0102 -> { flush(); s.opaque = b.u16(p) == 2 }
                 0x0104 -> { flush(); s.rop = b.u16(p) }
                 0x0106 -> { flush(); s.winding = b.u16(p) == 2 }

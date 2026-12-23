@@ -2,10 +2,13 @@ package com.office.app.ui.common
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
+import android.os.Build
 import com.office.core.docx.PictureView
 import com.office.core.image.Tiff
+import java.nio.ByteBuffer
 
 /** Decodes pictures from documents: whatever Android can read, plus TIFF and the metafiles of Windows, which it cannot. */
 object Pictures {
@@ -19,7 +22,7 @@ object Pictures {
         if (bounds.outWidth > 0 && bounds.outHeight > 0) {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= limit || bounds.outHeight / (sample * 2) >= limit) sample *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: damaged(bytes, sample)
         } else {
             tiff(bytes, limit)
         }
@@ -68,6 +71,16 @@ object Pictures {
 
     /** True when [bytes] is a picture only our own decoder can read. */
     fun needsConversion(bytes: ByteArray): Boolean = Tiff.isTiff(bytes) || Metafile.isOne(bytes)
+
+    /** As much of a damaged picture as can still be read. */
+    private fun damaged(bytes: ByteArray, sample: Int): Bitmap? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, _, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            decoder.setTargetSampleSize(sample)
+            decoder.setOnPartialImageListener { true }
+        }
+    }
 
     private fun tiff(bytes: ByteArray, limit: Int): Bitmap? {
         val img = Tiff.decode(bytes) ?: return null

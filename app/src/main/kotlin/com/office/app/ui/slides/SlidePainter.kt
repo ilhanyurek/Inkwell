@@ -15,6 +15,7 @@ import com.office.core.drawing.Shadow
 import com.office.core.drawing.ShapeLook
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Slide
+import com.office.core.pptx.SlideParagraph
 import com.office.core.pptx.SlideShape
 import com.office.core.pptx.item
 import com.office.core.text.Alignment
@@ -166,7 +167,7 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         val columns = place.columns
         val gap = if (columns > 1) place.columnGap else 0f
         val one = ((width - gap * (columns - 1)) / columns).coerceAtLeast(1f)
-        val items = box.paragraphs.map { it.item() }
+        val items = box.paragraphs.map(::item)
         fun laid(k: Float): Stack {
             val now = if (k == 1f) items else items.map { smaller(it, k) }
             if (place.wrap && !place.centered) return Stack(now, one, NONE, ink)
@@ -183,6 +184,8 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
             k = max(least, k * sqrt(room.coerceAtLeast(1f) / set.written).coerceIn(0.8f, 0.97f))
             set = laid(k)
         }
+        // Where that is not enough, the fonts are not the reason and the text goes on below its box.
+        if (!place.shrinks && set.written > room && k < 1f) { k = 1f; set = laid(1f) }
         // A word that is a little too wide was not torn apart where the slide was made.
         if (set.tears && k > 0.75f) generateSequence(k * 0.94f) { it * 0.94f }.takeWhile { it > 0.74f }.map(::laid).firstOrNull { !it.tears }?.let { set = it }
 
@@ -216,9 +219,20 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         }
     }
 
+    /** A paragraph with the picture that stands in place of its bullet. */
+    private fun item(p: SlideParagraph): LayoutItem.Para {
+        val made = p.item()
+        val sign = p.sign ?: return made
+        val (w, h) = pictures.size(sign.image)?.takeIf { it.first > 0 && it.second > 0 } ?: return made
+        val tall = (p.marker?.sizePt ?: 18f) * 0.72f
+        return made.copy(label = made.label?.copy(picture = LayoutItem.Picture(sign.image, tall * w / h, tall, Alignment.START)))
+    }
+
     private fun smaller(p: LayoutItem.Para, k: Float): LayoutItem.Para = p.copy(
         runs = p.runs.map { r -> r.copy(look = r.look.copy(sizePt = r.look.sizePt?.times(k))) },
-        label = p.label?.let { r -> r.copy(look = r.look.copy(sizePt = r.look.sizePt?.times(k))) },
+        label = p.label?.let { r ->
+            r.copy(look = r.look.copy(sizePt = r.look.sizePt?.times(k)), picture = r.picture?.let { LayoutItem.Picture(it.bytes, it.widthPt * k, it.heightPt * k, it.alignment, it.view) })
+        },
         emptySizePt = p.emptySizePt * k,
         look = p.look.copy(
             spaceBefore = p.look.spaceBefore * k, spaceAfter = p.look.spaceAfter * k, lineExactPt = p.look.lineExactPt?.times(k),

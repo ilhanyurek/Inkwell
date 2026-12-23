@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.text.Layout
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -315,9 +316,16 @@ internal abstract class Typesetter(
                 val shown = r.picture
                 if (shown != null) {
                     val fit = min(1f, (width - rest - look.indentRight).coerceAtLeast(20f) / shown.shownWidth)
+                    val tall = shown.shownHeight * fit
+                    val sign = '\t' in text
+                    // A picture in place of a bullet is next to the middle of the letters.
+                    val drop = if (sign) ((tall - (p.runs.firstOrNull()?.look?.sizePt ?: size) * 0.72f) / 2).coerceAtLeast(0f) else 0f
                     sb.append('\uFFFC')
-                    sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, shown.shownHeight * fit), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    pieces += Piece(start, sb.length, shown.shownHeight * fit, 0f, true)
+                    sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, tall, drop), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if (!sign) { pieces += Piece(start, sb.length, tall, 0f, true); return }
+                    val tab = sb.length
+                    sb.append("$JOIN$TAB$JOIN")
+                    sb.setSpan(LookSpan(r.look, face, size * SCALE, ink), tab, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     return
                 }
                 // A tab is as wide as the way to the next stop, which is worked out below.
@@ -381,6 +389,7 @@ internal abstract class Typesetter(
             if (at < 0 || at >= to) return
             fun wide(a: Int, b: Int) = if (a >= b) 0f else Layout.getDesiredWidth(sb, a, b, paint) / SCALE
             var x = margin + wide(from, at)
+            val every = look.tabEvery?.takeIf { it > 1f } ?: defaultTab
             while (at in 0 until to) {
                 val line = right - rest
                 while (x > right && line > 36f) x -= line
@@ -391,7 +400,7 @@ internal abstract class Typesetter(
                     hanging != Float.MAX_VALUE -> TabStop(hanging)
                     // Text on a slide goes on right behind a number that is too wide for its place.
                     onSlide && at < label -> TabStop(x)
-                    else -> TabStop((floor((x + 0.5f) / defaultTab) + 1) * defaultTab)
+                    else -> TabStop((floor((x + 0.5f) / every) + 1) * every)
                 }
                 val next = sb.indexOf(TAB.toString(), at + 1).let { if (it < 0 || it > to) to else it }
                 val behind = wide(at + 1, next)
@@ -477,6 +486,15 @@ internal abstract class Typesetter(
         override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?) = width
 
         override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+            // What is said about the text counts for the way as well: lines to write on are often made of tabs.
+            (paint as? TextPaint)?.bgColor?.takeIf { it != 0 }?.let { canvas.drawRect(x, top.toFloat(), x + width, bottom.toFloat(), Paint().apply { color = it }) }
+            val size = paint.textSize
+            fun line(at: Float, thick: Float) = canvas.drawRect(x, y + at, x + width, y + at + max(1f, thick), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = paint.color })
+            val now = Build.VERSION.SDK_INT >= 29
+            if (paint.isUnderlineText) line(if (now) paint.underlinePosition else size / 9, if (now) paint.underlineThickness else size / 18)
+            if (paint.isStrikeThruText) line(if (now) paint.strikeThruPosition else -size * 6 / 21, if (now) paint.strikeThruThickness else size / 18)
+            paint.isUnderlineText = false
+            paint.isStrikeThruText = false
             if (leader == null) { canvas.drawText(" ", x, y.toFloat(), paint); return }
             val one = paint.measureText(leader.toString()).coerceAtLeast(1f)
             val n = floor(width / one).toInt() - 1
@@ -485,14 +503,16 @@ internal abstract class Typesetter(
         }
     }
 
-    private inner class PictureSpan(private val shown: LayoutItem.Picture, private val width: Float, private val height: Float) : ReplacementSpan() {
+    private inner class PictureSpan(
+        private val shown: LayoutItem.Picture, private val width: Float, private val height: Float, /** How far it reaches below the line. */ private val drop: Float = 0f,
+    ) : ReplacementSpan() {
         override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
-            if (fm != null) { fm.ascent = -(height * SCALE).toInt(); fm.top = fm.ascent; fm.descent = 0; fm.bottom = 0 }
+            if (fm != null) { fm.ascent = -((height - drop) * SCALE).toInt(); fm.top = fm.ascent; fm.descent = (drop * SCALE).toInt(); fm.bottom = fm.descent }
             return (width * SCALE).toInt()
         }
 
         override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) =
-            picture(canvas, shown, x, y - height * SCALE, width * SCALE, height * SCALE, SCALE)
+            picture(canvas, shown, x, y - (height - drop) * SCALE, width * SCALE, height * SCALE, SCALE)
     }
 
     // --- drawing ----------------------------------------------------------------------------------

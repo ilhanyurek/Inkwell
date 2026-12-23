@@ -49,7 +49,9 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private val ownIds = HashMap<ParagraphStyle, String>()
     val numbering = DocxNumbering(pkg)
 
-    private val compat = runCatching { pkg?.xml(DocxReader.part(pkg, "settings"))?.child("compat") }.getOrNull()
+    private val settings = runCatching { pkg?.xml(DocxReader.part(pkg, "settings")) }.getOrNull()
+    private val compat = settings?.child("compat")
+    private val tabEvery = twips(settings?.child("defaultTabStop")?.attr("val"))?.takeIf { it > 0f }
 
     override val addsSpace: Boolean = on(compat?.child("doNotUseHTMLParagraphAutoSpacing")) == true
 
@@ -217,6 +219,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             fill = shade(props["shd"]),
             borders = borders(props["pBdr"]),
             tabs = tabs(props["tabs"]),
+            tabEvery = tabEvery,
             lineAtLeast = rule == "atLeast",
             keepLines = on(props["keepLines"]) == true,
             widowControl = on(props["widowControl"]) != false,

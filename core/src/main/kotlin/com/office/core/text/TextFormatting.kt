@@ -66,6 +66,8 @@ data class ParaLook(
     val fill: Long? = null,
     val borders: ParaBorders? = null,
     val tabs: List<TabStop> = emptyList(),
+    /** The way between the tab stops that nobody has set; null where the file does not say it. */
+    val tabEvery: Float? = null,
     /** [lineExactPt] is the least height of a line rather than its exact one. */
     val lineAtLeast: Boolean = false,
     /** All lines stay on one page. */

@@ -105,8 +105,8 @@ object Cfb {
             var pos = 0
             for (s in sectors) {
                 if (pos >= total) break
-                val off = s * miniSize
-                val n = minOf(miniSize, total - pos, (miniStream.size - off).coerceAtLeast(0))
+                val off = (s.toLong() * miniSize).coerceAtMost(miniStream.size.toLong()).toInt()
+                val n = minOf(miniSize, total - pos, miniStream.size - off)
                 if (n <= 0) break
                 System.arraycopy(miniStream, off, out, pos, n)
                 pos += n

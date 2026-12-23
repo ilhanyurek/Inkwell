@@ -28,6 +28,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
+- Presentations from PowerPoint 97 to 2003 (.ppt) show their backgrounds, shapes, groups, pictures, numbered lists, picture bullets, headers and footers as they were made
 - Two fingers or a double tap enlarge a slide. The slide show uses the whole screen, keeps it on and leaves out hidden slides
 
 ### Fixed
@@ -51,6 +52,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - A new document that you saved comes back after the app is closed, and opening it from the list does not open it a second time
 - Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet
 - Find scrolls to the place it found
+- Lines to write or sign on that are made of underlined tabs are drawn in full
 - PDF forms show what is filled in, can be ticked and filled in by touching the page, and take Turkish, Arabic, Hindi and all other letters
 - Stamps and notes that other apps left in a PDF are seen on its pages, in prints and in pictures of them
 - A PDF with a password keeps it when you save, share or split it, and a draft of it is kept as well

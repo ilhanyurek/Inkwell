@@ -13,6 +13,7 @@ import com.office.core.drawing.Stroke
 import com.office.core.drawing.Tip
 import com.office.core.text.Alignment
 import com.office.core.text.ParaLook
+import com.office.core.text.TabStop
 import com.office.core.xml.xmlEscape
 
 /** The pictures of a presentation that is being written, each of them once. */
@@ -50,7 +51,7 @@ internal class SlideWriter(private val media: SlideMedia) {
             "<p:blipFill>${blip(shape.image, shape.contentPath, shape.changes)}${edges("srcRect", shape.cut)}<a:stretch><a:fillRect/></a:stretch></p:blipFill>${properties(shape.frame, shape.look, nothing = false)}</p:pic>"
         is SlideShape.TextBox -> {
             val ph = if (shape.isTitle) "<p:ph type=\"title\"/>" else ""
-            val body = shape.paragraphs.joinToString("") { paragraph(it) }.ifEmpty { "<a:p/>" }
+            val body = paragraphs(shape.paragraphs)
             "<p:sp${hole(shape.look)}><p:nvSpPr><p:cNvPr id=\"$id\" name=\"Text $id\"/><p:cNvSpPr${if (ph.isEmpty() && !shape.look.visible) " txBox=\"1\"" else ""}/><p:nvPr>$ph</p:nvPr></p:nvSpPr>" +
                 "${properties(shape.frame, shape.look)}<p:txBody>${place(shape.place)}<a:lstStyle/>$body</p:txBody></p:sp>"
         }
@@ -92,7 +93,9 @@ internal class SlideWriter(private val media: SlideMedia) {
     private fun blip(image: ByteArray, path: String, c: PictureChanges): String {
         val rel = relation("image", "../media/${media.add(image, path)}")
         val changes = (if (c.opacity < 1f) "<a:alphaModFix amt=\"${share(c.opacity)}\"/>" else "") + (if (c.gray) "<a:grayscl/>" else "") +
-            (if (c.brightness != 0f || c.contrast != 0f) "<a:lum bright=\"${share(c.brightness)}\" contrast=\"${share(c.contrast)}\"/>" else "")
+            (if (c.brightness != 0f || c.contrast != 0f) "<a:lum bright=\"${share(c.brightness)}\" contrast=\"${share(c.contrast)}\"/>" else "") +
+            c.blackBelow?.let { "<a:biLevel thresh=\"${share(it)}\"/>" }.orEmpty() + c.duotone?.let { "<a:duotone>${color(it.first)}${color(it.second)}</a:duotone>" }.orEmpty() +
+            c.clear?.let { "<a:clrChange><a:clrFrom>${color(it)}</a:clrFrom><a:clrTo>${color(it and 0xFFFFFF)}</a:clrTo></a:clrChange>" }.orEmpty()
         return if (changes.isEmpty()) "<a:blip r:embed=\"$rel\"/>" else "<a:blip r:embed=\"$rel\">$changes</a:blip>"
     }
 
@@ -135,7 +138,17 @@ internal class SlideWriter(private val media: SlideMedia) {
             (if (p.shrinks) "<a:normAutofit/>" else if (p.fitted) "<a:spAutoFit/>" else "<a:noAutofit/>") + "</a:bodyPr>"
     }
 
-    private fun paragraph(p: SlideParagraph): String {
+    /** Every paragraph of a list says with which number the list begins. */
+    private fun paragraphs(all: List<SlideParagraph>): String {
+        val first = IntArray(9) { 1 }
+        return all.joinToString("") { p ->
+            val level = p.level.coerceIn(0, 8)
+            if (p.numbering != null && p.startsList) first[level] = p.number
+            paragraph(p, first[level])
+        }.ifEmpty { "<a:p/>" }
+    }
+
+    private fun paragraph(p: SlideParagraph, first: Int = 1): String {
         val k = p.look
         fun emu(v: Float) = (v * 12700).toInt()
         val attributes = StringBuilder()
@@ -151,17 +164,21 @@ internal class SlideWriter(private val media: SlideMedia) {
                 Alignment.START -> if (k.rtl) " algn=\"r\"" else " algn=\"l\""
             },
         )
+        k.tabEvery?.let { attributes.append(" defTabSz=\"${emu(it)}\"") }
         if (k.rtl) attributes.append(" rtl=\"1\"")
         val space = (k.lineMultiple?.let { "<a:lnSpc><a:spcPct val=\"${share(it)}\"/></a:lnSpc>" } ?: k.lineExactPt?.let { "<a:lnSpc><a:spcPts val=\"${(it * 100).toInt()}\"/></a:lnSpc>" }).orEmpty() +
             "<a:spcBef><a:spcPts val=\"${(k.spaceBefore * 100).toInt()}\"/></a:spcBef><a:spcAft><a:spcPts val=\"${(k.spaceAfter * 100).toInt()}\"/></a:spcAft>"
         val marker = p.marker
-        val lead = p.runs.firstOrNull { it.text.isNotBlank() } ?: p.runs.firstOrNull()
+        val lead = p.runs.firstOrNull { it.text.isNotEmpty() } ?: p.runs.firstOrNull()
         val bullet = if (marker == null) "<a:buNone/>" else {
             val size = if (marker.sizePt != null && lead?.sizePt != null && marker.sizePt != lead.sizePt) "<a:buSzPct val=\"${share(marker.sizePt / lead.sizePt).coerceIn(25000, 400000)}\"/>" else ""
             (marker.color?.takeIf { it != lead?.color }?.let { "<a:buClr>${color(it)}</a:buClr>" }.orEmpty()) + size + "<a:buFont typeface=\"${xmlEscape(marker.font ?: "Arial")}\"/>" +
-                if (p.numbering != null) "<a:buAutoNum type=\"${p.numbering}\"${if (startsAt(p)) " startAt=\"${p.number}\"" else ""}/>" else "<a:buChar char=\"${xmlEscape(marker.text.trim().ifEmpty { "•" })}\"/>"
+                if (p.sign != null) "<a:buBlip>${blip(p.sign.image, p.sign.path, PictureChanges())}</a:buBlip>" else if (p.numbering != null) "<a:buAutoNum type=\"${p.numbering}\"${if (first > 1) " startAt=\"$first\"" else ""}/>" else "<a:buChar char=\"${xmlEscape(marker.text.trim().ifEmpty { "•" })}\"/>"
         }
-        val sb = StringBuilder("<a:p><a:pPr$attributes>$space$bullet</a:pPr>")
+        val tabs = if (k.tabs.isEmpty()) "" else k.tabs.joinToString("", "<a:tabLst>", "</a:tabLst>") { t ->
+            "<a:tab pos=\"${emu(t.at)}\" algn=\"${when (t.kind) { TabStop.Kind.LEFT -> "l"; TabStop.Kind.CENTER -> "ctr"; TabStop.Kind.RIGHT -> "r"; TabStop.Kind.DECIMAL -> "dec" }}\"/>"
+        }
+        val sb = StringBuilder("<a:p><a:pPr$attributes>$space$bullet$tabs</a:pPr>")
         for (run in p.runs) {
             val look = text(run)
             run.text.split('\n').forEachIndexed { i, piece ->
@@ -172,9 +189,6 @@ internal class SlideWriter(private val media: SlideMedia) {
         val end = p.runs.lastOrNull()?.sizePt?.let { " sz=\"${(it * 100).toInt().coerceIn(100, 400000)}\"" }.orEmpty()
         return sb.append("<a:endParaRPr lang=\"en-US\"$end dirty=\"0\"/></a:p>").toString()
     }
-
-    /** A list that begins with another number than one. The numbers behind it are counted by the program that shows it. */
-    private fun startsAt(p: SlideParagraph) = p.number > 1 && p.startsList
 
     private fun text(run: SlideRun): String {
         val a = StringBuilder(" lang=\"en-US\"")
@@ -187,7 +201,9 @@ internal class SlideWriter(private val media: SlideMedia) {
         if (run.spacingPt != 0f) a.append(" spc=\"${(run.spacingPt * 100).toInt()}\"")
         if (run.vertical != 0) a.append(" baseline=\"${if (run.vertical > 0) 30000 else -25000}\"")
         val fonts = run.font?.let { f -> xmlEscape(f).let { "<a:latin typeface=\"$it\"/><a:cs typeface=\"$it\"/>" } }.orEmpty()
-        val link = run.link?.let { "<a:hlinkClick r:id=\"${relation("hyperlink", it, external = true)}\"/>" }.orEmpty()
+        // A link has the colour of the text and not that of the links in the theme.
+        val own = "<a:extLst><a:ext uri=\"{A12FA001-AC4F-418D-AE19-62706E023703}\"><ahyp:hlinkClr xmlns:ahyp=\"http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor\" val=\"tx\"/></a:ext></a:extLst>"
+        val link = run.link?.let { "<a:hlinkClick r:id=\"${relation("hyperlink", it, external = true)}\">${if (run.color != null) own else ""}</a:hlinkClick>" }.orEmpty()
         return "<a:rPr$a dirty=\"0\">${run.color?.let(::solid).orEmpty()}${run.highlight?.let { "<a:highlight>${color(it)}</a:highlight>" }.orEmpty()}$fonts$link</a:rPr>"
     }
 

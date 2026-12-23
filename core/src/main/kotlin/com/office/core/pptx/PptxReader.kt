@@ -10,6 +10,7 @@ import com.office.core.drawing.yes
 import com.office.core.xml.XmlElement
 import com.office.core.zip.ZipPackage
 import java.io.InputStream
+import java.util.IdentityHashMap
 
 /** Reads PowerPoint presentations: the slides with everything their layouts, masters and themes say about them. */
 object PptxReader {
@@ -43,6 +44,7 @@ private class SlideReader(private val pkg: ZipPackage) {
     private val parts = HashMap<String, Part?>()
     private val themes = HashMap<String?, Theme>()
     private val backdrops = HashMap<Any, Backdrop>()
+    private val signs = IdentityHashMap<XmlElement, SlideSign?>()
 
     private fun xml(path: String): XmlElement? = runCatching { pkg.xml(path) }.getOrNull()
 
@@ -118,6 +120,13 @@ private class SlideReader(private val pkg: ZipPackage) {
         var numbered = false
             private set
 
+        /** The picture of a bullet, which belongs to the part where [el] was found. */
+        private fun sign(el: XmlElement): SlideSign? = signs.getOrPut(el) {
+            val id = el.child("blip")?.let { it.attr("r:embed") ?: it.attr("embed") } ?: return@getOrPut null
+            val home = listOfNotNull(part, layout, master).firstOrNull { p -> p.root.descendants("buBlip").any { it === el } } ?: return@getOrPut null
+            picture(home.rels, id)?.let { (bytes, path) -> SlideSign(bytes, path) }
+        }
+
         fun background(): Fill? {
             val bg = part.root.path("cSld", "bg") ?: return null
             bg.child("bgPr")?.let { return looks.fill(it) }
@@ -175,7 +184,7 @@ private class SlideReader(private val pkg: ZipPackage) {
             val fit = bodyPr.firstNotNullOfOrNull { b -> b.elements.firstOrNull { it.localName.endsWith("Autofit") || it.localName == "spAutoFit" } }
             val reader = TextReader(
                 palette, number, link = { id -> part.rels[id]?.takeIf { it.external }?.target },
-                scale = fit?.takeIf { it.localName == "normAutofit" }?.share("fontScale") ?: 1f, lessSpace = fit?.share("lnSpcReduction") ?: 0f,
+                scale = fit?.takeIf { it.localName == "normAutofit" }?.share("fontScale") ?: 1f, lessSpace = fit?.share("lnSpcReduction") ?: 0f, picture = ::sign,
             )
             val texts = master?.root?.child("txStyles")
             val kind = above.lastOrNull()?.type ?: ph?.attr("type") ?: if (ph != null) "body" else null

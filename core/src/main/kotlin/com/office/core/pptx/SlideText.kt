@@ -17,11 +17,11 @@ internal class ParaProps(
     val align: String? = null, val left: Float? = null, val right: Float? = null, val indent: Float? = null, val rtl: Boolean? = null,
     val line: XmlElement? = null, val before: XmlElement? = null, val after: XmlElement? = null,
     val bullet: XmlElement? = null, val bulletFont: XmlElement? = null, val bulletColor: XmlElement? = null, val bulletSize: XmlElement? = null,
-    val tabs: XmlElement? = null,
+    val tabs: XmlElement? = null, val tabEvery: Float? = null,
 ) {
     fun over(b: ParaProps) = ParaProps(
         align ?: b.align, left ?: b.left, right ?: b.right, indent ?: b.indent, rtl ?: b.rtl, line ?: b.line, before ?: b.before, after ?: b.after,
-        bullet ?: b.bullet, bulletFont ?: b.bulletFont, bulletColor ?: b.bulletColor, bulletSize ?: b.bulletSize, tabs ?: b.tabs,
+        bullet ?: b.bullet, bulletFont ?: b.bulletFont, bulletColor ?: b.bulletColor, bulletSize ?: b.bulletSize, tabs ?: b.tabs, tabEvery ?: b.tabEvery,
     )
 
     companion object {
@@ -34,7 +34,7 @@ internal class ParaProps(
                 p.attr("algn"), points("marL"), points("marR"), points("indent"), p.attr("rtl")?.yes(),
                 p.child("lnSpc"), p.child("spcBef"), p.child("spcAft"),
                 p.elements.firstOrNull { it.localName in BULLETS }, p.elements.firstOrNull { it.localName == "buFont" || it.localName == "buFontTx" },
-                p.elements.firstOrNull { it.localName == "buClr" || it.localName == "buClrTx" }, p.elements.firstOrNull { it.localName.startsWith("buSz") }, p.child("tabLst"),
+                p.elements.firstOrNull { it.localName == "buClr" || it.localName == "buClrTx" }, p.elements.firstOrNull { it.localName.startsWith("buSz") }, p.child("tabLst"), points("defTabSz"),
             )
         }
 
@@ -107,6 +107,8 @@ internal class TextReader(
     private val palette: Palette, private val slideNumber: Int, private val link: (String) -> String? = { null },
     /** What the sizes and the space between lines are multiplied with, for text that was made smaller to fit. */
     private val scale: Float = 1f, private val lessSpace: Float = 0f,
+    /** The picture that this `buBlip` stands for. */
+    private val picture: (XmlElement) -> SlideSign? = { null },
 ) {
     /** A number of the slide was among the text. */
     var numbered = false
@@ -141,7 +143,8 @@ internal class TextReader(
         }
         val shown = runs.any { it.text.isNotBlank() }
         if (runs.isEmpty()) runs += run("", end, null)
-        val lead = runs.firstOrNull { it.text.isNotBlank() } ?: runs[0]
+        // Bullets look like the first letter behind them, even if that is a space.
+        val lead = runs.firstOrNull { it.text.isNotEmpty() } ?: runs[0]
         val height = (lead.sizePt ?: 18f) * 1.2f
 
         // --- the bullet or number
@@ -149,6 +152,7 @@ internal class TextReader(
         var kind: String? = null
         var number = 0
         var begins = false
+        var sign: SlideSign? = null
         val bullet = para.bullet
         when (bullet?.localName) {
             "buAutoNum" -> {
@@ -164,8 +168,7 @@ internal class TextReader(
                 }
             }
             "buChar" -> if (shown) marker = lead.copy(text = sign(bullet.attr("char").orEmpty(), para.bulletFont?.attr("typeface")))
-            // A picture as a bullet is small; a dot in its place says the same.
-            "buBlip" -> if (shown) marker = lead.copy(text = "•")
+            "buBlip" -> if (shown) { marker = lead.copy(text = "•"); sign = picture(bullet) }
         }
         // What stands between two numbers begins the count anew, except for what belongs to the first of them.
         for (i in counts.indices) if (i > level || i == level && kind == null && shown) counts[i] = null
@@ -179,7 +182,7 @@ internal class TextReader(
                     else -> null
                 }
             }
-            val face = para.bulletFont?.takeIf { it.localName == "buFont" }?.attr("typeface")?.let(palette.theme::font)?.takeIf { !it.isSymbols() }
+            val face = para.bulletFont?.takeIf { it.localName == "buFont" }?.attr("typeface")?.let(palette.theme::font)?.takeIf { !Symbols.isFont(it) }
             m.copy(color = color ?: m.color, sizePt = size ?: m.sizePt, font = face ?: m.font, underline = false, strike = false, link = null, vertical = 0, highlight = null, italic = m.italic && kind != null)
         }
 
@@ -202,6 +205,7 @@ internal class TextReader(
                 val at = t.attr("pos")?.toFloatOrNull()?.div(EMU_PER_POINT) ?: return@mapNotNull null
                 TabStop(at, when (t.attr("algn")) { "r" -> TabStop.Kind.RIGHT; "ctr" -> TabStop.Kind.CENTER; "dec" -> TabStop.Kind.DECIMAL; else -> TabStop.Kind.LEFT })
             }.sortedBy { it.at },
+            tabEvery = para.tabEvery,
         )
         val alignment = when (para.align) {
             "ctr" -> Alignment.CENTER
@@ -210,7 +214,7 @@ internal class TextReader(
             "l" -> if (rtl) Alignment.END else Alignment.START
             else -> Alignment.START
         }
-        return SlideParagraph(runs, level, marker, alignment, look, kind, number, begins)
+        return SlideParagraph(runs, level, marker, alignment, look, kind, number, begins, sign)
     }
 
     private fun percent(el: XmlElement?): Float? = el?.child("spcPct")?.attr("val")?.let { v -> if (v.endsWith("%")) v.dropLast(1).toFloatOrNull()?.div(100f) else v.toFloatOrNull()?.div(100000f) }
@@ -230,14 +234,11 @@ internal class TextReader(
     }
 
     companion object {
-        private fun String.isSymbols() = lowercase().let { "wingdings" in it || "webdings" in it || it == "symbol" || "monotype sorts" in it || "zapfdingbats" in it }
-
         /** The character of a bullet as one that every font has. */
         fun sign(char: String, font: String?): String {
             if (char.isEmpty()) return ""
-            if (font == null || !font.isSymbols()) return if (char[0] in '\uF000'..'\uF0FF') Symbols.show("Wingdings", "%X".format(char[0].code)).replace("□", "•") else char
-            val name = if ("wingdings" in font.lowercase()) font else if (font.equals("symbol", true)) font else "Wingdings"
-            return Symbols.show(name, "%X".format(char[0].code)).replace("□", if (char[0].code and 0xFF in 0x6F..0x72 || char[0].code and 0xFF == 0xA8) "□" else "•")
+            if (font == null || !Symbols.isFont(font)) return if (char[0] in '\uF000'..'\uF0FF') Symbols.show("Wingdings", "%X".format(char[0].code)).replace("□", "•") else char
+            return Symbols.show(font, "%X".format(char[0].code)).replace("□", if (char[0].code and 0xFF in 0x6F..0x72 || char[0].code and 0xFF == 0xA8) "□" else "•")
         }
 
         /** Number [n] the way lists of this [type] show it. */

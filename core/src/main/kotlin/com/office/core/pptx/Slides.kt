@@ -10,6 +10,7 @@ import com.office.core.text.ParaLook
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.roundToLong
 import kotlin.math.sin
 
 /** A place on a slide in EMUs (914400 per inch). What stands there is mirrored first and then turned clockwise around its middle, by [turned] degrees. */
@@ -41,7 +42,7 @@ data class Frame(
             cy = my + dx * sin(a) + dy * cos(a)
             turn += group.turned
         }
-        return Frame((cx - w / 2).toLong(), (cy - h / 2).toLong(), w.toLong(), h.toLong(), turn.mod(360f), flipH != group.flipH, flipV != group.flipV)
+        return Frame((cx - w / 2).roundToLong(), (cy - h / 2).roundToLong(), w.roundToLong(), h.roundToLong(), turn.mod(360f), flipH != group.flipH, flipV != group.flipV)
     }
 }
 
@@ -65,6 +66,12 @@ data class SlideRun(
     val spacingPt: Float = 0f,
 )
 
+/** A picture that stands in front of a paragraph as its bullet. */
+class SlideSign(val image: ByteArray, val path: String) {
+    override fun equals(other: Any?) = other is SlideSign && other.path == path && other.image.size == image.size
+    override fun hashCode() = path.hashCode()
+}
+
 data class SlideParagraph(
     val runs: List<SlideRun>,
     val level: Int = 0,
@@ -79,6 +86,8 @@ data class SlideParagraph(
     val number: Int = 0,
     /** The list does not go on from the paragraphs in front, it begins here. */
     val startsList: Boolean = false,
+    /** What is seen in place of the [marker], which has a dot for those who cannot show it. */
+    val sign: SlideSign? = null,
 ) {
     val text get() = runs.joinToString("") { it.text }
     val bullet: Boolean get() = marker != null
