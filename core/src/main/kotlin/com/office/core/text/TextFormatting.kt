@@ -20,6 +20,18 @@ data class RunLook(
     val hidden: Boolean = false,
 )
 
+/** A line on one side of a paragraph; null colour stands for the automatic one. Lengths are in points. */
+data class ParaBorder(val widthPt: Float, val color: Long?, val spacePt: Float = 1f)
+
+/** The lines around a paragraph. Paragraphs with the same ones share a box, with [between] separating them. */
+data class ParaBorders(
+    val top: ParaBorder? = null,
+    val bottom: ParaBorder? = null,
+    val left: ParaBorder? = null,
+    val right: ParaBorder? = null,
+    val between: ParaBorder? = null,
+)
+
 /** Paragraph layout once styles, list levels and direct formatting are combined. Lengths are in points. */
 data class ParaLook(
     val indentLeft: Float = 0f,
@@ -43,6 +55,7 @@ data class ParaLook(
     val keepNext: Boolean = false,
     /** ARGB background of the whole paragraph. */
     val fill: Long? = null,
+    val borders: ParaBorders? = null,
 )
 
 /** The marker of a list paragraph, e.g. "2.1" or "•", and its nesting level. */
@@ -54,6 +67,17 @@ interface TextFormatting {
     fun paraLook(paragraph: ParaAttrs): ParaLook
     /** One entry per paragraph: its list marker, or null when it has none or it cannot be computed. */
     fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?>
+
+    /** Whether the space below a paragraph and the one above the next add up; otherwise the larger of them counts. */
+    val addsSpace: Boolean get() = false
+
+    /** The space between two paragraphs, in points. */
+    fun spaceBetween(above: ParaLook, below: ParaLook): Float {
+        val same = above.styleId == below.styleId
+        val after = if (same && above.contextualSpacing) 0f else above.spaceAfter
+        val before = if (same && below.contextualSpacing) 0f else below.spaceBefore
+        return if (addsSpace) after + before else maxOf(after, before)
+    }
 
     /** The style that Word keeps for an empty paragraph: what is typed there looks like this. */
     fun markStyle(paragraph: ParaAttrs): CharStyle? = null

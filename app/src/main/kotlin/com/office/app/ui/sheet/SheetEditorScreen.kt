@@ -253,12 +253,15 @@ fun SheetEditorScreen(
                                         .onFailure { toast(context, context.getString(R.string.error_print)) }
                                 }
                             })
-                            vm.uri?.let { u ->
-                                DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                    menuOpen = false
-                                    shareUri(context, u, vm.mimeType, context.getString(R.string.action_share))
-                                })
-                            }
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
+                                menuOpen = false
+                                val file = vm.uri.takeIf { !vm.dirty && !vm.editing }
+                                scope.launch {
+                                    runCatching { file ?: Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled))) }
+                                        .onSuccess { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
+                                        .onFailure { toast(context, context.getString(R.string.error_save_failed)) }
+                                }
+                            })
                         }
                     }
                     com.office.app.ui.tabs.OpenFilesButton()

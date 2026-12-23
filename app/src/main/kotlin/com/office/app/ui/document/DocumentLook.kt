@@ -1,14 +1,19 @@
 package com.office.app.ui.document
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.sp
+import com.office.core.text.ParaBorder
 import com.office.core.text.RunLook
 
 /** Points on paper → sp on screen: an 11pt body is shown at the editor's base size. */
@@ -45,6 +50,39 @@ internal fun lookSpanStyle(look: RunLook, baseSp: Float, background: Color): Spa
         },
         fontFeatureSettings = if (look.smallCaps) "smcp" else null,
     )
+}
+
+/** Draws the backgrounds and the lines of paragraphs behind their text. */
+internal fun DrawScope.drawFrames(layout: TextLayoutResult, frames: List<RichTextTransformation.Framed>, ptPx: Float, page: Color, ink: Color) {
+    fun same(a: RichTextTransformation.Framed, b: RichTextTransformation.Framed) =
+        a.paragraph + 1 == b.paragraph && a.look.fill == b.look.fill && a.look.borders == b.look.borders && a.left == b.left
+    fun top(f: RichTextTransformation.Framed) = layout.getLineTop(layout.getLineForOffset(f.start))
+    fun bottom(f: RichTextTransformation.Framed) = layout.getLineBottom(layout.getLineForOffset(f.end))
+    val last = layout.layoutInput.text.length
+    var i = 0
+    while (i < frames.size) {
+        // Neighbours that look the same share one box.
+        var j = i
+        while (j + 1 < frames.size && same(frames[j], frames[j + 1])) j++
+        if (frames[j].end > last) return
+        val look = frames[i].look
+        val borders = look.borders
+        val left = frames[i].left.sp.toPx() - (borders?.left?.let { it.spacePt * ptPx } ?: 0f)
+        val right = layout.size.width + (borders?.right?.let { it.spacePt * ptPx } ?: 0f)
+        val y1 = top(frames[i]) - (borders?.top?.let { it.spacePt * ptPx } ?: 0f)
+        val y2 = bottom(frames[j]) + (borders?.bottom?.let { it.spacePt * ptPx } ?: 0f)
+        look.fill?.let { drawRect(Color(it), Offset(left, y1), Size(right - left, y2 - y1)) }
+        fun line(b: ParaBorder?, from: Offset, to: Offset) {
+            b ?: return
+            drawLine(b.color?.let { readableOn(Color(it), page) } ?: ink, from, to, (b.widthPt * ptPx).coerceIn(1f, 8f))
+        }
+        line(borders?.top, Offset(left, y1), Offset(right, y1))
+        line(borders?.bottom, Offset(left, y2), Offset(right, y2))
+        line(borders?.left, Offset(left, y1), Offset(left, y2))
+        line(borders?.right, Offset(right, y1), Offset(right, y2))
+        if (borders?.between != null) for (k in i + 1..j) top(frames[k]).let { y -> line(borders.between, Offset(left, y), Offset(right, y)) }
+        i = j + 1
+    }
 }
 
 /** The phone has no Word fonts: pick the closest generic family, or keep the app font for sans-serif. */

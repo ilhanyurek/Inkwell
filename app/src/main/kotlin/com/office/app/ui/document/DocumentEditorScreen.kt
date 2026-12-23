@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
@@ -72,18 +73,28 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -131,8 +142,6 @@ fun DocumentEditorScreen(
     draftKey: String? = null,
 ) {
     val vm: DocumentEditorViewModel = viewModel(key = "doc:$uri:$kind:$draftKey") { DocumentEditorViewModel(container, uri, info, kind, draftKey) }
-    com.office.app.ui.tabs.ReportTab(vm.fileName, vm.dirty)
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushDraft() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
@@ -161,6 +170,10 @@ fun DocumentEditorScreen(
         cellEdit = CellEdit(offset, r, c, androidx.compose.ui.text.input.TextFieldValue(text, androidx.compose.ui.text.TextRange(text.length)), text, cellGen)
     }
 
+    // What is typed into a cell reaches the table when the cell is left; until then the file has a change already.
+    val dirty = vm.dirty || cellEdit?.let { it.text.text != it.original } == true
+    com.office.app.ui.tabs.ReportTab(vm.fileName, dirty)
+
     /** Writes the typed text into the table, together with [reshape] (a change of its rows or columns), as one step. */
     fun commitCell(reshape: ((String) -> String)? = null) {
         val e = cellEdit ?: return
@@ -177,6 +190,11 @@ fun DocumentEditorScreen(
         cellEdit = null
         cellGen++
     }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { finishCell(); vm.flushDraft() }
+    // Also when the screen goes: to Home, to another open file, or because the phone is turned.
+    val leave by rememberUpdatedState(::finishCell)
+    DisposableEffect(Unit) { onDispose { leave() } }
 
     fun moveCell(delta: Int) {
         val e = cellEdit ?: return
@@ -235,7 +253,11 @@ fun DocumentEditorScreen(
         if (picked != null) vm.insertImage(picked) { e -> if (e != null) toast(context, context.getString(R.string.image_unsupported)) }
     }
 
-    com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
+    fun close() {
+        finishCell()
+        if (vm.dirty) showUnsaved = true else onClose()
+    }
+    com.office.app.ui.tabs.TabCloseRequests(::close)
     BackHandler(enabled = vm.dirty && !com.office.app.ui.tabs.inWorkspace()) { showUnsaved = true }
     // Back first ends the cell being edited (keeping what was typed).
     BackHandler(enabled = cellEdit != null) { finishCell() }
@@ -252,7 +274,7 @@ fun DocumentEditorScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                navigationIcon = { com.office.app.ui.tabs.EditorBack { if (vm.dirty) showUnsaved = true else onClose() } },
+                navigationIcon = { com.office.app.ui.tabs.EditorBack(::close) },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -262,22 +284,22 @@ fun DocumentEditorScreen(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (vm.dirty) {
+                        if (dirty) {
                             Spacer(Modifier.width(8.dp))
                             Box(Modifier.size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
                         }
                     }
                 },
                 actions = {
-                    IconButton(onClick = ::requestSave, enabled = !vm.saving && (vm.dirty || vm.uri == null || vm.isLegacy)) {
+                    IconButton(onClick = ::requestSave, enabled = !vm.saving && (dirty || vm.uri == null || vm.isLegacy)) {
                         Icon(Icons.Outlined.Save, contentDescription = stringResource(R.string.action_save))
                     }
                     Box {
-                        IconButton(onClick = { finishCell(); menuOpen = true }) {
+                        IconButton(onClick = { finishCell(); menuOpen = true }, modifier = Modifier.testTag("menu_more")) {
                             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.action_more))
                         }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.action_find_replace)) }, onClick = { menuOpen = false; showFind = true })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_find_replace)) }, onClick = { menuOpen = false; showFind = true }, modifier = Modifier.testTag("menu_find"))
                             if (vm.supportsBlockEditing) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.insert_table)) },
@@ -298,15 +320,19 @@ fun DocumentEditorScreen(
                                 menuOpen = false
                                 scope.launch {
                                     val name = vm.fileName ?: untitled
-                                    runCatching { vm.exportPdfToCache(name) }.onSuccess { printPdf(context, it, name) }
+                                    runCatching { printPdf(context, vm.exportPdfToCache(name), name) }
+                                        .onFailure { toast(context, context.getString(R.string.error_print)) }
                                 }
                             })
-                            vm.uri?.let { u ->
-                                DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                    menuOpen = false
-                                    shareUri(context, u, vm.mimeType, context.getString(R.string.action_share))
-                                })
-                            }
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
+                                menuOpen = false
+                                val file = vm.uri.takeIf { !vm.dirty }
+                                scope.launch {
+                                    runCatching { file ?: Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled))) }
+                                        .onSuccess { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
+                                        .onFailure { toast(context, saveFailedMsg) }
+                                }
+                            })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_document_info)) }, onClick = { menuOpen = false; showStats = true })
                         }
                     }
@@ -326,9 +352,12 @@ fun DocumentEditorScreen(
             val density = LocalDensity.current
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val viewport = maxHeight
+                val scroll = rememberScrollState()
+                var textLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                var textTop by remember { mutableIntStateOf(0) }
                 PaperTheme(enabled = settings.whitePaper && vm.supportsRichFormatting) {
                 Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).verticalScroll(rememberScrollState()),
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).verticalScroll(scroll),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     BoxWithConstraints(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
@@ -371,19 +400,30 @@ fun DocumentEditorScreen(
                         val transformation = remember(vm.model, baseSize, muted, accent, vm.embeds, chipBg, heights, vm.formatting, pageColor) {
                             RichTextTransformation(vm.model, baseSize, muted, accent, vm.embeds, labeler, chipBg, heights, vm.formatting, pageColor)
                         }
+                        LaunchedEffect(vm.reveals) {
+                            if (vm.reveals == 0) return@LaunchedEffect
+                            // The text may just have changed; its new layout is there with the next frame.
+                            withFrameNanos {}
+                            val l = textLayout ?: return@LaunchedEffect
+                            val at = transformation.placeOf(vm.value.selection.min).coerceIn(0, l.layoutInput.text.length)
+                            val line = l.getLineForOffset(at)
+                            val room = with(density) { viewport.toPx() }
+                            val top = textTop + with(density) { 18.dp.toPx() } + l.getLineTop(line)
+                            val height = l.getLineBottom(line) - l.getLineTop(line)
+                            if (top < scroll.value + height || top + 2 * height > scroll.value + room) scroll.animateScrollTo((top - room / 3).toInt().coerceAtLeast(0))
+                        }
                         val (headerItems, footerItems) = vm.headerFooter
                         Column {
                             headerItems?.let { items ->
                                 val block = remember(items, contentPx, measure) { measure.items(items, contentPx) }
                                 HeaderFooterBlock(block, inkColor.copy(alpha = 0.25f), ruleBelow = true, modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 14.dp).testTag("doc_header"))
                             }
-                            Box {
-                                var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                            Box(Modifier.onPlaced { textTop = it.positionInParent().y.toInt() }) {
                                 BasicTextField(
                                     value = vm.value,
                                     onValueChange = vm::onValueChange,
                                     visualTransformation = transformation,
-                                    onTextLayout = { layout = it },
+                                    onTextLayout = { textLayout = it },
                                     textStyle = MaterialTheme.typography.bodyLarge.copy(
                                         color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = baseSize,
@@ -400,11 +440,11 @@ fun DocumentEditorScreen(
                                                     color = MaterialTheme.colorScheme.outline,
                                                 )
                                             }
-                                            inner()
+                                            Box(Modifier.drawBehind { textLayout?.let { drawFrames(it, transformation.framed, measure.ptPx, pageColor, inkColor) } }) { inner() }
                                         }
                                     },
                                 )
-                                val l = layout
+                                val l = textLayout
                                 if (l != null) {
                                     var tables = 0
                                     var images = 0
@@ -538,7 +578,7 @@ fun DocumentEditorScreen(
     if (showUnsaved) {
         UnsavedChangesDialog(
             onSave = { showUnsaved = false; closeAfterSave = true; requestSave() },
-            onDiscard = { showUnsaved = false; vm.discardDraft(); onClose() },
+            onDiscard = { showUnsaved = false; cellEdit = null; vm.discardDraft(); onClose() },
             onDismiss = { showUnsaved = false },
         )
     }
@@ -621,11 +661,21 @@ private fun FindBar(vm: DocumentEditorViewModel, onClose: () -> Unit) {
     var showReplace by remember { mutableStateOf(false) }
     var index by remember { mutableIntStateOf(0) }
     val hits = remember(query, vm.model) { vm.model.findAll(query) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    fun show(found: List<IntRange>, i: Int) {
+        index = i
+        found.getOrNull(i)?.let(vm::select)
+    }
 
     fun go(delta: Int) {
-        if (hits.isEmpty()) return
-        index = ((index + delta) % hits.size + hits.size) % hits.size
-        vm.select(hits[index])
+        if (hits.isNotEmpty()) show(hits, (index.coerceAtMost(hits.lastIndex) + delta).mod(hits.size))
+    }
+
+    // The first place from the cursor on is shown as soon as something is typed.
+    LaunchedEffect(query) {
+        if (hits.isNotEmpty()) show(hits, hits.indexOfFirst { it.first >= vm.value.selection.min }.coerceAtLeast(0))
     }
 
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -633,14 +683,16 @@ private fun FindBar(vm: DocumentEditorViewModel, onClose: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it; index = 0 },
+                    onValueChange = { query = it },
                     placeholder = { Text(stringResource(R.string.find_hint)) },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions { go(1) },
+                    modifier = Modifier.weight(1f).focusRequester(focus).testTag("find_field"),
                     suffix = {
                         if (query.isNotEmpty()) {
                             Text(
-                                if (hits.isEmpty()) "0" else "${index + 1}/${hits.size}",
+                                if (hits.isEmpty()) "0" else "${index.coerceAtMost(hits.lastIndex) + 1}/${hits.size}",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -662,10 +714,11 @@ private fun FindBar(vm: DocumentEditorViewModel, onClose: () -> Unit) {
                     )
                     TextButton(
                         onClick = {
-                            if (hits.isNotEmpty()) {
-                                vm.select(hits[index.coerceIn(0, hits.lastIndex)])
-                                vm.replaceSelection(replacement)
-                            }
+                            val hit = hits[index.coerceAtMost(hits.lastIndex)]
+                            vm.select(hit)
+                            vm.replaceSelection(replacement)
+                            val rest = vm.model.findAll(query)
+                            show(rest, rest.indexOfFirst { it.first >= hit.first + replacement.length }.coerceAtLeast(0))
                         },
                         enabled = hits.isNotEmpty(),
                     ) { Text(stringResource(R.string.action_replace)) }
@@ -689,6 +742,7 @@ private fun FindBar(vm: DocumentEditorViewModel, onClose: () -> Unit) {
 private fun FormattingToolbar(vm: DocumentEditorViewModel, showFormatting: Boolean) {
     val style = vm.caretStyle
     val para = vm.caretParagraph
+    val alignment = vm.caretAlignment
     val rich = vm.supportsRichFormatting
     com.office.app.ui.design.FloatingBar(Modifier.navigationBarsPadding()) {
         Column {
@@ -701,23 +755,23 @@ private fun FormattingToolbar(vm: DocumentEditorViewModel, showFormatting: Boole
                 Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(end = 6.dp, top = 2.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ParagraphStyleMenu(current = para?.style ?: ParagraphStyle.NORMAL, onPick = vm::setParagraphStyle, rich = rich)
+                ParagraphStyleMenu(current = para?.style ?: ParagraphStyle.NORMAL, onPick = { vm.setParagraphStyle(it) }, rich = rich)
                 Divider()
-                ToggleTool(Icons.Default.FormatBold, R.string.format_bold, style.bold) { vm.toggleInline(InlineAttr.BOLD) }
-                ToggleTool(Icons.Default.FormatItalic, R.string.format_italic, style.italic) { vm.toggleInline(InlineAttr.ITALIC) }
-                if (rich) ToggleTool(Icons.Default.FormatUnderlined, R.string.format_underline, style.underline) { vm.toggleInline(InlineAttr.UNDERLINE) }
-                ToggleTool(Icons.Default.FormatStrikethrough, R.string.format_strike, style.strike) { vm.toggleInline(InlineAttr.STRIKE) }
+                ToggleTool(Icons.Default.FormatBold, R.string.format_bold, vm.shows(InlineAttr.BOLD)) { vm.toggleInline(InlineAttr.BOLD) }
+                ToggleTool(Icons.Default.FormatItalic, R.string.format_italic, vm.shows(InlineAttr.ITALIC)) { vm.toggleInline(InlineAttr.ITALIC) }
+                if (rich) ToggleTool(Icons.Default.FormatUnderlined, R.string.format_underline, vm.shows(InlineAttr.UNDERLINE)) { vm.toggleInline(InlineAttr.UNDERLINE) }
+                ToggleTool(Icons.Default.FormatStrikethrough, R.string.format_strike, vm.shows(InlineAttr.STRIKE)) { vm.toggleInline(InlineAttr.STRIKE) }
                 if (rich) FontSizeMenu(current = style.sizePt, onPick = vm::setFontSize)
                 Divider()
                 ToggleTool(Icons.AutoMirrored.Filled.FormatListBulleted, R.string.format_bullets, para?.list == ListType.BULLET) { vm.toggleList(ListType.BULLET) }
                 ToggleTool(Icons.Default.FormatListNumbered, R.string.format_numbered, para?.list == ListType.NUMBERED) { vm.toggleList(ListType.NUMBERED) }
-                ToggleTool(Icons.Default.FormatQuote, R.string.format_quote, para?.style == ParagraphStyle.QUOTE) { vm.setParagraphStyle(ParagraphStyle.QUOTE) }
+                ToggleTool(Icons.Default.FormatQuote, R.string.format_quote, para?.style == ParagraphStyle.QUOTE) { vm.setParagraphStyle(ParagraphStyle.QUOTE, toggle = true) }
                 if (rich) {
                     Divider()
-                    ToggleTool(Icons.AutoMirrored.Filled.FormatAlignLeft, R.string.align_left, para?.alignment == DocAlignment.START) { vm.setAlignment(DocAlignment.START) }
-                    ToggleTool(Icons.Default.FormatAlignCenter, R.string.align_center, para?.alignment == DocAlignment.CENTER) { vm.setAlignment(DocAlignment.CENTER) }
-                    ToggleTool(Icons.AutoMirrored.Filled.FormatAlignRight, R.string.align_right, para?.alignment == DocAlignment.END) { vm.setAlignment(DocAlignment.END) }
-                    ToggleTool(Icons.Default.FormatAlignJustify, R.string.align_justify, para?.alignment == DocAlignment.JUSTIFY) { vm.setAlignment(DocAlignment.JUSTIFY) }
+                    ToggleTool(Icons.AutoMirrored.Filled.FormatAlignLeft, R.string.align_left, alignment == DocAlignment.START) { vm.setAlignment(DocAlignment.START) }
+                    ToggleTool(Icons.Default.FormatAlignCenter, R.string.align_center, alignment == DocAlignment.CENTER) { vm.setAlignment(DocAlignment.CENTER) }
+                    ToggleTool(Icons.AutoMirrored.Filled.FormatAlignRight, R.string.align_right, alignment == DocAlignment.END) { vm.setAlignment(DocAlignment.END) }
+                    ToggleTool(Icons.Default.FormatAlignJustify, R.string.align_justify, alignment == DocAlignment.JUSTIFY) { vm.setAlignment(DocAlignment.JUSTIFY) }
                 }
                 Divider()
                 IconButton(onClick = vm::clearFormatting) {
@@ -789,8 +843,7 @@ private fun ParagraphStyleMenu(current: ParagraphStyle, onPick: (ParagraphStyle)
                     },
                     onClick = {
                         open = false
-                        // Picking the current style again would toggle it off; only apply real changes.
-                        if (style != current) onPick(if (style == ParagraphStyle.NORMAL) current else style)
+                        onPick(style)
                     },
                 )
             }

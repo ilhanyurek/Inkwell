@@ -125,9 +125,14 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
 
     private fun paragraphItems(doc: TextDocument, part: String?): List<LayoutItem> {
         val out = ArrayList<LayoutItem>()
-        for (p in doc.paragraphs) {
+        val looks = doc.paragraphs.map { formatting.paraLook(it.attrs()) }
+        for ((n, p) in doc.paragraphs.withIndex()) {
             val attrs = p.attrs()
-            val look = formatting.paraLook(attrs)
+            // The space between two paragraphs is that above the second one.
+            val look = looks[n].copy(
+                spaceBefore = looks.getOrNull(n - 1)?.let { formatting.spaceBetween(it, looks[n]) } ?: looks[n].spaceBefore,
+                spaceAfter = if (n < looks.lastIndex) 0f else looks[n].spaceAfter,
+            )
             val alignment = if (p.alignment != Alignment.START) p.alignment else look.alignment ?: Alignment.START
             val runs = ArrayList<LayoutRun>()
             for (r in p.runs) {

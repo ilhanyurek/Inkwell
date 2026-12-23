@@ -6,6 +6,8 @@ import com.office.core.text.InlineAttr
 import com.office.core.text.ListLabel
 import com.office.core.text.ListType
 import com.office.core.text.ParaAttrs
+import com.office.core.text.ParaBorder
+import com.office.core.text.ParaBorders
 import com.office.core.text.ParaLook
 import com.office.core.text.ParagraphStyle
 import com.office.core.text.ParagraphXml
@@ -15,6 +17,7 @@ import com.office.core.text.with
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import com.office.core.zip.ZipPackage
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Works out how text in a Word document really looks: document defaults, the paragraph style and the
@@ -35,6 +38,10 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private val mapped = HashMap<String, ParagraphStyle>()
     private val ownIds = HashMap<ParagraphStyle, String>()
     val numbering = DocxNumbering(pkg)
+
+    override val addsSpace: Boolean = runCatching {
+        on(pkg?.xml(DocxReader.part(pkg, "settings"))?.path("compat", "doNotUseHTMLParagraphAutoSpacing")) == true
+    }.getOrDefault(false)
 
     init {
         val root = runCatching { pkg?.xml(DocxReader.part(pkg, "styles")) }.getOrNull()
@@ -109,7 +116,8 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         el?.elements?.forEach { into[it.localName] = it }
     }
 
-    private val fragmentCache = HashMap<String, List<XmlElement>>()
+    // The editor and an export in the background may ask at the same time.
+    private val fragmentCache = ConcurrentHashMap<String, List<XmlElement>>()
 
     private fun fragments(xml: String?): List<XmlElement> {
         if (xml.isNullOrEmpty()) return emptyList()
@@ -129,7 +137,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
     // --- paragraphs -----------------------------------------------------------------------------
 
-    private val paraCache = HashMap<ParaAttrs, ParaLook>()
+    private val paraCache = ConcurrentHashMap<ParaAttrs, ParaLook>()
 
     override fun paraLook(paragraph: ParaAttrs): ParaLook = paraCache.getOrPut(paragraph) {
         val styleId = styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle
@@ -165,7 +173,19 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             rtl = on(props["bidi"]) == true,
             keepNext = on(props["keepNext"]) == true,
             fill = shade(props["shd"]),
+            borders = borders(props["pBdr"]),
         )
+    }
+
+    private fun borders(e: XmlElement?): ParaBorders? {
+        fun side(vararg names: String): ParaBorder? {
+            val b = names.firstNotNullOfOrNull { e?.child(it) } ?: return null
+            if (b.attr("val").let { it == null || it == "nil" || it == "none" }) return null
+            val width = (b.attr("sz")?.toFloatOrNull() ?: 4f) / 8f
+            val color = b.attr("color")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
+            return ParaBorder(width.coerceIn(0.25f, 6f), color, (b.attr("space")?.toFloatOrNull() ?: 0f).coerceIn(0f, 31f))
+        }
+        return ParaBorders(side("top"), side("bottom"), side("left", "start"), side("right", "end"), side("between")).takeIf { it != ParaBorders() }
     }
 
     /** [own] with the values of [below] that it does not give itself. */
@@ -237,7 +257,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
     // --- runs -----------------------------------------------------------------------------------
 
-    private val runCache = HashMap<Pair<String?, CharStyle>, RunLook>()
+    private val runCache = ConcurrentHashMap<Pair<String?, CharStyle>, RunLook>()
 
     override fun runLook(paragraph: ParaAttrs, style: CharStyle): RunLook {
         val styleId = styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle
@@ -300,6 +320,13 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         e?.attr("fill")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
 
     companion object {
+        /** How a document looks that is made here: with the styles [DocxWriter] gives it. */
+        fun ofNewDocument(): DocxFormatting {
+            val out = java.io.ByteArrayOutputStream()
+            DocxWriter.write(com.office.core.text.TextDocument.empty(), out)
+            return DocxFormatting(ZipPackage.read(out.toByteArray()))
+        }
+
         /** Size and boldness of the styles the editor adds to documents that lack them (see DocxWriter). */
         private val BUILTIN = mapOf(
             ParagraphStyle.TITLE to (26f to false),

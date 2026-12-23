@@ -186,7 +186,7 @@ class FileRepository(private val context: Context) {
     /** An address other apps can be given for [uri]: a kept copy is handed over from the exports folder. */
     fun shareable(uri: Uri): Uri {
         val copy = (if (grantEnded(uri)) copies.get(uri) else null) ?: return uri
-        val out = File(exportsDir(), copy.name.replace(Regex("[/\\\\:*?\"<>|\\u0000]"), "_"))
+        val out = exportFile(copy.name)
         return runCatching { copy.file.copyTo(out, overwrite = true); Uri.fromFile(out) }.getOrDefault(uri)
     }
 
@@ -277,6 +277,12 @@ class FileRepository(private val context: Context) {
     }
 
     fun exportsDir(): File = File(context.cacheDir, "exports").apply { mkdirs() }
+
+    /** A file to hand to other apps, named like the one it is made from; with [extension] in place of its own if given. */
+    fun exportFile(name: String, extension: String? = null): File {
+        val clean = name.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001F]"), "_").trim().take(120).ifEmpty { "Inkwell" }
+        return File(exportsDir(), if (extension == null) clean else clean.substringBeforeLast('.').ifEmpty { "Inkwell" } + "." + extension)
+    }
 
     fun takePersistablePermission(uri: Uri) {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION

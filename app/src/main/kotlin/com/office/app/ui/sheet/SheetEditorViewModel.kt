@@ -255,9 +255,12 @@ class SheetEditorViewModel(
                 changes++
                 // New sheets from a template keep the template's name.
                 if (fileName == null) fileName = draft.name.takeIf { draft.uri != null || !it.startsWith("Untitled.") }
+                recoverableDraft = null
+                loadState = LoadState.Ready
+            }.onFailure {
+                // The draft stays where it is; a file that is open already stays open.
+                loadState = if (uri == null) LoadState.Failed(it.message) else LoadState.Ready
             }
-            recoverableDraft = null
-            loadState = LoadState.Ready
         }
     }
 
@@ -1111,8 +1114,17 @@ class SheetEditorViewModel(
     }
 
     suspend fun exportPdfToCache(title: String): File {
-        val file = File(container.files.exportsDir(), "${title.substringBeforeLast('.').replace(Regex("[/\\\\:*?\"<>|\\u0000]"), "_")}.pdf")
+        val file = container.files.exportFile(title, "pdf")
         withContext(Dispatchers.IO) { file.outputStream() }.use { pdf(it) }
+        return file
+    }
+
+    /** What is on the screen as a file to share: also what has not been saved yet. */
+    suspend fun copyToShare(name: String): File {
+        if (editing) commitEdit(move = false)
+        val file = container.files.exportFile(name)
+        val bytes = serialize(kind)
+        withContext(Dispatchers.IO) { file.writeBytes(bytes) }
         return file
     }
 

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
@@ -48,6 +49,7 @@ import com.office.core.text.MarkdownCodec
 import com.office.core.text.ParagraphStyle
 import com.office.core.text.PlainTextCodec
 import com.office.core.text.RichText
+import com.office.core.text.RichTextHistory
 import com.office.core.text.has
 import com.office.core.text.with
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Locale
 
 class DocumentEditorViewModel(
     private val container: AppContainer,
@@ -105,27 +109,22 @@ class DocumentEditorViewModel(
 
     private val bitmaps = HashMap<Int, ImageBitmap?>()
 
-    /** The document's own fonts, colours, indents and list numbers, for display; null for plain rendering. */
-    var formatting by mutableStateOf<TextFormatting?>(null)
+    /** The document's own fonts, colours, indents and list numbers; null for text and Markdown. */
+    var formatting by mutableStateOf<TextFormatting?>(if (kind == FileKind.DOCUMENT) DocxFormatting.ofNewDocument() else null)
         private set
-    private var parsedFormatting: TextFormatting? = null
 
     /** Draws tables, headers and footers of a Word document as they are laid out in the file. */
     var layout by mutableStateOf<DocxLayout?>(null)
         private set
-    private var parsedLayout: DocxLayout? = null
 
     /** Header and footer of the first page, for display only. */
     var headerFooter by mutableStateOf<Pair<List<LayoutItem>?, List<LayoutItem>?>>(null to null)
         private set
-    private var parsedHeaderFooter: Pair<List<LayoutItem>?, List<LayoutItem>?> = null to null
 
     fun currentDocument(): TextDocument = model.toDocument(embeds = embeds)
 
-    private data class Snapshot(val model: RichText, val selection: TextRange)
-
-    private val undoStack = ArrayDeque<Snapshot>()
-    private val redoStack = ArrayDeque<Snapshot>()
+    private val undoStack = RichTextHistory<TextRange>()
+    private val redoStack = RichTextHistory<TextRange>()
     private var lastTypingAt = 0L
     var canUndo by mutableStateOf(false)
         private set
@@ -160,14 +159,14 @@ class DocumentEditorViewModel(
         settings = container.settings,
         key = draftKey ?: initialUri?.let(DraftStore::keyFor) ?: DraftStore.newKey(),
         describe = { Triple(uri, fileName ?: "Untitled.${kind.primaryExtension}", kind) },
-        writeDraft = { f -> f.writeBytes(withContext(Dispatchers.Default) { serialize() }) },
+        writeDraft = { f -> f.writeBytes(serialize()) },
         saveToFile = {
             val target = uri
             if (target == null || lossyImport || isLegacy) false
             else {
-                container.files.writeBytes(target, withContext(Dispatchers.Default) { serialize() })
-                dirty = false
-                true
+                val version = withContext(Dispatchers.Main) { changes }
+                container.files.writeBytes(target, serialize(extension = extensionOf(fileName)))
+                withContext(Dispatchers.Main) { if (version == changes) { dirty = false; true } else false }
             }
         },
     )
@@ -183,44 +182,56 @@ class DocumentEditorViewModel(
         }
     }
 
-    private fun parse(bytes: ByteArray): TextDocument = when (kind) {
-        FileKind.DOCUMENT -> if (OfficeReaders.isLegacy(bytes)) {
-            originalPackage = null
-            viewModelScope.launch { isLegacy = true }
-            OfficeReaders.document(bytes)
-        } else if (Rtf.isRtf(bytes)) {
-            originalPackage = null
-            parsedFormatting = null
-            parsedLayout = null
-            parsedHeaderFooter = null to null
-            viewModelScope.launch { isRtf = true }
-            Rtf.read(bytes)
-        } else ZipPackage.read(ByteArrayInputStream(bytes)).let { pkg ->
-            originalPackage = pkg
-            val odf = Odf.isOdf(pkg)
-            val f = if (odf) null else runCatching { DocxFormatting(pkg) }.getOrNull()
-            parsedFormatting = f
-            parsedLayout = f?.let { DocxLayout(pkg, it) }
-            parsedHeaderFooter = parsedLayout?.let { runCatching { it.headerFooter() }.getOrNull() } ?: (null to null)
-            viewModelScope.launch { isOdf = odf }
-            if (odf) OdtReader.read(pkg) else DocxReader.read(pkg)
+    private class Opened(
+        val doc: TextDocument,
+        val pkg: ZipPackage? = null,
+        val legacy: Boolean = false,
+        val odf: Boolean = false,
+        val rtf: Boolean = false,
+        val formatting: DocxFormatting? = null,
+        val layout: DocxLayout? = null,
+        val headerFooter: Pair<List<LayoutItem>?, List<LayoutItem>?> = null to null,
+        val format: TextFormat = TextFormat(),
+    )
+
+    private fun parse(bytes: ByteArray): Opened = when (kind) {
+        FileKind.DOCUMENT -> if (OfficeReaders.isLegacy(bytes)) Opened(OfficeReaders.document(bytes), legacy = true)
+        else if (Rtf.isRtf(bytes)) Opened(Rtf.read(bytes), rtf = true)
+        else {
+            val pkg = ZipPackage.read(ByteArrayInputStream(bytes))
+            if (Odf.isOdf(pkg)) Opened(OdtReader.read(pkg), pkg, odf = true)
+            else {
+                val look = runCatching { DocxFormatting(pkg) }.getOrNull()
+                val layout = look?.let { DocxLayout(pkg, it) }
+                Opened(
+                    DocxReader.read(pkg), pkg, formatting = look, layout = layout,
+                    headerFooter = layout?.let { runCatching { it.headerFooter() }.getOrNull() } ?: (null to null),
+                )
+            }
         }
         else -> {
             val (text, format) = TextFormat.read(bytes)
-            textFormat = format
-            if (kind == FileKind.MARKDOWN) MarkdownCodec.read(text) else PlainTextCodec.read(text)
+            Opened(if (kind == FileKind.MARKDOWN) MarkdownCodec.read(text) else PlainTextCodec.read(text), format = format)
         }
     }
 
-    private fun apply(doc: TextDocument) {
-        model = RichText.fromDocument(doc)
-        lossyImport = doc.lossyImport
+    private fun apply(file: Opened) {
+        model = RichText.fromDocument(file.doc)
+        lossyImport = file.doc.lossyImport
+        originalPackage = file.pkg
+        textFormat = file.format
+        isLegacy = file.legacy
+        isOdf = file.odf
+        isRtf = file.rtf
         bitmaps.clear()
-        formatting = if (kind == FileKind.DOCUMENT && originalPackage != null) parsedFormatting else null
-        layout = if (formatting != null) parsedLayout else null
-        headerFooter = if (formatting != null) parsedHeaderFooter else (null to null)
-        embeds = doc.embeds
+        // Other formats look the way new Word documents do.
+        if (file.formatting != null) formatting = file.formatting
+        layout = file.layout
+        headerFooter = file.headerFooter
+        embeds = file.doc.embeds
         value = TextFieldValue(model.text, TextRange(0))
+        pendingStyle = null
+        undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
     }
 
     private fun load(uri: Uri) {
@@ -229,8 +240,8 @@ class DocumentEditorViewModel(
             runCatching {
                 val bytes = container.files.readBytes(uri)
                 withContext(Dispatchers.Default) { parse(bytes) }
-            }.onSuccess { doc ->
-                apply(doc)
+            }.onSuccess { file ->
+                apply(file)
                 recoverableDraft = container.drafts.get(autosaver.key)
                 loadState = LoadState.Ready
             }.onFailure {
@@ -247,16 +258,21 @@ class DocumentEditorViewModel(
     private fun restore(draft: Draft) {
         startLoading {
             loadState = LoadState.Loading
-            runCatching { withContext(Dispatchers.IO) { parse(draft.file.readBytes()) } }
-                .onSuccess { doc ->
-                    apply(doc)
-                    undoStack.clear(); redoStack.clear(); canUndo = false; canRedo = false
-                    dirty = true
-                    // New documents from a template keep the template's name.
-                    if (fileName == null) fileName = draft.name.takeIf { draft.uri != null || !it.startsWith("Untitled.") }
-                }
-            recoverableDraft = null
-            loadState = LoadState.Ready
+            // The draft of a .doc file is a .docx one, but the file itself still must not be written to.
+            val legacy = isLegacy
+            runCatching { withContext(Dispatchers.IO) { parse(draft.file.readBytes()) } }.onSuccess { file ->
+                apply(file)
+                if (draft.uri != null) isLegacy = legacy
+                dirty = true
+                changes++
+                // New documents from a template keep the template's name.
+                if (fileName == null) fileName = draft.name.takeIf { draft.uri != null || !it.startsWith("Untitled.") }
+                recoverableDraft = null
+                loadState = LoadState.Ready
+            }.onFailure {
+                // The draft stays where it is; a file that is open already stays open.
+                loadState = if (uri == null) LoadState.Failed(it.message) else LoadState.Ready
+            }
         }
     }
 
@@ -270,7 +286,11 @@ class DocumentEditorViewModel(
         container.appScope.launch { autosaver.flush() }
     }
 
+    /** Counts changes, so that one made while the file is being written is not taken for a saved one. */
+    private var changes = 0
+
     private fun markDirty() {
+        changes++
         dirty = true
         autosaver.changed()
     }
@@ -288,20 +308,51 @@ class DocumentEditorViewModel(
             value = new
             return
         }
-        val typing = pendingStyle ?: if (old.selection.collapsed) model.typingStyleAt(old.selection.start)
+        val typing = pendingStyle ?: if (old.selection.collapsed) model.typingStyleAt(old.selection.start, formatting)
         else model.styleAt(old.selection.min).forTyping
-        val next = model.applyEdit(new.text, typing)
+        val cursor = new.selection.end
+        val change = model.changeTo(new.text, cursor)
+        val visible = if (old.selection.collapsed) visibleInstead(change, old.selection.start) else change.start
+        val next = when {
+            visible == change.start -> model.applyEdit(new.text, typing, cursor)
+            // There is nothing but marks that nobody sees between here and the edge of the text.
+            visible < 0 -> model
+            else -> model.applyEdit(model.text.removeRange(visible, visible + 1), typing, visible)
+        }
+        if (next == model) { value = old.copy(composition = null); return }
         val now = System.currentTimeMillis()
         if (now - lastTypingAt > 900) pushUndo()
         lastTypingAt = now
+        val before = model.text.length
         model = next
-        value = if (next.text == new.text) new else TextFieldValue(next.text, old.selection)
+        value = when {
+            next.text == new.text -> new
+            // It was taken as a command, such as the end of a list.
+            next.text.length == before -> TextFieldValue(next.text, old.selection)
+            visible != change.start -> TextFieldValue(next.text, TextRange(visible))
+            else -> TextFieldValue(next.text, TextRange((change.end + next.text.length - before).coerceIn(0, next.text.length)))
+        }
         markDirty()
     }
 
+    /** Whether the character at [offset] is a mark that nobody sees, such as the start of a bookmark. */
+    private fun unseen(offset: Int): Boolean {
+        val style = model.styles.getOrNull(offset) ?: return false
+        style.embedId?.let { return embeds[it]?.label == DocxReader.MARKER_LABEL }
+        return style.extraXml?.contains("vanish") == true && formatting?.runLook(model.paras[model.lineIndexAt(offset)], style)?.hidden == true
+    }
+
+    /** Backspace and Delete take the next character that can be seen: its place, or -1 when there is none. */
+    private fun visibleInstead(change: RichText.Change, cursor: Int): Int {
+        if (change.inserted.isNotEmpty() || change.end - change.start != 1 || !unseen(change.start)) return change.start
+        val step = if (cursor > change.start) -1 else 1
+        var i = change.start + step
+        while (unseen(i)) i += step
+        return if (i in model.text.indices) i else -1
+    }
+
     private fun pushUndo() {
-        undoStack.addLast(Snapshot(model, value.selection))
-        if (undoStack.size > 200) undoStack.removeFirst()
+        undoStack.push(model, value.selection)
         redoStack.clear()
         canUndo = true
         canRedo = false
@@ -316,25 +367,19 @@ class DocumentEditorViewModel(
         markDirty()
     }
 
-    fun undo() {
-        val snap = undoStack.removeLastOrNull() ?: return
-        redoStack.addLast(Snapshot(model, value.selection))
-        model = snap.model
-        value = TextFieldValue(snap.model.text, snap.selection)
-        markDirty()
-        canUndo = undoStack.isNotEmpty()
-        canRedo = true
-        lastTypingAt = 0
-    }
+    fun undo() = step(undoStack, redoStack)
 
-    fun redo() {
-        val snap = redoStack.removeLastOrNull() ?: return
-        undoStack.addLast(Snapshot(model, value.selection))
-        model = snap.model
-        value = TextFieldValue(snap.model.text, snap.selection)
+    fun redo() = step(redoStack, undoStack)
+
+    private fun step(from: RichTextHistory<TextRange>, to: RichTextHistory<TextRange>) {
+        val (then, selection) = from.pop() ?: return
+        to.push(model, value.selection)
+        model = then
+        value = TextFieldValue(then.text, selection)
+        pendingStyle = null
         markDirty()
-        canUndo = true
-        canRedo = redoStack.isNotEmpty()
+        canUndo = !undoStack.isEmpty
+        canRedo = !redoStack.isEmpty
         lastTypingAt = 0
     }
 
@@ -436,24 +481,45 @@ class DocumentEditorViewModel(
         get() {
             pendingStyle?.let { return it }
             val sel = value.selection
-            return if (sel.collapsed) model.typingStyleAt(sel.start) else model.styleAt(sel.min)
+            if (sel.collapsed) return model.typingStyleAt(sel.start, formatting)
+            val first = (sel.min until sel.max).firstOrNull { model.text[it] != '\n' && model.styles[it].embedId == null }
+            return model.styleAt(first ?: sel.min).forTyping
         }
 
-    val caretParagraph get() = model.paras.getOrNull(model.lineIndexAt(value.selection.start))
+    val caretParagraph get() = model.paras.getOrNull(model.lineIndexAt(value.selection.min))
+
+    /** What the styles of a Word document say can be switched off in its text; other formats have no way to write that. */
+    private val rules get() = formatting.takeIf { !isOdf && !isRtf }
+
+    /** Whether the text at the caret looks like this, be it by itself or by the style of its paragraph. */
+    fun shows(attr: InlineAttr): Boolean {
+        val style = caretStyle
+        val paragraph = caretParagraph ?: return style.has(attr)
+        return rules?.shows(paragraph, style, attr) ?: style.has(attr)
+    }
+
+    val caretAlignment: Alignment
+        get() {
+            val paragraph = caretParagraph ?: return Alignment.START
+            return if (paragraph.alignment != Alignment.START) paragraph.alignment else formatting?.paraLook(paragraph)?.alignment ?: Alignment.START
+        }
 
     fun toggleInline(attr: InlineAttr) {
         val sel = value.selection
         if (sel.collapsed) {
             val current = caretStyle
-            pendingStyle = current.with(attr, !current.has(attr))
+            val on = !shows(attr)
+            val paragraph = caretParagraph
+            pendingStyle = if (paragraph == null) current.with(attr, on) else rules?.switched(paragraph, current, attr, on) ?: current.with(attr, on)
         } else {
-            commit(model.toggleInline(sel.min, sel.max, attr))
+            commit(model.toggleInline(sel.min, sel.max, attr, rules))
         }
     }
 
-    fun setParagraphStyle(style: ParagraphStyle) {
+    /** Gives the paragraphs this style; with [toggle] they go back to body text when they have it already. */
+    fun setParagraphStyle(style: ParagraphStyle, toggle: Boolean = false) {
         val sel = value.selection
-        commit(model.setParagraphStyle(sel.min, sel.max, style))
+        commit(model.setParagraphStyle(sel.min, sel.max, style, toggle))
     }
 
     fun toggleList(type: ListType) {
@@ -463,7 +529,7 @@ class DocumentEditorViewModel(
 
     fun setAlignment(alignment: Alignment) {
         val sel = value.selection
-        commit(model.setAlignment(sel.min, sel.max, alignment))
+        commit(model.setAlignment(sel.min, sel.max, alignment, rules))
     }
 
     fun setFontSize(sizePt: Float?) {
@@ -477,16 +543,22 @@ class DocumentEditorViewModel(
         if (sel.collapsed) {
             pendingStyle = CharStyle.PLAIN
             val line = model.lineIndexAt(sel.start)
-            commit(model.withParas(line..line) { com.office.core.text.ParaAttrs() })
+            commit(model.withParas(line..line) { it.cleared() })
         } else {
-            commit(model.clearFormatting(sel.min, sel.max).withParas(model.paragraphsIn(sel.min, sel.max)) { com.office.core.text.ParaAttrs() })
+            commit(model.clearFormatting(sel.min, sel.max).withParas(model.paragraphsIn(sel.min, sel.max)) { it.cleared() })
         }
     }
 
     // --- find & replace ------------------------------------------------------------------
 
+    /** Counts the selections made for the user, who has to see them. */
+    var reveals by mutableIntStateOf(0)
+        private set
+
     fun select(range: IntRange) {
-        value = value.copy(selection = TextRange(range.first, range.last + 1))
+        value = TextFieldValue(value.text, TextRange(range.first, range.last + 1))
+        pendingStyle = null
+        reveals++
     }
 
     fun replaceSelection(replacement: String) {
@@ -511,14 +583,22 @@ class DocumentEditorViewModel(
         return "$stem.${if (isOdf) "odt" else if (isRtf) "rtf" else kind.primaryExtension}"
     }
 
-    private fun serialize(targetKind: FileKind = kind): ByteArray {
-        val doc = currentDocument()
-        return when (targetKind) {
-            FileKind.DOCUMENT -> if (isRtf) Rtf.write(doc) else ByteArrayOutputStream().also {
-                if (isOdf) OdtWriter.write(doc, it, originalPackage) else DocxWriter.write(doc, it, originalPackage)
-            }.toByteArray()
-            FileKind.MARKDOWN -> MarkdownCodec.write(doc, textFormat)
-            else -> PlainTextCodec.write(doc, textFormat)
+    private fun extensionOf(name: String?): String? = name?.substringAfterLast('.', "")?.lowercase()
+
+    /** The file as it is to be written. What goes into it is taken in one moment, however long the writing lasts. */
+    private suspend fun serialize(extension: String? = null): ByteArray {
+        val (text, parts) = withContext(Dispatchers.Main.immediate) { model to embeds }
+        return withContext(Dispatchers.Default) {
+            val doc = text.toDocument(embeds = parts)
+            when {
+                kind == FileKind.MARKDOWN -> MarkdownCodec.write(doc, textFormat)
+                kind != FileKind.DOCUMENT -> PlainTextCodec.write(doc, textFormat)
+                isRtf -> Rtf.write(doc)
+                else -> ByteArrayOutputStream().also {
+                    if (isOdf) OdtWriter.write(doc, it, originalPackage)
+                    else DocxWriter.write(doc, it, originalPackage, extension?.takeIf { e -> e in WORD }, Locale.getDefault().toLanguageTag())
+                }.toByteArray()
+            }
         }
     }
 
@@ -531,23 +611,28 @@ class DocumentEditorViewModel(
     fun saveTo(target: Uri, onDone: (Throwable?) -> Unit) {
         viewModelScope.launch {
             saving = true
+            val version = changes
             val result = runCatching {
-                val bytes = withContext(Dispatchers.Default) { serialize() }
-                container.files.writeBytes(target, bytes)
+                val name = if (target == uri) fileName else runCatching { container.files.info(target).name }.getOrNull()
+                container.files.writeBytes(target, serialize(extensionOf(name)))
             }
             saving = false
             result.onSuccess {
                 if (uri != target) {
                     uri = target
                     container.files.takePersistablePermission(target)
-                    val info = container.files.info(target)
-                    fileName = info.name
-                    container.recents.record(info.copy(kind = kind))
+                    runCatching { container.files.info(target) }.onSuccess { info ->
+                        fileName = info.name
+                        container.recents.record(info.copy(kind = kind))
+                    }
                 }
-                dirty = false
                 lossyImport = false
                 if (isLegacy && target != initialLegacyUri) isLegacy = false
-                autosaver.discard()
+                // What was changed while the file was being written is still to be saved.
+                if (version == changes) {
+                    dirty = false
+                    autosaver.discard()
+                }
             }
             onDone(result.exceptionOrNull())
         }
@@ -555,25 +640,34 @@ class DocumentEditorViewModel(
 
     fun exportPdf(target: Uri, title: String, onDone: (Throwable?) -> Unit) {
         viewModelScope.launch {
-            val result = runCatching {
-                val bytes = withContext(Dispatchers.Default) {
-                    ByteArrayOutputStream().also { PdfExporter.document(currentDocument(), title, it) }.toByteArray()
-                }
-                container.files.writeBytes(target, bytes)
-            }
-            onDone(result.exceptionOrNull())
+            onDone(runCatching { container.files.writeFile(target, exportPdfToCache(title)) }.exceptionOrNull())
         }
     }
 
-    suspend fun exportPdfToCache(title: String): java.io.File = withContext(Dispatchers.Default) {
-        val file = java.io.File(container.files.exportsDir(), "${title.substringBeforeLast('.')}.pdf")
-        file.outputStream().use { PdfExporter.document(currentDocument(), title, it) }
-        file
+    suspend fun exportPdfToCache(title: String): File {
+        val file = container.files.exportFile(title, "pdf")
+        val (text, parts) = withContext(Dispatchers.Main.immediate) { model to embeds }
+        withContext(Dispatchers.Default) {
+            file.outputStream().use { PdfExporter.document(text.toDocument(embeds = parts), title, it) }
+        }
+        return file
+    }
+
+    /** What is on the screen as a file to share: also what has not been saved yet. */
+    suspend fun copyToShare(name: String): File {
+        val file = container.files.exportFile(name)
+        val bytes = serialize(extensionOf(name))
+        withContext(Dispatchers.IO) { file.writeBytes(bytes) }
+        return file
     }
 
     val stats: Triple<Int, Int, Int>
         get() {
             val doc = currentDocument()
-            return Triple(doc.wordCount, doc.characterCount, doc.paragraphs.count { it.text.isNotBlank() })
+            return Triple(doc.wordCount, doc.characterCount, doc.paragraphCount)
         }
+
+    private companion object {
+        val WORD = setOf("docx", "docm", "dotx", "dotm")
+    }
 }

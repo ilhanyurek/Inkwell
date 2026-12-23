@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -140,6 +141,14 @@ internal class LayoutMeasure(
         return MeasuredBlock(width, y, ops, text.toString().trimEnd())
     }
 
+    /** Text without a colour of its own is light on a dark cell and dark on a light one. */
+    private fun ink(background: Color): Color = when {
+        background == page || background == Color.Unspecified -> textColor
+        background.luminance() < 0.25f -> Color(0xFFF7F8F8)
+        background.luminance() > 0.5f -> Color(0xFF1B1C1E)
+        else -> readableOn(textColor, background)
+    }
+
     private fun paragraph(p: LayoutItem.Para, width: Float, background: Color): TextLayoutResult {
         val annotated: AnnotatedString = buildAnnotatedString {
             if (p.runs.isEmpty()) append("​")
@@ -147,7 +156,7 @@ internal class LayoutMeasure(
         }
         val emptySize = (p.emptySizePt / 11f * baseSp).coerceIn(7f, 40f).sp
         val style = TextStyle(
-            color = textColor,
+            color = ink(background),
             fontSize = if (p.runs.isEmpty()) emptySize else baseSp.sp,
             textAlign = when (p.alignment) {
                 Alignment.CENTER -> TextAlign.Center
@@ -242,7 +251,7 @@ internal class LayoutMeasure(
     private fun cellStyle(cell: com.office.core.docx.LayoutCell, fallback: com.office.core.text.RunLook? = null): TextStyle {
         val para = cell.items.firstOrNull { it is LayoutItem.Para } as? LayoutItem.Para
         val bg = cell.fill?.let { Color(it) } ?: page
-        val base = TextStyle(color = textColor, fontSize = baseSp.sp)
+        val base = TextStyle(color = ink(bg), fontSize = baseSp.sp)
         val look = para?.runs?.firstOrNull()?.look ?: fallback
         val styled = if (look != null) base.merge(lookSpanStyle(look, baseSp, bg)) else base
         return styled.copy(
