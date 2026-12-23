@@ -5,6 +5,7 @@ import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlWriter
 import com.office.core.xml.withChildren
 import com.office.core.xml.xmlEscape
+import com.office.core.zip.PackageEdit
 import com.office.core.zip.ZipPackage
 import java.io.ByteArrayOutputStream
 
@@ -113,6 +114,12 @@ object PptxSlides {
     }
 
     fun count(pkg: ZipPackage): Int = Doc(pkg).ids.size
+
+    /** [pkg] as a file with this [extension] has to be: a template or a slide show saved as .pptx becomes an ordinary presentation. */
+    fun fitted(pkg: ZipPackage, extension: String?): ZipPackage {
+        val main = pkg.relationships("").values.firstOrNull { it.type.endsWith("/officeDocument") }?.target ?: return pkg
+        return ZipPackage(PackageEdit(pkg).also { it.fit(main, extension) }.entries().toMap())
+    }
 
     /** Moves slide [from] to position [to]. */
     fun move(pkg: ZipPackage, from: Int, to: Int): ZipPackage {

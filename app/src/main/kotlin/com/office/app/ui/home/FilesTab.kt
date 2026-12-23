@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.outlined.AddToDrive
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -89,7 +91,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.office.app.data.DeviceDocuments
+import com.office.app.data.GoogleDrive
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
 import com.office.app.ui.common.formatRelative
@@ -131,6 +135,7 @@ fun FilesTab(
     onOpenFolder: (Uri, String) -> Unit,
     onOpenFile: () -> Unit,
     onPrivate: () -> Unit = {},
+    onDrive: () -> Unit = {},
     askFindFiles: Boolean = false,
     onAskHandled: () -> Unit = {},
 ) {
@@ -152,6 +157,7 @@ fun FilesTab(
         if (tree != null) scope.launch { container.folders.add(tree) }
     }
     val requestAccess = rememberFindFilesRequest(container)
+    val driveInstalled = remember { GoogleDrive.installed(context) }
 
     // Back in the app: files may have been downloaded, or the access changed in Android's settings.
     LifecycleResumeEffect(Unit) {
@@ -275,7 +281,8 @@ fun FilesTab(
                 items(folders, key = { "f$it" }) { uri ->
                     FolderLine(container, uri, onOpenFolder)
                 }
-                item(key = "private") { PrivateLine(onPrivate) }
+                if (driveInstalled) item(key = "drive") { PlaceLine(Icons.Outlined.AddToDrive, GoogleDrive.NAME, stringResource(R.string.drive_desc), "files_drive", onDrive) }
+                item(key = "private") { PlaceLine(Icons.Outlined.Lock, stringResource(R.string.private_files), stringResource(R.string.private_files_desc), "files_private", onPrivate) }
             }
             item(key = "columns") { ColumnHeader(sort, descending, onSort) }
             if (recents != null && files.isEmpty() && !searchingPhone) {
@@ -374,7 +381,7 @@ private fun SortHeading(column: FilesSort, sort: FilesSort, descending: Boolean,
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
+fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
     val context = LocalContext.current
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     val color = LocalKindColors.current.of(file.kind)
@@ -441,7 +448,7 @@ private fun FolderLine(container: AppContainer, uri: Uri, onOpenFolder: (Uri, St
         Modifier
             .fillMaxWidth()
             .combinedClickableFolder(onClick = { onOpenFolder(uri, name) }, onLongClick = { menu = true })
-            .padding(start = 20.dp, end = 8.dp)
+            .padding(horizontal = 20.dp)
             .heightIn(min = 52.dp)
             .rowDivider(divider),
         verticalAlignment = Alignment.CenterVertically,
@@ -460,31 +467,31 @@ private fun FolderLine(container: AppContainer, uri: Uri, onOpenFolder: (Uri, St
                 )
             }
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.offset(x = 8.dp))
     }
 }
 
-/** The private folder: files kept only inside the app, behind the app lock. */
+/** A place with a page of its own, such as the private folder. */
 @Composable
-private fun PrivateLine(onClick: () -> Unit) {
+private fun PlaceLine(icon: ImageVector, title: String, desc: String, tag: String, onClick: () -> Unit) {
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(start = 20.dp, end = 8.dp)
+            .padding(horizontal = 20.dp)
             .heightIn(min = 52.dp)
             .rowDivider(divider)
-            .testTag("files_private"),
+            .testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.private_files), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
-            Text(stringResource(R.string.private_files_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium))
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.offset(x = 8.dp))
     }
 }
 
@@ -573,7 +580,9 @@ fun fileLocation(context: Context, uri: Uri): String = runCatching {
         "file" -> uri.path?.let { File(it).parentFile?.name }.orEmpty()
         "content" -> {
             val authority = uri.authority.orEmpty()
-            if (authority == "com.android.externalstorage.documents" && DocumentsContract.isDocumentUri(context, uri)) {
+            if (GoogleDrive.isFrom(uri)) {
+                GoogleDrive.NAME
+            } else if (authority == "com.android.externalstorage.documents" && DocumentsContract.isDocumentUri(context, uri)) {
                 // "primary:Download/Invoices/x.pdf" -> "Download/Invoices"
                 DocumentsContract.getDocumentId(uri).substringAfter(':').substringBeforeLast('/', "")
             } else {

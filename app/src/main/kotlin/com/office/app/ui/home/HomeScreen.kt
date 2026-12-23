@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.AddToDrive
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.ManageSearch
 import androidx.compose.material.icons.outlined.Settings
@@ -99,6 +100,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.Draft
+import com.office.app.data.GoogleDrive
 import com.office.app.data.Note
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
@@ -107,6 +109,8 @@ import com.office.app.ui.common.formatRelative
 import com.office.app.ui.common.formatSize
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.design.CardDivider
 import com.office.app.ui.design.CardGroup
 import com.office.app.ui.design.CardRadius
@@ -140,6 +144,7 @@ fun HomeScreen(
     onOpenDraft: (String) -> Unit = {},
     onOpenFolder: (Uri, String) -> Unit = { _, _ -> },
     onPrivate: () -> Unit = {},
+    onDrive: () -> Unit = {},
     onTool: (ToolId) -> Unit = {},
     onOpenTabs: () -> Unit = {},
     onTour: () -> Unit = {},
@@ -212,6 +217,7 @@ fun HomeScreen(
                         onTemplates = onTemplates,
                         onNewNote = { newNote = true },
                         onOpenNote = onOpenNote,
+                        onDrive = onDrive,
                     )
                     ShellTab.FILES -> FilesTab(
                         container = container,
@@ -219,6 +225,7 @@ fun HomeScreen(
                         onOpenFolder = onOpenFolder,
                         onOpenFile = openFile,
                         onPrivate = onPrivate,
+                        onDrive = onDrive,
                         askFindFiles = askFindFiles,
                         onAskHandled = { askFindFiles = false },
                     )
@@ -261,9 +268,11 @@ private fun HomeTab(
     onTemplates: () -> Unit,
     onNewNote: () -> Unit,
     onOpenNote: (String) -> Unit,
+    onDrive: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val driveInstalled = remember { GoogleDrive.installed(context) }
     val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
     val allDrafts by container.drafts.drafts.collectAsStateWithLifecycle()
     // Private files are only named behind their own door.
@@ -277,7 +286,7 @@ private fun HomeTab(
         mergeInputs = emptyList()
         if (out != null && inputs.size >= 2) {
             scope.launch {
-                val result = PdfTools.merge(context, inputs, out)
+                val result = PdfTools.merge(container.files, inputs, out)
                 if (result.isSuccess) onOpen(out) else toast(context, context.getString(R.string.error_pdf_merge))
             }
         }
@@ -340,6 +349,7 @@ private fun HomeTab(
                     onOpenFile = onOpenFile,
                     onTab = onTab,
                     onTour = onTour,
+                    onDrive = onDrive,
                 )
             }
             return@LazyColumn
@@ -351,6 +361,7 @@ private fun HomeTab(
             ) {
                 QuickAction(Icons.Outlined.DocumentScanner, stringResource(R.string.quick_scan), "quick_scan") { onTool(ToolId.SCAN) }
                 QuickAction(Icons.Outlined.Draw, stringResource(R.string.note_handwritten), "quick_note") { onNewNote() }
+                if (driveInstalled) QuickAction(Icons.Outlined.AddToDrive, GoogleDrive.NAME, "quick_drive") { onDrive() }
                 QuickAction(Icons.Outlined.AutoAwesomeMosaic, stringResource(R.string.templates_title), "quick_templates") { onTemplates() }
                 QuickAction(Icons.Outlined.ManageSearch, stringResource(R.string.quick_find_files), "quick_find") { onFindFiles() }
                 QuickAction(Icons.Outlined.FolderOpen, stringResource(R.string.action_open_file), "quick_open") { onOpenFile() }
@@ -534,7 +545,14 @@ fun FileMenuHost(
     // Files found on the phone are not just entries of a list: they can be deleted instead.
     val removeLabel = stringResource(if (onDevice) R.string.action_delete else R.string.action_remove_from_list)
     val pin = { scope.launch { container.recents.setPinned(file, !file.pinned) }; Unit }
-    val share = { shareUri(context, file.uri, file.kind.primaryMime, shareLabel) }
+    val mime = FileKind.mimeOf(file.name) ?: file.kind.primaryMime
+    // Other apps cannot read a Google document; they are given its copy, which may have to be fetched first.
+    fun handOver(to: (Uri) -> Unit) {
+        scope.launch {
+            runCatching { container.files.toHandOver(file.uri) }.onSuccess(to).onFailure { toast(context, context.getString(R.string.error_cannot_open)) }
+        }
+    }
+    val share = { handOver { shareUri(context, it, mime, shareLabel) } }
     val remove = { if (onDevice) deleting = true else scope.launch { container.recents.remove(file.uri) }; Unit }
     val actions = listOf(
         CustomAccessibilityAction(pinLabel) { pin(); true },
@@ -547,6 +565,7 @@ fun FileMenuHost(
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
             DropdownMenuItem(text = { Text(pinLabel) }, onClick = { menu = false; pin() })
             DropdownMenuItem(text = { Text(shareLabel) }, onClick = { menu = false; share() })
+            if (!GoogleDrive.isFrom(file.uri)) DriveMenuItem { menu = false; handOver { saveToDrive(context, listOf(it), mime) } }
             DropdownMenuItem(text = { Text(renameLabel) }, onClick = { menu = false; renaming = true })
             DropdownMenuItem(
                 text = { Text(removeLabel, color = if (onDevice) MaterialTheme.colorScheme.error else androidx.compose.ui.graphics.Color.Unspecified) },
@@ -743,6 +762,7 @@ private fun SearchResults(
     onOpenFile: () -> Unit,
     onTab: (ShellTab) -> Unit,
     onTour: () -> Unit,
+    onDrive: () -> Unit,
 ) {
     val context = LocalContext.current
     fun String.hit() = contains(query, ignoreCase = true)
@@ -762,6 +782,7 @@ private fun SearchResults(
     val actions = listOf(
         Action(context.getString(R.string.note_handwritten), Icons.Outlined.Draw, onNewNote),
         Action(context.getString(R.string.action_open_file), Icons.Outlined.FolderOpen, onOpenFile),
+        Action(GoogleDrive.NAME, Icons.Outlined.AddToDrive, onDrive),
         Action(context.getString(R.string.settings_title), Icons.Outlined.Settings) { onTab(ShellTab.SETTINGS) },
         Action(context.getString(R.string.settings_show_tour), Icons.Outlined.TipsAndUpdates, onTour),
     ).filter { it.title.hit() }

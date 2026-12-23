@@ -103,6 +103,8 @@ import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.InfoBanner
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
@@ -127,7 +129,7 @@ fun SheetEditorScreen(
     draftKey: String? = null,
 ) {
     val vm: SheetEditorViewModel = viewModel(key = "sheet:$uri:$kind:$draftKey") { SheetEditorViewModel(container, uri, info, kind, draftKey) }
-    com.office.app.ui.tabs.ReportTab(vm.fileName, vm.dirty)
+    com.office.app.ui.tabs.ReportTab(vm.fileName, vm.dirty, vm.uri)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushDraft() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -162,8 +164,20 @@ fun SheetEditorScreen(
 
     fun requestSave() {
         val name = vm.suggestedName(untitled)
-        if (vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!)) { saveAs.launch(name); return }
+        if (vm.uri == null || vm.isLegacy || container.files.needsNewPlace(vm.uri!!)) { saveAs.launch(name); return }
         vm.save { e -> if (e == null) afterSave(null) else saveElsewhere(context, failedMsg, saveAs, name) { closeAfterSave = false } }
+    }
+
+    /** Gives the workbook as it is on the screen to [to]: changes that are not saved yet go along as a copy. */
+    fun handOver(to: (Uri) -> Unit) {
+        menuOpen = false
+        val saved = vm.uri.takeIf { !vm.dirty && !vm.editing }
+        scope.launch {
+            runCatching {
+                if (saved != null) container.files.toHandOver(saved)
+                else Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled)))
+            }.onSuccess(to).onFailure { toast(context, failedMsg) }
+        }
     }
 
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
@@ -254,14 +268,9 @@ fun SheetEditorScreen(
                                 }
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                menuOpen = false
-                                val file = vm.uri.takeIf { !vm.dirty && !vm.editing }
-                                scope.launch {
-                                    runCatching { file ?: Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled))) }
-                                        .onSuccess { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
-                                        .onFailure { toast(context, context.getString(R.string.error_save_failed)) }
-                                }
+                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
                             })
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
                         }
                     }
                     com.office.app.ui.tabs.OpenFilesButton()
@@ -273,6 +282,7 @@ fun SheetEditorScreen(
             if (vm.saving) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
             if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner_sheet))
+            else if (info?.converted == true && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
             if (vm.isChartSheet) {
                 Charts(vm, Modifier.weight(1f).fillMaxWidth())
             } else {

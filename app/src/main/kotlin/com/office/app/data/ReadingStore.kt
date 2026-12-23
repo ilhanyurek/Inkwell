@@ -41,6 +41,9 @@ class ReadingStore(context: Context) {
 
     fun setBookmarks(uri: Uri, pages: List<Int>) = put(uri, get(uri).copy(bookmarks = pages.distinct().sorted()))
 
+    /** A copy of [from] was saved as [to]: reading goes on where it was. */
+    fun copy(from: Uri, to: Uri) = put(to, get(from))
+
     private fun put(uri: Uri, place: Place) {
         val o = JSONObject()
             .put("p", place.page)

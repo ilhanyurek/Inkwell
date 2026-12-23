@@ -16,11 +16,12 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
-    <!-- Read aloud uses the phone's text-to-speech engine. -->
+    <!-- Read aloud uses the phone's text-to-speech engine. "Save to Google Drive" opens the Drive app. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <package android:name="com.google.android.apps.docs" />
     </queries>
 
     <application

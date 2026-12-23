@@ -1,5 +1,6 @@
 package com.office.app.ui.tabs
 
+import android.net.Uri
 import com.office.app.ui.design.ButtonShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
@@ -55,9 +56,10 @@ import com.office.app.ui.design.ListRow
 
 /** Lets an editor tell its open file its title and whether it has unsaved changes. */
 class TabReporter(val tabs: OpenTabs, val id: String) {
-    fun report(title: String?, dirty: Boolean) {
+    fun report(title: String?, dirty: Boolean, file: Uri?) {
         tabs.setDirty(id, dirty)
         if (title != null) tabs.setTitle(id, title)
+        if (file != null) tabs.setFile(id, file)
     }
 
     fun toolTaken() = tabs.toolTaken(id)
@@ -74,11 +76,11 @@ val LocalWorkspace = staticCompositionLocalOf<WorkspaceActions?> { null }
 @Composable
 fun inWorkspace(): Boolean = LocalWorkspace.current != null
 
-/** Called by editors: keeps their file's title and unsaved-changes note up to date. */
+/** Called by editors: keeps their file's title, its unsaved-changes note and its address, which "Save as" changes, up to date. */
 @Composable
-fun ReportTab(title: String?, dirty: Boolean) {
+fun ReportTab(title: String?, dirty: Boolean, file: Uri? = null) {
     val reporter = LocalTabReporter.current ?: return
-    LaunchedEffect(reporter, title, dirty) { reporter.report(title, dirty) }
+    LaunchedEffect(reporter, title, dirty, file) { reporter.report(title, dirty, file) }
 }
 
 /**
@@ -106,7 +108,7 @@ fun ProvideTab(container: AppContainer, tab: Tab, content: @Composable () -> Uni
 
 @Composable
 fun tabTitle(tabs: OpenTabs, tab: Tab): String =
-    tabs.title(tab.id) ?: tab.uri?.lastPathSegment?.substringAfterLast('/') ?: stringResource(R.string.untitled)
+    tabs.title(tab.id) ?: tab.file?.lastPathSegment?.substringAfterLast('/') ?: stringResource(R.string.untitled)
 
 /** The editor's back chevron: among the open files it goes Home and the file stays open. */
 @Composable

@@ -872,6 +872,26 @@
     <string name="sheet_fit">Vừa chiều rộng</string>
     <string name="error_print">Không thể in tệp này.</string>
     <string name="legacy_banner_sheet">Định dạng Excel cũ (.xls). Khi lưu sẽ tạo bản sao .xlsx.</string>
+    <string name="folder_unreadable">Không đọc được thư mục này. Có thể thư mục đã bị di chuyển hoặc xóa, hoặc quyền truy cập đã hết. Hãy thêm lại trong thẻ “Tệp”.</string>
+    <string name="rename_unsaved">Tệp này đang mở và có thay đổi chưa lưu. Hãy lưu trước rồi đổi tên.</string>
+    <string name="drive_desc">Mở tệp từ Drive và lưu tệp vào đó</string>
+    <string name="drive_intro">Inkwell dùng ứng dụng Drive trên điện thoại này. Bạn đăng nhập ở đó; bản thân Inkwell không cần tài khoản và không kết nối mạng.</string>
+    <string name="drive_open">Mở từ Google Drive</string>
+    <string name="drive_put">Lưu tệp vào Google Drive</string>
+    <string name="drive_save">Lưu vào Google Drive</string>
+    <string name="drive_pick_hint">Nếu danh sách tệp mở ở chỗ khác, hãy chạm vào ba gạch ở trên rồi chọn Drive. Lần sau danh sách sẽ bắt đầu từ nơi bạn dùng gần nhất.</string>
+    <string name="drive_saved_back">Các tệp mở từ Drive được liệt kê ở đây. Khi lưu, tệp trên Drive được cập nhật ngay.</string>
+    <string name="drive_google_files">Google Tài liệu, Trang tính và Trang trình bày mở dưới dạng bản sao Word, Excel và PowerPoint. Khi lưu, một tệp mới được tạo.</string>
+    <string name="drive_copy_banner">Đây là bản sao của một tệp Google. Khi lưu, một tệp mới được tạo; tệp gốc trên Drive giữ nguyên.</string>
+    <string name="drive_launch">Mở ứng dụng Drive</string>
+    <string name="drive_missing_title">Điện thoại này không có ứng dụng Google Drive</string>
+    <string name="drive_missing_body">Inkwell mở và lưu tệp Drive qua ứng dụng Google Drive. Hãy cài đặt hoặc bật ứng dụng, đăng nhập rồi quay lại đây.</string>
+    <string name="drive_get">Tải Google Drive</string>
+    <string name="online_place">kho lưu trữ trực tuyến</string>
+    <string name="online_fetching">Đang lấy tệp từ %1$s…</string>
+    <string name="online_unreachable">Không lấy được tệp từ %1$s</string>
+    <string name="online_unreachable_why">Hãy kiểm tra kết nối mạng rồi thử lại. Cũng có thể tệp đã bị di chuyển hoặc xóa ở đó.</string>
+    <string name="action_try_again">Thử lại</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

@@ -42,6 +42,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.ui.drive.saveToDrive
+import com.office.app.data.GoogleDrive
 import com.office.app.data.LockedPdfException
 import com.office.app.export.printPdf
 import com.office.app.ui.common.ErrorScreen
@@ -125,6 +127,7 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
     }
     fun outFile(suffix: String) = File(container.files.exportsDir(), noteFileName(title) + suffix)
     fun share(f: File, mime: String) = shareUri(context, Uri.fromFile(f), mime, context.getString(R.string.action_share))
+    val drive = remember { GoogleDrive.installed(context) }
 
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) work {
@@ -167,7 +170,7 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
         pdfAt = -1
         if (uri != null && at >= 0) work {
             try {
-                view.scrollToPage(vm.addPdfPages(at) { context.contentResolver.openInputStream(uri) })
+                view.scrollToPage(vm.addPdfPages(at) { container.files.openInput(uri) })
             } catch (_: LockedPdfException) {
                 toast(context, context.getString(R.string.note_pdf_locked))
             } catch (_: java.io.IOException) {
@@ -204,6 +207,7 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
                     HorizontalDivider()
                     entry(R.string.action_export_pdf, "note_menu_export") { savePdf.launch(noteFileName(title) + ".pdf") }
                     entry(R.string.note_share_pdf, "note_menu_share") { work { outFile(".pdf").let { vm.writePdf(it); share(it, "application/pdf") } } }
+                    if (drive) entry(R.string.drive_save, "note_menu_drive") { work { outFile(".pdf").let { vm.writePdf(it); saveToDrive(context, listOf(Uri.fromFile(it)), "application/pdf") } } }
                     entry(R.string.note_share_picture) { work { outFile("-${editor.currentPage + 1}.png").let { vm.writePicture(page, it); share(it, "image/png") } } }
                     entry(R.string.action_print) { work { outFile(".pdf").let { vm.writePdf(it); printPdf(context, it, title) } } }
                     HorizontalDivider()

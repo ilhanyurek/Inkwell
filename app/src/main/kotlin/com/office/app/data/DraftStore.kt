@@ -103,12 +103,14 @@ class DraftAutosaver(
     private val scope: CoroutineScope,
     private val store: DraftStore,
     private val settings: SettingsStore,
-    val key: String,
+    key: String,
     private val describe: () -> Triple<Uri?, String, FileKind>,
     private val writeDraft: suspend (File) -> Unit,
     /** Called when "also save to the file" is on; returns true if the file was written. */
     private val saveToFile: (suspend () -> Boolean)? = null,
 ) {
+    @Volatile var key: String = key
+        private set
     private var job: Job? = null
     @Volatile private var pending = false
     /** Counts the discards: a draft that was being written when it was thrown away must not come back. */
@@ -129,6 +131,7 @@ class DraftAutosaver(
         if (!pending) return@withLock
         pending = false
         val round = discarded
+        val key = key
         val (uri, name, kind) = describe()
         runCatching { store.save(key, uri, name, kind) { f -> writeDraft(f) } }.onFailure { pending = true }
         if (round != discarded) { pending = false; store.delete(key); return@withLock }
@@ -137,6 +140,12 @@ class DraftAutosaver(
         if (autoToFile && uri != null && save != null) {
             if (runCatching { save() }.getOrDefault(false)) store.delete(key)
         }
+    }
+
+    /** The document was saved as another file: its drafts belong to that file from now on. */
+    fun moveTo(key: String) {
+        discard()
+        this.key = key
     }
 
     fun discard() {

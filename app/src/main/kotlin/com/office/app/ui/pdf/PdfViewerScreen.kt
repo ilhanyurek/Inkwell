@@ -8,6 +8,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.graphics.asComposeColorFilter
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -138,6 +140,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.ui.drive.saveToDrive
+import com.office.app.ui.drive.DriveMenuItem
 import com.office.app.data.FileInfo
 import com.office.app.export.printPdf
 import com.office.app.ui.common.BackButton
@@ -300,8 +304,15 @@ fun PdfViewerScreen(
 
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         if (target != null) vm.save(target) { e ->
+            val goOn = e == null && !closeAfterSave && target != uri
+            // What was changed is in the new file now; it is not to be asked about again for the old one.
+            if (e == null && target != uri) vm.discardDraft()
             afterSave(e)
-            if (e == null) onOpenOther(target)
+            if (goOn) {
+                container.reading.copy(uri, target)
+                onOpenOther(target)
+                onClose()
+            }
         } else { closeAfterSave = false }
     }
     val extractTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
@@ -314,6 +325,22 @@ fun PdfViewerScreen(
     fun requestSave() {
         if (!container.files.canWrite(uri)) { saveAs.launch(vm.fileName); return }
         vm.save { e -> if (e == null || e is InkNotWritten) afterSave(e) else saveElsewhere(context, failedMsg, saveAs, vm.fileName) { closeAfterSave = false } }
+    }
+
+    /** Gives the PDF as it is on the screen to [to]: changes that are not saved yet go along as a copy. */
+    fun handOver(to: (Uri) -> Unit) {
+        menuOpen = false
+        if (!vm.dirty) {
+            scope.launch { runCatching { container.files.toHandOver(uri) }.onSuccess(to).onFailure { toast(context, failedMsg) } }
+            return
+        }
+        vm.whenSettled { file ->
+            scope.launch {
+                runCatching { withContext(Dispatchers.IO) { file.copyTo(container.files.exportFile(vm.fileName), overwrite = true) } }
+                    .onSuccess { to(Uri.fromFile(it)) }
+                    .onFailure { toast(context, failedMsg) }
+            }
+        }
     }
 
     /** Writes the paragraph being edited into the page, if it changed. */
@@ -493,12 +520,11 @@ fun PdfViewerScreen(
                                     vm.whenSettled { printPdf(context, it, vm.fileName) }
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                    menuOpen = false
-                                    shareUri(context, uri, "application/pdf", context.getString(R.string.action_share))
+                                    handOver { shareUri(context, it, "application/pdf", context.getString(R.string.action_share)) }
                                 })
+                                DriveMenuItem { handOver { saveToDrive(context, listOf(it), "application/pdf") } }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_open_with)) }, onClick = {
-                                    menuOpen = false
-                                    openWithOtherApp(context, uri, "application/pdf")
+                                    handOver { openWithOtherApp(context, it, "application/pdf") }
                                 })
                             }
                         }

@@ -3,7 +3,6 @@ package com.office.app.data
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,9 +14,9 @@ import java.io.File
  * Files kept in the app's own storage, where other apps and file managers cannot see them. They are
  * shown behind the app lock and never added to the recent files list.
  */
-class PrivateFiles(private val context: Context) {
+class PrivateFiles(private val context: Context, private val repository: FileRepository) {
 
-    val dir: File get() = File(context.filesDir, "private").apply { mkdirs() }
+    val dir: File get() = folder(context)
 
     private val _files = MutableStateFlow<List<File>>(emptyList())
     val files: StateFlow<List<File>> = _files.asStateFlow()
@@ -26,8 +25,7 @@ class PrivateFiles(private val context: Context) {
         _files.value = dir.listFiles()?.filter { it.isFile }?.sortedByDescending { it.lastModified() }.orEmpty()
     }
 
-    fun isPrivate(uri: Uri): Boolean =
-        uri.scheme == "file" && uri.path?.let { File(it).canonicalPath.startsWith(dir.canonicalPath + File.separator) } == true
+    fun isPrivate(uri: Uri): Boolean = isPrivate(context, uri)
 
     /** Copies [uris] in; with [move], also deletes the originals where their app allows. Returns how many originals stayed. */
     suspend fun add(uris: List<Uri>, move: Boolean): Int = withContext(Dispatchers.IO) {
@@ -36,10 +34,11 @@ class PrivateFiles(private val context: Context) {
             val name = displayName(uri)
             val target = unique(name)
             val copied = runCatching {
-                context.contentResolver.openInputStream(uri)!!.use { input -> target.outputStream().use { input.copyTo(it); it.fd.sync() } }
+                repository.openInput(uri).use { input -> target.outputStream().use { input.copyTo(it); it.fd.sync() } }
             }.isSuccess
             if (!copied) { target.delete(); kept++; continue }
-            if (move && !deleteOriginal(uri)) kept++
+            // Of a Google document only a copy came here: the document itself must stay.
+            if (move && (repository.isConverted(uri) || !deleteOriginal(uri))) kept++
         }
         refresh()
         if (move) kept else 0
@@ -54,13 +53,16 @@ class PrivateFiles(private val context: Context) {
         refresh()
     }
 
-    private fun displayName(uri: Uri): String {
-        val name = if (uri.scheme == "file") uri.path?.substringAfterLast('/') else runCatching {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) c.getString(0) else null
-            }
-        }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+    private suspend fun displayName(uri: Uri): String {
+        val name = (if (uri.scheme == "file") uri.path else runCatching { repository.info(uri).name }.getOrNull() ?: uri.lastPathSegment)?.substringAfterLast('/')
         return name?.replace(Regex("[/\\\\:*?\"<>|\\u0000]"), "_")?.trim()?.takeIf { it.isNotEmpty() && it != "." && it != ".." } ?: "file"
+    }
+
+    companion object {
+        private fun folder(context: Context) = File(context.filesDir, "private").apply { mkdirs() }
+
+        fun isPrivate(context: Context, uri: Uri): Boolean =
+            uri.scheme == "file" && uri.path?.let { File(it).canonicalPath.startsWith(folder(context).canonicalPath + File.separator) } == true
     }
 
     private fun unique(name: String): File {

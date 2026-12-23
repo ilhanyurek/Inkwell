@@ -108,7 +108,7 @@ fun KindBadge(kind: FileKind, size: Dp = 40.dp) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoadingScreen(onBack: () -> Unit, title: String = "") {
+fun LoadingScreen(onBack: () -> Unit, title: String = "", note: String? = null) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -117,8 +117,17 @@ fun LoadingScreen(onBack: () -> Unit, title: String = "") {
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+        Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 16.dp).widthIn(max = 360.dp),
+                )
+            }
         }
     }
 }

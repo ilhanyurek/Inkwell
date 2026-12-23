@@ -11,3 +11,4 @@ build/
 *.aab
 !gradle/wrapper/gradle-wrapper.jar
 .env
+.kotlin/

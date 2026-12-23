@@ -35,6 +35,7 @@ object Routes {
     const val SCAN = "scan"
     const val TEMPLATES = "templates"
     const val PRIVATE = "private"
+    const val DRIVE = "drive"
     const val NOTE = "note/{id}"
 
     fun settings(focus: String? = null) = "settings" + (focus?.let { "?focus=$it" } ?: "")
@@ -122,6 +123,7 @@ fun AppNavHost(
                 onOpenTabs = { toWorkspace(nav, null) },
                 onTemplates = { nav.navigate(Routes.TEMPLATES) },
                 onPrivate = { nav.navigate(Routes.PRIVATE) },
+                onDrive = { nav.navigate(Routes.DRIVE) { launchSingleTop = true } },
                 onOpenNote = { nav.navigate(Routes.note(it)) { launchSingleTop = true } },
                 requestedTab = requestedHomeTab,
                 onTabRequestHandled = { requestedHomeTab = null },
@@ -155,6 +157,9 @@ fun AppNavHost(
                 onBack = { nav.popBackStack() },
                 onOpen = { nav.navigate(Routes.open(it)) },
             )
+        }
+        composable(Routes.DRIVE) {
+            com.office.app.ui.drive.DriveScreen(container = container, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(Routes.open(it)) })
         }
         composable(Routes.SCAN) {
             com.office.app.ui.scan.ScanScreen(

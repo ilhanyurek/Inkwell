@@ -21,6 +21,30 @@ class PptxSlidesTest {
         s.shapes.filterIsInstance<SlideShape.TextBox>().firstOrNull()?.paragraphs?.joinToString(" ") { it.text }.orEmpty()
     }
 
+    @Test fun aSlideShowBecomesAnOrdinaryPresentation() {
+        val deck = ZipPackage.read(fixture("deck.pptx"))
+        val main = "presentationml.presentation.main+xml"
+        fun types(p: ZipPackage) = String(p.bytes("[Content_Types].xml")!!)
+        val show = PptxSlides.fitted(deck, "ppsx")
+        assertTrue("presentationml.slideshow.main+xml" in types(show) && main !in types(show))
+        val back = PptxSlides.fitted(show, "pptx")
+        assertTrue(main in types(back) && "slideshow.main" !in types(back))
+        assertEquals(titles(deck), titles(back))
+        assertEquals("an ending that says nothing changes nothing", types(show), types(PptxSlides.fitted(show, "bak")))
+        // A presentation with macros: without them in .pptx, with them in .pptm.
+        val parts = LinkedHashMap(deck.entries)
+        parts["ppt/vbaProject.bin"] = byteArrayOf(1, 2, 3)
+        parts["[Content_Types].xml"] = types(deck).replace("application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml", "application/vnd.ms-powerpoint.presentation.macroEnabled.main+xml")
+            .replace("<Default ", "<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/><Default ").replaceFirst("<Default Extension=\"bin\" ContentType=\"application/vnd.ms-office.vbaProject\"/>".repeat(2), "").toByteArray()
+        parts["ppt/_rels/presentation.xml.rels"] = String(deck.bytes("ppt/_rels/presentation.xml.rels")!!)
+            .replace("</Relationships>", "<Relationship Id=\"rIdVba\" Type=\"http://schemas.microsoft.com/office/2006/relationships/vbaProject\" Target=\"vbaProject.bin\"/></Relationships>").toByteArray()
+        val macros = ZipPackage(parts)
+        assertTrue("ppt/vbaProject.bin" in PptxSlides.fitted(macros, "pptm"))
+        val plain = PptxSlides.fitted(macros, "pptx")
+        assertTrue("ppt/vbaProject.bin" !in plain && main in types(plain))
+        assertEquals(titles(deck), titles(plain))
+    }
+
     @Test fun slideOperationsOnPythonPptxDeck() {
         var pkg = ZipPackage.read(ByteArrayInputStream(fixture("deck.pptx")))
         val before = titles(pkg)

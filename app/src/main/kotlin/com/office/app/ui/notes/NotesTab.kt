@@ -88,6 +88,8 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.ui.drive.saveToDrive
+import com.office.app.data.GoogleDrive
 import com.office.app.data.LockedPdfException
 import com.office.app.data.Note
 import com.office.app.data.NoteFolder
@@ -184,7 +186,12 @@ fun NotesTab(container: AppContainer, place: String, onPlace: (String) -> Unit, 
 
     val backup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) work {
-            val count = withContext(Dispatchers.IO) { (context.contentResolver.openOutputStream(uri) ?: throw java.io.IOException()).use { store.backup(it) } }
+            val whole = container.files.exportFile("backup-${System.nanoTime()}.zip")
+            val count = try {
+                whole.outputStream().use { store.backup(it) }.also { container.files.writeFile(uri, whole) }
+            } finally {
+                whole.delete()
+            }
             toast(context, context.resources.getQuantityString(R.plurals.notes_backup_done, count, count))
         }
     }
@@ -429,13 +436,13 @@ private fun NoteTile(
                         entry(R.string.tool_duplicate, "note_duplicate") { work(true) { store.duplicate(note.id, note.title) } }
                         HorizontalDivider()
                         entry(R.string.action_export_pdf, "note_export") { launchOr(context) { savePdf.launch(noteFileName(title) + ".pdf") } }
-                        entry(R.string.note_share_pdf, "note_share") {
-                            work(true) {
-                                val f = File(container.files.exportsDir(), noteFileName(title) + ".pdf")
-                                store.writePdf(note.id, note.pages, f)
-                                shareUri(context, Uri.fromFile(f), "application/pdf", context.getString(R.string.action_share))
-                            }
+                        fun asPdf(to: (Uri) -> Unit) = work(true) {
+                            val f = File(container.files.exportsDir(), noteFileName(title) + ".pdf")
+                            store.writePdf(note.id, note.pages, f)
+                            to(Uri.fromFile(f))
                         }
+                        entry(R.string.note_share_pdf, "note_share") { asPdf { shareUri(context, it, "application/pdf", context.getString(R.string.action_share)) } }
+                        if (GoogleDrive.installed(context)) entry(R.string.drive_save, "note_drive") { asPdf { saveToDrive(context, listOf(it), "application/pdf") } }
                         HorizontalDivider()
                         entry(R.string.action_delete, "note_delete", scheme.error) { work(false) { store.trash(note.id); toast(context, context.getString(R.string.notes_moved_to_trash)) } }
                     }

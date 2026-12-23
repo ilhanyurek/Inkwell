@@ -34,6 +34,27 @@ class LookalikeTest {
     private fun outline(e: XmlElement): String = e.elements.joinToString(",") { if (it.elements.isEmpty()) it.name else it.name + "(" + outline(it) + ")" }
 
     @Test
+    fun endingsAndTypesBelongTogether() {
+        for ((name, type) in listOf(
+            "a.docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "a.b.ODT" to "application/vnd.oasis.opendocument.text",
+            "a.rtf" to "application/rtf", "a.pdf" to "application/pdf", "a.csv" to "text/csv", "a.txt" to "text/plain",
+            "a.xls" to "application/vnd.ms-excel", "a.pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )) {
+            assertEquals(name, type, FileKind.mimeOf(name))
+            assertEquals(type, name.substringAfterLast('.').lowercase(), FileKind.extensionOf(type))
+            assertEquals(type, FileKind.detect(name, null), FileKind.detect(null, type))
+        }
+        assertNull(FileKind.mimeOf("photo.jpg"))
+        assertNull(FileKind.mimeOf("docx"))
+        assertNull(FileKind.extensionOf("image/png"))
+        // Every kind's own ending has a type, and the way back leads to the same kind.
+        for (kind in FileKind.entries) for (e in kind.extensions) FileKind.mimeOf("x.$e")?.let { type ->
+            assertEquals("$e is $type", kind, FileKind.detect("x." + FileKind.extensionOf(type), null))
+        }
+    }
+
+    @Test
     fun htmlWithoutEndTags() {
         assertEquals("ul(li,li(b),li)", outline(HtmlParser.parse("<UL><LI>one<li>two <B>bold</B><li>three</ul>")))
         assertEquals("table(tr(td,td),tr(td,td))", outline(HtmlParser.parse("<table><tr><td>1<td>2<tr><td>3<td>4</table>")))

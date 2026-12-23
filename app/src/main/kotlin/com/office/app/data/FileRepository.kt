@@ -11,6 +11,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.office.core.FileKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
@@ -25,6 +26,8 @@ data class FileInfo(
     val kind: FileKind?,
     /** The app that shared the file ended the access; this is the copy Inkwell kept ([OpenedCopies]). */
     val fromCopy: Boolean = false,
+    /** A Google document: what is open is a copy in another format, and changes are saved as a new file. */
+    val converted: Boolean = false,
 )
 
 /**
@@ -39,6 +42,7 @@ class FileRepository(private val context: Context) {
     private val resolver: ContentResolver get() = context.contentResolver
 
     val copies = OpenedCopies(context)
+    private val online = OnlineFiles(context)
 
     /** Name, size and type of [uri]. When only Inkwell's own copy of the file can be read, the copy answers for it. */
     suspend fun info(uri: Uri): FileInfo = withContext(Dispatchers.IO) {
@@ -68,9 +72,15 @@ class FileRepository(private val context: Context) {
             } catch (_: Exception) {
                 // Some providers cannot answer the query but still let the file be read.
             }
+            online.copyType(uri)?.let { type ->
+                // Google's own documents have no ending; their copy gets the one of its type.
+                val ending = FileKind.extensionOf(type)
+                val shown = name?.let { if (ending == null || it.endsWith(".$ending", ignoreCase = true)) it else "$it.$ending" } ?: "file.$ending"
+                return FileInfo(uri, shown, null, type, FileKind.detect(shown, type), converted = true)
+            }
             // Without a name, make sure the file can still be read before guessing its type from the address. Some
-            // providers still answer for a deleted file, with a size of 0.
-            if (name == null || size == 0L) {
+            // providers still answer for a deleted file, with a size of 0. (A new file in an online drive is empty, too.)
+            if (name == null || size == 0L && !online.isOnline(uri)) {
                 try {
                     resolver.openAssetFileDescriptor(uri, "r")?.close() ?: throw FileNotFoundException(uri.toString())
                 } catch (e: SecurityException) {
@@ -122,6 +132,38 @@ class FileRepository(private val context: Context) {
         return out.toByteArray()
     }
 
+    /** Whether [uri] is in an online drive, whose files have to be fetched before they can be read. */
+    fun isOnline(uri: Uri): Boolean = online.isOnline(uri)
+
+    /** Whether [uri] is a document without content of its own (Google Docs): it is read as a copy and cannot be written. */
+    fun isConverted(uri: Uri): Boolean = online.copyType(uri) != null
+
+    /**
+     * Gets the content of an online drive's file once; until it is [release]d, everything that reads it works from there and
+     * does not wait for the network again. Files on the phone need nothing of the kind.
+     */
+    suspend fun fetch(uri: Uri) = withContext(Dispatchers.IO) {
+        if (!isOnline(uri) && !isConverted(uri)) return@withContext
+        try {
+            online.fetch(uri) { ensureActive() }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Access that ended has its own way: the kept copy, or choosing the file again.
+            if (grantEnded(uri)) { if (copies.get(uri) == null) throw FileAccessException(noPermission = true, e) }
+            else throw FileUnreachableException(e)
+        }
+    }
+
+    /** The file was closed: the next time its content comes from the drive again. */
+    fun release(uri: Uri) = online.release(uri)
+
+    /** The picture an online drive has of a file that is not open; reading the file for it would mean fetching it. */
+    fun onlinePicture(uri: Uri, width: Int): android.graphics.Bitmap? = online.picture(uri, width)
+
+    /** Whether reading [uri] now means fetching it from the internet. */
+    fun isAway(uri: Uri): Boolean = (isOnline(uri) || isConverted(uri)) && online.copy(uri) == null
+
     /** Whether Inkwell can come back to [uri] after it was closed: files the user picked, folders and own files. */
     fun isLasting(uri: Uri): Boolean {
         if (uri.scheme != ContentResolver.SCHEME_CONTENT || uri.authority == ownAuthority) return true
@@ -138,7 +180,7 @@ class FileRepository(private val context: Context) {
 
     /** Keeps a copy of a file whose access will end, so the recent list can open it later. */
     suspend fun keepCopy(info: FileInfo) = withContext(Dispatchers.IO) {
-        if (!info.fromCopy && !isLasting(info.uri)) copies.keep(info.uri, info.name, info.mimeType) { resolver.openInputStream(info.uri) }
+        if (!info.fromCopy && !isLasting(info.uri)) copies.keep(info.uri, info.name, info.mimeType) { openNow(info.uri) }
     }
 
     /** Whether the storage of [uri] is there: a memory card that was taken out does not mean its files are gone. */
@@ -169,13 +211,21 @@ class FileRepository(private val context: Context) {
 
     /** Opens [uri] for reading, or Inkwell's copy of it when the access has ended. */
     fun openInput(uri: Uri): InputStream = try {
-        resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
+        openNow(uri)
     } catch (e: Exception) {
         copyFor(uri, e).inputStream()
     }
 
+    private fun openNow(uri: Uri): InputStream = online.copy(uri)?.inputStream() ?: online.open(uri)
+
     fun openDescriptor(uri: Uri): ParcelFileDescriptor = try {
-        resolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException(uri.toString())
+        val type = online.copyType(uri)
+        val copy = online.copy(uri)
+        when {
+            copy != null -> ParcelFileDescriptor.open(copy, ParcelFileDescriptor.MODE_READ_ONLY)
+            type != null -> online.openCopy(uri, type).parcelFileDescriptor
+            else -> resolver.openFileDescriptor(uri, "r") ?: throw FileNotFoundException(uri.toString())
+        }
     } catch (e: Exception) {
         ParcelFileDescriptor.open(copyFor(uri, e), ParcelFileDescriptor.MODE_READ_ONLY)
     }
@@ -190,6 +240,14 @@ class FileRepository(private val context: Context) {
         return runCatching { copy.file.copyTo(out, overwrite = true); Uri.fromFile(out) }.getOrDefault(uri)
     }
 
+    /** Like [shareable], for files that first have to be made: other apps cannot read a Google document, so they get the copy. */
+    suspend fun toHandOver(uri: Uri): Uri = withContext(Dispatchers.IO) {
+        if (!isConverted(uri)) return@withContext uri
+        val out = exportFile(query(uri).name)
+        openInput(uri).use { input -> out.outputStream().use { input.copyTo(it) } }
+        Uri.fromFile(out)
+    }
+
     suspend fun readBytes(uri: Uri): ByteArray = withContext(Dispatchers.IO) {
         openInput(uri).use { it.readBytes() }
     }
@@ -199,10 +257,14 @@ class FileRepository(private val context: Context) {
     /** Copies [file] to [uri] piece by piece, so its size does not matter. */
     suspend fun writeFile(uri: Uri, file: File) = write(uri) { out -> file.inputStream().use { it.copyTo(out) } }
 
-    private suspend fun write(uri: Uri, content: (OutputStream) -> Unit) = withContext(Dispatchers.IO) {
-        val size = replaced(uri, content) ?: overwritten(uri, content)
-        copies.update(uri, content)
-        onWritten?.invoke(uri, size)
+    /** Writes what [content] puts out to [uri]. It is asked again for a copy that is kept of the file. */
+    suspend fun write(uri: Uri, content: (OutputStream) -> Unit) {
+        withContext(Dispatchers.IO) {
+            val size = replaced(uri, content) ?: overwritten(uri, content)
+            copies.update(uri, content)
+            online.update(uri, content)
+            onWritten?.invoke(uri, size)
+        }
     }
 
     /**
@@ -271,7 +333,7 @@ class FileRepository(private val context: Context) {
     /** Deletes copies and exports of earlier days; called once at start, before anything is opened. */
     suspend fun tidyCache() = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        for ((folder, days) in listOf("open" to 1, "exports" to 7)) {
+        for ((folder, days) in listOf("open" to 1, "online" to 1, "exports" to 7)) {
             File(context.cacheDir, folder).walkBottomUp().filter { it.isFile && now - it.lastModified() > days * 86_400_000L }.forEach { it.delete() }
         }
     }
@@ -295,7 +357,10 @@ class FileRepository(private val context: Context) {
      * closed, and a file of an opened folder has the permission of its folder.
      */
     fun canWrite(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_FILE || uri.authority == ownAuthority ||
-        context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+        !isConverted(uri) && context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    /** Whether changes to [uri] can only be saved as a new file: its access ended, or it is a copy of a Google document. */
+    fun needsNewPlace(uri: Uri): Boolean = grantEnded(uri) || isConverted(uri)
 
     private val ownAuthority = "${context.packageName}.files"
 

@@ -109,6 +109,29 @@ enum class FileKind(val extensions: List<String>, val mimeTypes: List<String>) {
             return odd * 200 <= text.length
         }
 
+        /** The exact type of a file, which its kind does not tell: an .odt is a [DOCUMENT] too, but not a Word file. */
+        fun mimeOf(fileName: String): String? = TYPES[fileName.substringAfterLast('.', "").lowercase()]
+
+        /** The ending that files of the type [mime] have. */
+        fun extensionOf(mime: String): String? = TYPES.entries.firstOrNull { it.value.equals(mime, ignoreCase = true) }?.key
+
+        private val TYPES: Map<String, String> = buildMap {
+            // The types stand in the same order as the endings they belong to.
+            for ((kind, count) in listOf(DOCUMENT to 6, SPREADSHEET to 6)) for (i in 0 until count) put(kind.extensions[i], kind.mimeTypes[i])
+            put("pptx", PRESENTATION.mimeTypes[0]); put("ppsx", PRESENTATION.mimeTypes[1]); put("potx", PRESENTATION.mimeTypes[2])
+            put("pptm", PRESENTATION.mimeTypes[3]); put("ppsm", PRESENTATION.mimeTypes[4]); put("potm", PRESENTATION.mimeTypes[5])
+            put("odp", PRESENTATION.mimeTypes[6]); put("otp", PRESENTATION.mimeTypes[7])
+            for (e in listOf("ppt", "pps", "pot")) put(e, "application/vnd.ms-powerpoint")
+            for (e in listOf("doc", "dot")) put(e, "application/msword")
+            for (e in listOf("xls", "xlt")) put(e, "application/vnd.ms-excel")
+            put("rtf", "application/rtf")
+            put("json", "application/json"); put("xml", "text/xml")
+            for (e in TEXT.extensions) putIfAbsent(e, "text/plain")
+            for (e in MARKDOWN.extensions) put(e, "text/markdown")
+            put("csv", "text/csv"); put("tsv", "text/tab-separated-values"); put("tab", "text/tab-separated-values")
+            for (k in listOf(PDF, EBOOK, ARCHIVE)) put(k.primaryExtension, k.primaryMime)
+        }
+
         /** All MIME types the app can open, for the system file picker. */
         val openableMimeTypes: Array<String> get() = entries.flatMap { it.mimeTypes }.distinct().toTypedArray()
     }

@@ -111,6 +111,8 @@ import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.InfoBanner
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.theme.PaperColorScheme
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.office.app.ui.common.LoadingScreen
@@ -172,7 +174,7 @@ fun DocumentEditorScreen(
 
     // What is typed into a cell reaches the table when the cell is left; until then the file has a change already.
     val dirty = vm.dirty || cellEdit?.let { it.text.text != it.original } == true
-    com.office.app.ui.tabs.ReportTab(vm.fileName, dirty)
+    com.office.app.ui.tabs.ReportTab(vm.fileName, dirty, vm.uri)
 
     /** Writes the typed text into the table, together with [reshape] (a change of its rows or columns), as one step. */
     fun commitCell(reshape: ((String) -> String)? = null) {
@@ -243,9 +245,21 @@ fun DocumentEditorScreen(
     fun requestSave() {
         finishCell()
         when {
-            vm.uri == null || vm.isLegacy || container.files.grantEnded(vm.uri!!) -> saveAs.launch(vm.suggestedName(untitled))
+            vm.uri == null || vm.isLegacy || container.files.needsNewPlace(vm.uri!!) -> saveAs.launch(vm.suggestedName(untitled))
             vm.lossyImport -> showLossyWarning = true
             else -> saveInPlace()
+        }
+    }
+
+    /** Gives the document as it is on the screen to [to]: changes that are not saved yet go along as a copy. */
+    fun handOver(to: (Uri) -> Unit) {
+        menuOpen = false
+        val saved = vm.uri.takeIf { !vm.dirty }
+        scope.launch {
+            runCatching {
+                if (saved != null) container.files.toHandOver(saved)
+                else Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled)))
+            }.onSuccess(to).onFailure { toast(context, saveFailedMsg) }
         }
     }
 
@@ -325,14 +339,9 @@ fun DocumentEditorScreen(
                                 }
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                menuOpen = false
-                                val file = vm.uri.takeIf { !vm.dirty }
-                                scope.launch {
-                                    runCatching { file ?: Uri.fromFile(vm.copyToShare(vm.fileName?.takeIf { !vm.isLegacy } ?: vm.suggestedName(untitled))) }
-                                        .onSuccess { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
-                                        .onFailure { toast(context, saveFailedMsg) }
-                                }
+                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
                             })
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_document_info)) }, onClick = { menuOpen = false; showStats = true })
                         }
                     }
@@ -344,7 +353,9 @@ fun DocumentEditorScreen(
         Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
             if (vm.saving) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
-            if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner)) else if (vm.lossyImport) LossyBanner()
+            if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner))
+            else if (info?.converted == true && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
+            else if (vm.lossyImport) LossyBanner()
             if (showFind) FindBar(vm, onClose = { showFind = false })
 
             val baseSize = (16f * settings.editorTextScale).sp

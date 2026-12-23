@@ -912,4 +912,22 @@
     <string name="error_print">Bu dosya yazdırılamadı.</string>
     <string name="folder_unreadable">Bu klasör okunamıyor. Taşınmış veya silinmiş olabilir ya da erişim süresi bitmiştir. Klasörü Dosyalar sekmesinden yeniden ekleyin.</string>
     <string name="rename_unsaved">Bu dosya kaydedilmemiş değişikliklerle açık. Önce kaydedin, sonra adını değiştirin.</string>
+    <string name="drive_desc">Drive’daki dosyaları açın, dosyalarınızı oraya kaydedin</string>
+    <string name="drive_intro">Inkwell, telefonunuzdaki Drive uygulamasını kullanır. Oturumu orada açarsınız; Inkwell hesap istemez ve internete bağlanmaz.</string>
+    <string name="drive_open">Google Drive’dan aç</string>
+    <string name="drive_put">Google Drive’a dosya kaydet</string>
+    <string name="drive_save">Google Drive’a kaydet</string>
+    <string name="drive_pick_hint">Dosya listesi başka bir yerde açılırsa üstteki üç çizgiye dokunup Drive’ı seçin. Bir sonraki sefer en son bulunduğunuz yerden başlar.</string>
+    <string name="drive_saved_back">Drive’dan açtığınız dosyalar burada listelenir. Kaydettiğinizde doğrudan Drive’daki dosya güncellenir.</string>
+    <string name="drive_google_files">Google Dokümanlar, E-Tablolar ve Slaytlar; Word, Excel ve PowerPoint kopyası olarak açılır. Kaydedince yeni bir dosya oluşur.</string>
+    <string name="drive_copy_banner">Bu, bir Google dosyasının kopyası. Kaydedince yeni bir dosya oluşur; Drive’daki asıl dosya değişmez.</string>
+    <string name="drive_launch">Drive uygulamasını aç</string>
+    <string name="drive_missing_title">Bu telefonda Google Drive uygulaması yok</string>
+    <string name="drive_missing_body">Inkwell, Drive dosyalarını Google Drive uygulaması üzerinden açar ve kaydeder. Uygulamayı yükleyin ya da etkinleştirin, oturum açın ve buraya dönün.</string>
+    <string name="drive_get">Google Drive’ı yükle</string>
+    <string name="online_place">çevrimiçi depolama</string>
+    <string name="online_fetching">Dosya alınıyor: %1$s…</string>
+    <string name="online_unreachable">Dosya alınamadı: %1$s</string>
+    <string name="online_unreachable_why">İnternet bağlantınızı kontrol edip yeniden deneyin. Dosya orada taşınmış veya silinmiş de olabilir.</string>
+    <string name="action_try_again">Yeniden dene</string>
 </resources>

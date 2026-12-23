@@ -49,6 +49,9 @@ import androidx.compose.ui.unit.dp
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.FolderEntry
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
+import com.office.core.FileKind
 import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.KindBadge
 import com.office.app.ui.common.formatRelative
@@ -67,6 +70,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import com.office.app.ui.common.toast
 import com.office.app.ui.design.cardSegment
 import androidx.compose.foundation.lazy.itemsIndexed
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,7 +141,8 @@ fun FolderScreen(
                                 },
                                 onRename = { renaming = e },
                                 onDelete = { deleting = e },
-                                onShare = { shareUri(context, e.uri, e.mime ?: e.kind?.primaryMime ?: "*/*", context.getString(R.string.action_share)) },
+                                onShare = { shareUri(context, e.uri, typeOf(e), context.getString(R.string.action_share)) },
+                                onDrive = { saveToDrive(context, listOf(e.uri), typeOf(e)) },
                             )
                         }
                     }
@@ -188,8 +194,10 @@ fun FolderScreen(
     }
 }
 
+private fun typeOf(e: FolderEntry): String = e.mime?.takeIf { it != "application/octet-stream" } ?: FileKind.mimeOf(e.name) ?: "*/*"
+
 @Composable
-private fun EntryRow(e: FolderEntry, modifier: Modifier, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onShare: () -> Unit) {
+private fun EntryRow(e: FolderEntry, modifier: Modifier, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onShare: () -> Unit, onDrive: () -> Unit) {
     val context = LocalContext.current
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -222,6 +230,7 @@ private fun EntryRow(e: FolderEntry, modifier: Modifier, onClick: () -> Unit, on
             IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 if (!e.isDirectory) DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = { menu = false; onShare() })
+                if (!e.isDirectory) DriveMenuItem { menu = false; onDrive() }
                 if (e.canRename) DropdownMenuItem(text = { Text(stringResource(R.string.action_rename)) }, onClick = { menu = false; onRename() })
                 if (e.canDelete) DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menu = false; onDelete() })
             }
@@ -241,11 +250,13 @@ private fun IconBox(content: @Composable () -> Unit) {
 suspend fun renameFile(context: Context, container: AppContainer, uri: Uri, old: String, typed: String): Boolean {
     val name = withEnding(old, typed)
     if (name == old) return false
+    // A Google document has no ending of its own; the one in the list is that of its copy.
+    val given = if (withContext(Dispatchers.IO) { container.files.isConverted(uri) }) name.substringBeforeLast('.') else name
     if (!container.tabs.canMove(uri)) {
         toast(context, context.getString(R.string.rename_unsaved))
         return false
     }
-    val new = container.folders.rename(uri, name)
+    val new = container.folders.rename(uri, given)
     val info = new?.let { runCatching { container.files.info(it) }.getOrNull() }
     if (new == null) {
         toast(context, context.getString(R.string.folder_action_failed))

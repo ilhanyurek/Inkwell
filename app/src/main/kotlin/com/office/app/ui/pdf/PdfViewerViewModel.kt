@@ -768,7 +768,7 @@ class PdfViewerViewModel(
         commitInk()
         jobs++
         viewModelScope.launch {
-            val r = editLock.withLock { runCatching { PdfTools.extract(container.appContext, file, from, to, output) } }
+            val r = editLock.withLock { runCatching { PdfTools.extract(container.files, file, from, to, output) } }
             jobs--
             onDone(r.exceptionOrNull())
         }

@@ -913,4 +913,22 @@
     <string name="error_print">This file could not be printed.</string>
     <string name="folder_unreadable">This folder can\'t be read. It may have been moved or deleted, or access to it has ended. Add it again in the Files tab.</string>
     <string name="rename_unsaved">This file is open with unsaved changes. Save it first, then rename it.</string>
+    <string name="drive_desc">Open files from Drive and save to it</string>
+    <string name="drive_intro">Inkwell uses the Drive app on this phone. You sign in there; Inkwell itself needs no account and does not go online.</string>
+    <string name="drive_open">Open from Google Drive</string>
+    <string name="drive_put">Save files to Google Drive</string>
+    <string name="drive_save">Save to Google Drive</string>
+    <string name="drive_pick_hint">If the file list opens somewhere else, tap the three lines at the top and choose Drive. Next time it starts where you were last.</string>
+    <string name="drive_saved_back">Files opened from Drive are listed here. When you save one, it goes straight back to Drive.</string>
+    <string name="drive_google_files">Google Docs, Sheets and Slides open as Word, Excel and PowerPoint copies. Saving one makes a new file.</string>
+    <string name="drive_copy_banner">Copy of a Google file. Saving makes a new file; the original in Drive stays as it is.</string>
+    <string name="drive_launch">Open the Drive app</string>
+    <string name="drive_missing_title">The Google Drive app is not on this phone</string>
+    <string name="drive_missing_body">Inkwell opens and saves Drive files through the Google Drive app. Install it or turn it on, sign in, then come back here.</string>
+    <string name="drive_get">Get Google Drive</string>
+    <string name="online_place">the online drive</string>
+    <string name="online_fetching">Getting the file from %1$s…</string>
+    <string name="online_unreachable">The file could not be fetched from %1$s</string>
+    <string name="online_unreachable_why">Check the internet connection and try again. The file may also have been moved or deleted there.</string>
+    <string name="action_try_again">Try again</string>
 </resources>

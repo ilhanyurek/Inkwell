@@ -872,6 +872,26 @@
     <string name="sheet_fit">너비 맞춤</string>
     <string name="error_print">이 파일을 인쇄할 수 없습니다.</string>
     <string name="legacy_banner_sheet">이전 Excel 형식(.xls)입니다. 저장하면 .xlsx 사본이 만들어집니다.</string>
+    <string name="folder_unreadable">이 폴더를 읽을 수 없습니다. 이동되거나 삭제되었거나 접근 권한이 끝났을 수 있습니다. \'파일\' 탭에서 다시 추가하세요.</string>
+    <string name="rename_unsaved">이 파일은 저장하지 않은 변경 사항이 있는 상태로 열려 있습니다. 먼저 저장한 다음 이름을 바꾸세요.</string>
+    <string name="drive_desc">Drive의 파일을 열고 Drive에 저장</string>
+    <string name="drive_intro">Inkwell은 이 휴대전화의 Drive 앱을 사용합니다. 로그인은 Drive 앱에서 하며, Inkwell은 계정이 필요 없고 인터넷에 연결하지 않습니다.</string>
+    <string name="drive_open">Google Drive에서 열기</string>
+    <string name="drive_put">Google Drive에 파일 저장</string>
+    <string name="drive_save">Google Drive에 저장</string>
+    <string name="drive_pick_hint">파일 목록이 다른 위치에서 열리면 위쪽의 세 줄을 누르고 Drive를 선택하세요. 다음에는 마지막으로 있던 곳에서 시작합니다.</string>
+    <string name="drive_saved_back">Drive에서 연 파일이 여기에 표시됩니다. 저장하면 Drive의 파일이 바로 업데이트됩니다.</string>
+    <string name="drive_google_files">Google 문서, 스프레드시트, 프레젠테이션은 Word, Excel, PowerPoint 사본으로 열립니다. 저장하면 새 파일이 만들어집니다.</string>
+    <string name="drive_copy_banner">Google 파일의 사본입니다. 저장하면 새 파일이 만들어지고 Drive의 원본은 그대로 남습니다.</string>
+    <string name="drive_launch">Drive 앱 열기</string>
+    <string name="drive_missing_title">이 휴대전화에 Google Drive 앱이 없습니다</string>
+    <string name="drive_missing_body">Inkwell은 Google Drive 앱을 통해 Drive 파일을 열고 저장합니다. 앱을 설치하거나 사용 설정하고 로그인한 다음 여기로 돌아오세요.</string>
+    <string name="drive_get">Google Drive 받기</string>
+    <string name="online_place">온라인 저장소</string>
+    <string name="online_fetching">%1$s에서 파일을 가져오는 중…</string>
+    <string name="online_unreachable">%1$s에서 파일을 가져올 수 없습니다</string>
+    <string name="online_unreachable_why">인터넷 연결을 확인하고 다시 시도하세요. 파일이 그곳에서 이동되거나 삭제되었을 수도 있습니다.</string>
+    <string name="action_try_again">다시 시도</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

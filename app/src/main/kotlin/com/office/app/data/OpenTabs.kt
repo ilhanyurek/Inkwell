@@ -13,8 +13,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * A file open in a tab. [uri] is null for a new, unsaved document; [draftKey] then keeps it apart from
- * other new documents (and names its autosaved draft).
+ * A file open in a tab. [uri] is the file it was opened with, null for a new, unsaved document; [draftKey] then keeps it
+ * apart from other new documents (and names its autosaved draft).
  */
 data class Tab(
     val id: String,
@@ -22,7 +22,12 @@ data class Tab(
     val newKind: FileKind? = null,
     val draftKey: String? = null,
     val tool: String? = null,
-)
+    /** Where the document was saved since then, when that is another file. */
+    val savedAs: Uri? = null,
+) {
+    /** The file that is on the screen now. */
+    val file: Uri? get() = savedAs ?: uri
+}
 
 /**
  * The files open in the workspace, the selected one, their titles and which of them have unsaved changes.
@@ -93,7 +98,7 @@ class OpenTabs(
     }
 
     /** The file type shown on the tab: from the new-document kind, the opened file or its name. */
-    fun kindOf(tab: Tab): FileKind = tab.newKind ?: kinds[tab.id] ?: FileKind.detect(titles[tab.id] ?: tab.uri?.lastPathSegment, null) ?: FileKind.DOCUMENT
+    fun kindOf(tab: Tab): FileKind = tab.newKind ?: kinds[tab.id] ?: FileKind.detect(titles[tab.id] ?: tab.file?.lastPathSegment, null) ?: FileKind.DOCUMENT
 
     fun select(id: String) {
         if (tabs.any { it.id == id } && selectedId != id) {
@@ -104,7 +109,7 @@ class OpenTabs(
 
     /** Opens [uri], or selects its tab when it is already open. */
     fun open(uri: Uri, tool: String? = null) {
-        val existing = tabs.firstOrNull { it.uri == uri }
+        val existing = tabs.firstOrNull { it.file == uri }
         if (existing != null) {
             if (tool != null && existing.tool != tool) tabs[tabs.indexOf(existing)] = existing.copy(tool = tool)
             selectedId = existing.id
@@ -132,13 +137,12 @@ class OpenTabs(
         add(Tab(nextId(), null, newKind = kind, draftKey = key))
     }
 
-    /** A new document was saved under [uri]: the tab now stands for that file. */
-    fun replaceUri(id: String, uri: Uri) {
+    /** The document in the tab was saved as [uri]: the tab stands for that file now, and its editor goes on. */
+    fun setFile(id: String, uri: Uri) {
         val i = tabs.indexOfFirst { it.id == id }
-        if (i >= 0 && tabs[i].uri == null) {
-            tabs[i] = tabs[i].copy(uri = uri)
-            persist()
-        }
+        if (i < 0 || tabs[i].file == uri) return
+        tabs[i] = tabs[i].copy(savedAs = uri.takeIf { it != tabs[i].uri })
+        persist()
     }
 
     private fun add(tab: Tab) {
@@ -186,27 +190,27 @@ class OpenTabs(
 
     /** Closes the tabs of files that are gone, unless their editor is loaded and still holds the content. */
     fun closeGone(uris: Set<Uri>) {
-        tabs.filter { it.uri in uris && it.id !in stores && !isDirty(it.id) }.forEach { close(it.id) }
+        tabs.filter { it.file in uris && it.id !in stores && !isDirty(it.id) }.forEach { close(it.id) }
     }
 
     /**
      * A file was renamed or moved: its tab goes on with the new address, and reads the file again. False when the file is
      * open with unsaved changes, which would be saved under the old address.
      */
-    fun canMove(uri: Uri): Boolean = tabs.none { it.uri == uri && isDirty(it.id) }
+    fun canMove(uri: Uri): Boolean = tabs.none { it.file == uri && isDirty(it.id) }
 
     fun moved(old: Uri, new: Uri, name: String) {
-        val i = tabs.indexOfFirst { it.uri == old }
+        val i = tabs.indexOfFirst { it.file == old }
         if (i < 0) return
         stores.remove(tabs[i].id)?.clear()
-        tabs[i] = tabs[i].copy(uri = new)
+        tabs[i] = Tab(tabs[i].id, new)
         titles[tabs[i].id] = name
         persist()
     }
 
     /** Closes the tab of a file the user deleted. */
     fun deleted(uri: Uri) {
-        tabs.firstOrNull { it.uri == uri }?.let { close(it.id) }
+        tabs.firstOrNull { it.file == uri }?.let { close(it.id) }
     }
 
     /** Closes every tab without unsaved changes. Returns true when no tab is left. */
@@ -221,14 +225,17 @@ class OpenTabs(
         val p = prefs ?: return
         val arr = JSONArray()
         for (t in tabs) {
-            if (t.uri != null && isPrivate(t.uri)) continue
+            val file = t.file
+            if (file != null && isPrivate(file)) continue
             // Files opened for a one-off tool are not reopened with that tool.
             arr.put(
                 JSONObject().apply {
                     put("id", t.id)
-                    t.uri?.let { put("uri", it.toString()) }
-                    t.newKind?.let { put("kind", it.name) }
-                    t.draftKey?.let { put("draft", it) }
+                    if (file != null) put("uri", file.toString())
+                    else {
+                        t.newKind?.let { put("kind", it.name) }
+                        t.draftKey?.let { put("draft", it) }
+                    }
                     titles[t.id]?.let { put("title", it) }
                 },
             )

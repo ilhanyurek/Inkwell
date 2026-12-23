@@ -52,12 +52,14 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
         val k = key(file)
         memory.get(k)?.let { return@withContext it }
         if (k in without) return@withContext null
+        // A file of an online drive is not fetched for its picture; the drive has one.
+        val away = files.isAway(file.uri)
         permits.withPermit {
             val cached = File(dir, "$k.png")
             val bmp = memory.get(k)
                 ?: (if (cached.exists()) runCatching { BitmapFactory.decodeFile(cached.path) }.getOrNull() else null)
-                ?: runCatching { render(file) }.getOrNull()?.also { keep(it, cached) }
-            if (bmp != null) memory.put(k, bmp) else without += k
+                ?: runCatching { if (away) files.onlinePicture(file.uri, WIDTH) else render(file) }.getOrNull()?.also { keep(it, cached) }
+            if (bmp != null) memory.put(k, bmp) else if (!away) without += k
             bmp
         }
     }

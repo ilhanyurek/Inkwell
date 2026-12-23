@@ -17,9 +17,15 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Write on a PDF: open a PDF and take the same pens to its pages. What you write is saved in the PDF as real annotations that other apps show, and Inkwell can change it again later. A PDF can also become a note, with blank pages between its own
 - Notes can be shared or exported as a PDF, a page as a picture, and all notes can be backed up to one file and restored
 - Pen and touch settings: whether a finger draws, and what the button on the pen does
+- Google Drive: open files from your Drive and save files to it, from Home, the Files tab, every editor, the notes and the PDF tools. Files you opened from Drive are saved straight back there, and Google Docs, Sheets and Slides open as Word, Excel and PowerPoint copies. It works through the Drive app on the phone, so Inkwell needs no account and still has no access to the internet
+- Spreadsheets: 220 functions instead of 50, in English and Turkish, with whole columns, names, arrays and references to other sheets
+- Unsaved changes to a presentation are kept as a draft, as in documents and spreadsheets
 
 ### Changed
 - Settings are now behind the gear on Home. Their place in the bottom bar went to Notes
+- Word documents become PDF files the way Word prints them: the same pages, headers and footers, footnotes, table styles, columns and tab stops
+- The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
+- Going to another open file and back no longer reads the file again
 
 ### Fixed
 - The small pictures of PDF pages show only the marks of their own page
@@ -30,6 +36,21 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - A file from another app that you changed and saved opens from the recent list with your changes, also after Android ended the access to it
 - When a file cannot be written where it is, Inkwell offers to save it somewhere else
 - In rare cases, opening a file could close the app, or a spreadsheet could lose its charts when it was saved
+- Spreadsheets keep what you did not edit when they are saved: shared and array formulas, row heights, text with several formats in one cell, comments, links, tables, names and colours
+- Inserting, deleting and sorting rows and columns takes formulas, merged cells, charts, filters and conditional formatting along; copied formulas point to the right cells
+- Numbers, dates and amounts are typed and shown the way your language writes them, and very small numbers no longer become 0
+- Files that say .xls or .doc but hold a web page, XML or text can be opened, and so can e-books with faulty markup
+- Word documents keep list numbers, section ends, tracked changes and line breaks when they are saved, and show line spacing, borders and right-to-left text as Word does
+- Photos taken with the phone turned stand upright in documents
+- What you type while a file is being saved is no longer lost or counted as saved
+- Quick changes to slides one after the other are all kept, undo knows what was saved, and after "Save as" you go on in the new file
+- A new document that you saved comes back after the app is closed, and opening it from the list does not open it a second time
+- Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet
+- Find scrolls to the place it found
+- Several files shared to Inkwell at once are all opened
+- Pinned files stay in the recent list however many files you open after them
+- The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher
+- If saving fails, for example because the storage is full, the old file stays as it was
 
 ## [2.0.1] - 2026-12-22
 

@@ -1,7 +1,7 @@
 package com.office.app.ui.pdf
 
-import android.content.Context
 import android.net.Uri
+import com.office.app.data.FileRepository
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -92,19 +92,22 @@ data class FormField(
 /** PDF operations backed by PDFBox. All functions run on the IO dispatcher. */
 object PdfTools {
 
-    suspend fun merge(context: Context, inputs: List<Uri>, output: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun merge(files: FileRepository, inputs: List<Uri>, output: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val merger = PDFMergerUtility()
-            val streams = inputs.map { context.contentResolver.openInputStream(it) ?: error("Cannot read $it") }
+            // Complete before anything is written: a file that cannot be read must not leave a broken PDF behind.
+            val whole = files.exportFile("merge-${System.nanoTime()}.pdf")
+            val streams = ArrayList<java.io.InputStream>()
             try {
-                streams.forEach { merger.addSource(it) }
-                val out = context.contentResolver.openOutputStream(output, "wt") ?: error("Cannot write")
-                out.use {
+                val merger = PDFMergerUtility()
+                inputs.forEach { uri -> merger.addSource(files.openInput(uri).also { streams += it }) }
+                whole.outputStream().use {
                     merger.destinationStream = it
-                    merger.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly())
+                    merger.mergeDocuments(MemoryUsageSetting.setupMixed(64L * 1024 * 1024))
                 }
+                files.writeFile(output, whole)
             } finally {
                 streams.forEach { runCatching { it.close() } }
+                whole.delete()
             }
         }
     }
@@ -145,15 +148,14 @@ object PdfTools {
     }
 
     /** Copies pages [from]..[to] (0-based, inclusive) into a new PDF written to [output]. */
-    suspend fun extract(context: Context, file: File, from: Int, to: Int, output: Uri) = withContext(Dispatchers.IO) {
+    suspend fun extract(files: FileRepository, file: File, from: Int, to: Int, output: Uri) = withContext(Dispatchers.IO) {
         PDDocument.load(file).use { src ->
             PDDocument().use { dst ->
                 for (i in from..to) {
                     val imported = dst.importPage(src.getPage(i))
                     imported.rotation = src.getPage(i).rotation
                 }
-                val out = context.contentResolver.openOutputStream(output, "wt") ?: error("Cannot write")
-                out.use { dst.save(it) }
+                files.write(output) { dst.save(it) }
             }
         }
     }

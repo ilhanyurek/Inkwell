@@ -872,6 +872,26 @@
     <string name="sheet_fit">Paskan lebar</string>
     <string name="error_print">File ini tidak dapat dicetak.</string>
     <string name="legacy_banner_sheet">Format Excel lama (.xls). Menyimpan akan membuat salinan .xlsx.</string>
+    <string name="folder_unreadable">Folder ini tidak bisa dibaca. Mungkin sudah dipindahkan atau dihapus, atau aksesnya sudah berakhir. Tambahkan lagi di tab “File”.</string>
+    <string name="rename_unsaved">File ini sedang terbuka dengan perubahan yang belum disimpan. Simpan dulu, lalu ganti namanya.</string>
+    <string name="drive_desc">Buka file dari Drive dan simpan ke sana</string>
+    <string name="drive_intro">Inkwell memakai aplikasi Drive di ponsel ini. Anda masuk di sana; Inkwell sendiri tidak perlu akun dan tidak terhubung ke internet.</string>
+    <string name="drive_open">Buka dari Google Drive</string>
+    <string name="drive_put">Simpan file ke Google Drive</string>
+    <string name="drive_save">Simpan ke Google Drive</string>
+    <string name="drive_pick_hint">Jika daftar file terbuka di tempat lain, ketuk tiga garis di atas lalu pilih Drive. Lain kali daftar dimulai dari tempat terakhir Anda.</string>
+    <string name="drive_saved_back">File yang dibuka dari Drive tercantum di sini. Saat disimpan, file langsung diperbarui di Drive.</string>
+    <string name="drive_google_files">Google Dokumen, Spreadsheet, dan Slide terbuka sebagai salinan Word, Excel, dan PowerPoint. Menyimpannya membuat file baru.</string>
+    <string name="drive_copy_banner">Salinan dari file Google. Menyimpan akan membuat file baru; file asli di Drive tidak berubah.</string>
+    <string name="drive_launch">Buka aplikasi Drive</string>
+    <string name="drive_missing_title">Aplikasi Google Drive tidak ada di ponsel ini</string>
+    <string name="drive_missing_body">Inkwell membuka dan menyimpan file Drive lewat aplikasi Google Drive. Pasang atau aktifkan aplikasinya, masuk, lalu kembali ke sini.</string>
+    <string name="drive_get">Dapatkan Google Drive</string>
+    <string name="online_place">penyimpanan online</string>
+    <string name="online_fetching">Mengambil file dari %1$s…</string>
+    <string name="online_unreachable">File tidak bisa diambil dari %1$s</string>
+    <string name="online_unreachable_why">Periksa koneksi internet lalu coba lagi. File mungkin juga sudah dipindahkan atau dihapus di sana.</string>
+    <string name="action_try_again">Coba lagi</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

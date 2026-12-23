@@ -93,11 +93,7 @@ fun ArchiveScreen(container: AppContainer, uri: Uri, info: FileInfo, onClose: ()
         scope.launch {
             busy = true
             runCatching {
-                withContext(Dispatchers.IO) {
-                    archive.open(path).use { input ->
-                        context.contentResolver.openOutputStream(target, "wt")?.use { input.copyTo(it) } ?: error("no output")
-                    }
-                }
+                container.files.write(target) { out -> archive.open(path).use { it.copyTo(out) } }
             }
                 .onSuccess { toast(context, context.getString(R.string.saved)) }
                 .onFailure { toast(context, readFailed) }

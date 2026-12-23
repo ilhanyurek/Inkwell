@@ -3,6 +3,7 @@ package com.office.app.ui.common
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.ExifInterface
 import com.office.core.docx.PictureView
 import com.office.core.image.Tiff
 
@@ -22,6 +23,32 @@ object Pictures {
             tiff(bytes, limit)
         }
     }.getOrNull()
+
+    /** [bytes] of a photo, upright and at most [maxSide] wide and high. */
+    fun photo(bytes: ByteArray, maxSide: Int): Bitmap? {
+        val raw = decode(bytes, maxSide) ?: return null
+        val m = turn(bytes) ?: Matrix()
+        val s = maxSide.toFloat() / maxOf(raw.width, raw.height)
+        if (s < 1f) m.postScale(s, s)
+        if (m.isIdentity) return raw
+        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true).also { if (it !== raw) raw.recycle() }
+    }
+
+    /** How a photo is turned and mirrored to be upright, or null when it is. Cameras only write that down beside the picture. */
+    fun turn(bytes: ByteArray): Matrix? {
+        val m = Matrix()
+        when (runCatching { ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }.getOrNull()) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> m.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> m.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> m.setScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> { m.setRotate(90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_90 -> m.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> { m.setRotate(-90f); m.postScale(-1f, 1f) }
+            ExifInterface.ORIENTATION_ROTATE_270 -> m.setRotate(-90f)
+            else -> return null
+        }
+        return m
+    }
 
     /** The part of the picture that a document shows, the way up it shows it. */
     fun decode(bytes: ByteArray, maxPx: Int, view: PictureView): Bitmap? {

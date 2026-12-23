@@ -292,4 +292,36 @@ class DocumentEditorTest {
         assertTrue("scrolled to it: ${field.positionInRoot.y}", field.positionInRoot.y < -3000f)
         rule.onNodeWithTag("document_text").assertIsDisplayed()
     }
+
+    /** A JPEG of a wide picture, red on the left, that says how it is to be turned. */
+    private fun photo(orientation: Int, width: Int = 60, height: Int = 40): ByteArray {
+        val bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+        bmp.eraseColor(android.graphics.Color.BLUE)
+        for (x in 0 until width / 2) for (y in 0 until height) bmp.setPixel(x, y, android.graphics.Color.RED)
+        val jpeg = ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+        val tiff = byteArrayOf(0x4D, 0x4D, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation.toByte(), 0, 0, 0, 0, 0, 0)
+        val exif = "Exif".toByteArray() + byteArrayOf(0, 0) + tiff
+        return jpeg.copyOfRange(0, 2) + byteArrayOf(0xFF.toByte(), 0xE1.toByte(), 0, (exif.size + 2).toByte()) + exif + jpeg.copyOfRange(2, jpeg.size)
+    }
+
+    @Test
+    fun photosAreUpright() {
+        fun reddish(c: Int) = android.graphics.Color.red(c) > 180 && android.graphics.Color.blue(c) < 80
+        for (turned in listOf(1, 3, 6, 8)) {
+            val file = File(app.cacheDir, "photo.jpg").apply { writeBytes(photo(turned)) }
+            val vm = open(docx(Paragraph(listOf(TextRun("x"))), name = "photo$turned.docx"))
+            var done = false
+            vm.insertImage(Uri.fromFile(file)) { assertNull(it); done = true }
+            until("the photo") { done }
+            val image = vm.embeds.values.single { it.kind == EmbedKind.IMAGE }.media!!.bytes
+            val b = android.graphics.BitmapFactory.decodeByteArray(image, 0, image.size)
+            val upright = turned == 1 || turned == 3
+            assertEquals("orientation $turned", if (upright) 60 to 40 else 40 to 60, b.width to b.height)
+            val (redX, redY) = when (turned) { 1 -> 5 to 20; 3 -> 55 to 20; 6 -> 20 to 5; else -> 20 to 55 }
+            assertTrue("orientation $turned", reddish(b.getPixel(redX, redY)))
+            assertFalse("orientation $turned", reddish(b.getPixel(b.width - 1 - redX, b.height - 1 - redY)))
+            assertEquals("nothing is left to turn", null, com.office.app.ui.common.Pictures.turn(image))
+            vm.discardDraft()
+        }
+    }
 }

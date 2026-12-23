@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
 import com.office.app.AppContainer
 import com.office.app.R
+import com.office.app.ui.drive.saveToDrive
+import com.office.app.data.GoogleDrive
 import com.office.app.flavor.Flavor
 import com.office.app.scan.OcrPdf
 import com.office.app.scan.OcrUnavailableException
@@ -222,7 +224,7 @@ fun ToolScreen(
     suspend fun local(p: Picked, index: Int): File = withContext(Dispatchers.IO) {
         val ext = p.name.substringAfterLast('.', "bin").take(8)
         File(workDir, "in${index}_${p.uri.toString().hashCode().toUInt()}.$ext").also { f ->
-            if (!f.exists()) context.contentResolver.openInputStream(p.uri)!!.use { input -> f.outputStream().use { input.copyTo(it) } }
+            if (!f.exists()) container.files.openInput(p.uri).use { input -> f.outputStream().use { input.copyTo(it) } }
         }
     }
 
@@ -271,11 +273,7 @@ fun ToolScreen(
         val out = pending ?: return
         if (target == null) { if (phase !is Phase.Text) phase = Phase.Setup; pending = null; return }
         scope.launch {
-            val r = runCatching {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(target, "wt")!!.use { o -> out.files[0].inputStream().use { it.copyTo(o) } }
-                }
-            }
+            val r = runCatching { container.files.writeFile(target, out.files[0]) }
             if (r.isSuccess) {
                 val name = runCatching { container.files.info(target).name }.getOrDefault(out.files[0].name)
                 finish(target, out.mime, out.note ?: context.getString(R.string.tool_saved_to, name))
@@ -301,7 +299,7 @@ fun ToolScreen(
                             "png" -> "image/png"; "jpg", "jpeg" -> "image/jpeg"; "pdf" -> MIME_PDF; else -> "application/octet-stream"
                         }
                         val doc = dir.createFile(mime, f.name) ?: error("Cannot create ${f.name}")
-                        context.contentResolver.openOutputStream(doc.uri, "wt")!!.use { o -> f.inputStream().use { it.copyTo(o) } }
+                        container.files.writeFile(doc.uri, f)
                     }
                 }
             }
@@ -391,6 +389,11 @@ fun ToolScreen(
                         Button(shape = ButtonShape, onClick = { onOpen(ph.uri) }) { Text(stringResource(R.string.tool_open_result)) }
                         OutlinedButton(shape = ButtonShape, onClick = { shareUri(context, ph.uri, ph.mime, context.getString(R.string.action_share)) }) {
                             Text(stringResource(R.string.tool_share_result))
+                        }
+                    }
+                    if (!GoogleDrive.isFrom(ph.uri) && remember { GoogleDrive.installed(context) }) {
+                        TextButton(onClick = { saveToDrive(context, listOf(ph.uri), ph.mime) }, modifier = Modifier.padding(top = 4.dp).testTag("tool_drive")) {
+                            Text(stringResource(R.string.drive_save))
                         }
                     }
                 }

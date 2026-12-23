@@ -1017,7 +1017,8 @@ class SheetEditorViewModel(
 
     // --- saving ---------------------------------------------------------------------------------
 
-    val mimeType get() = if (isOdf) Odf.ODS_MIME else MACRO_MIMES[keptExtension()] ?: kind.primaryMime
+    val mimeType: String get() = if (isCsv) FileKind.mimeOf(fileName.orEmpty())?.takeIf { it in FileKind.CSV.mimeTypes } ?: kind.primaryMime
+        else if (isOdf) Odf.ODS_MIME else MACRO_MIMES[keptExtension()] ?: kind.primaryMime
 
     /** Workbooks with macros and templates stay what they are when they are saved under another name. */
     private fun keptExtension(): String? = fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it in MACRO_MIMES && !isLegacy && !isOdf }
@@ -1081,6 +1082,8 @@ class SheetEditorViewModel(
                             fileName = info.name
                             container.recents.record(info.copy(kind = kind))
                         }
+                        autosaver.moveTo(DraftStore.keyFor(target))
+                        if (version != changes) autosaver.changed()
                     }
                     if (isLegacy && target != initialLegacyUri) isLegacy = false
                     // What was changed while the file was being written is still to be saved.

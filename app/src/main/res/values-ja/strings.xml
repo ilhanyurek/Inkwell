@@ -872,6 +872,26 @@
     <string name="sheet_fit">幅を合わせる</string>
     <string name="error_print">このファイルを印刷できませんでした。</string>
     <string name="legacy_banner_sheet">古い Excel 形式（.xls）です。保存すると .xlsx のコピーが作成されます。</string>
+    <string name="folder_unreadable">このフォルダを読み込めません。移動または削除されたか、アクセス権が切れた可能性があります。「ファイル」タブでもう一度追加してください。</string>
+    <string name="rename_unsaved">このファイルは未保存の変更がある状態で開かれています。先に保存してから名前を変更してください。</string>
+    <string name="drive_desc">Drive のファイルを開き、Drive に保存します</string>
+    <string name="drive_intro">Inkwell はこのスマートフォンの Drive アプリを使います。ログインは Drive アプリで行います。Inkwell 自体はアカウントを必要とせず、インターネットにも接続しません。</string>
+    <string name="drive_open">Google Drive から開く</string>
+    <string name="drive_put">Google Drive にファイルを保存</string>
+    <string name="drive_save">Google Drive に保存</string>
+    <string name="drive_pick_hint">ファイル一覧が別の場所で開いた場合は、上の三本線をタップして Drive を選んでください。次回は最後に使った場所から始まります。</string>
+    <string name="drive_saved_back">Drive から開いたファイルがここに表示されます。保存すると Drive のファイルがそのまま更新されます。</string>
+    <string name="drive_google_files">Google ドキュメント、スプレッドシート、スライドは Word、Excel、PowerPoint のコピーとして開きます。保存すると新しいファイルになります。</string>
+    <string name="drive_copy_banner">Google ファイルのコピーです。保存すると新しいファイルになり、Drive の元のファイルは変わりません。</string>
+    <string name="drive_launch">Drive アプリを開く</string>
+    <string name="drive_missing_title">このスマートフォンに Google Drive アプリがありません</string>
+    <string name="drive_missing_body">Inkwell は Google Drive アプリを通じて Drive のファイルを開き、保存します。アプリをインストールまたは有効にしてログインし、ここに戻ってください。</string>
+    <string name="drive_get">Google Drive を入手</string>
+    <string name="online_place">オンラインストレージ</string>
+    <string name="online_fetching">%1$s からファイルを取得しています…</string>
+    <string name="online_unreachable">%1$s からファイルを取得できませんでした</string>
+    <string name="online_unreachable_why">インターネット接続を確認して、もう一度お試しください。ファイルが移動または削除された可能性もあります。</string>
+    <string name="action_try_again">再試行</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

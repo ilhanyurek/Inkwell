@@ -872,6 +872,26 @@
     <string name="sheet_fit">适应宽度</string>
     <string name="error_print">无法打印此文件。</string>
     <string name="legacy_banner_sheet">旧版 Excel 格式（.xls）。保存时会创建 .xlsx 副本。</string>
+    <string name="folder_unreadable">无法读取此文件夹。它可能已被移动或删除，或者访问权限已失效。请在“文件”标签页中重新添加。</string>
+    <string name="rename_unsaved">此文件已打开，且有未保存的更改。请先保存，再重命名。</string>
+    <string name="drive_desc">打开 Drive 中的文件，并保存到 Drive</string>
+    <string name="drive_intro">Inkwell 使用这部手机上的 Drive 应用。您在该应用中登录；Inkwell 本身不需要账号，也不会联网。</string>
+    <string name="drive_open">从 Google Drive 打开</string>
+    <string name="drive_put">将文件保存到 Google Drive</string>
+    <string name="drive_save">保存到 Google Drive</string>
+    <string name="drive_pick_hint">如果文件列表在其他位置打开，请点按顶部的三条横线并选择 Drive。下次会从您上次所在的位置开始。</string>
+    <string name="drive_saved_back">从 Drive 打开的文件会列在这里。保存后，Drive 中的文件会直接更新。</string>
+    <string name="drive_google_files">Google 文档、表格和幻灯片会以 Word、Excel 和 PowerPoint 副本的形式打开。保存时会创建新文件。</string>
+    <string name="drive_copy_banner">这是 Google 文件的副本。保存时会创建新文件，Drive 中的原文件保持不变。</string>
+    <string name="drive_launch">打开 Drive 应用</string>
+    <string name="drive_missing_title">这部手机上没有 Google Drive 应用</string>
+    <string name="drive_missing_body">Inkwell 通过 Google Drive 应用打开和保存 Drive 文件。请安装或启用该应用，登录后再返回这里。</string>
+    <string name="drive_get">获取 Google Drive</string>
+    <string name="online_place">在线存储</string>
+    <string name="online_fetching">正在从 %1$s 获取文件…</string>
+    <string name="online_unreachable">无法从 %1$s 获取文件</string>
+    <string name="online_unreachable_why">请检查网络连接后重试。文件也可能已在那里被移动或删除。</string>
+    <string name="action_try_again">重试</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

@@ -184,6 +184,33 @@ class FilesTest {
     }
 
     @Test
+    fun aNewDocumentKeepsItsTabAfterItWasSaved() {
+        val tabs = c.tabs
+        tabs.tabs.toList().forEach { tabs.close(it.id) }
+        tabs.openNew(FileKind.DOCUMENT)
+        val id = tabs.selectedId!!
+        val file = Uri.parse("content://x/saved.docx")
+        assertEquals("a restart brings the draft back", listOf(tabs.tabs[0].draftKey), OpenTabs(app).tabs.map { it.draftKey })
+        tabs.setFile(id, file)
+        assertEquals("the editor goes on as it was", null, tabs.tabs[0].uri)
+        tabs.open(file)
+        assertEquals("the file is open already", listOf(id), tabs.tabs.map { it.id })
+        val again = OpenTabs(app).tabs.single()
+        assertEquals(file, again.uri)
+        assertNull(again.newKind)
+        // Saved under another name: the old file is not open any more.
+        val other = Uri.parse("content://x/other.docx")
+        tabs.setFile(id, other)
+        tabs.setDirty(id, true)
+        assertTrue(tabs.canMove(file))
+        assertFalse(tabs.canMove(other))
+        tabs.open(file)
+        assertEquals(2, tabs.tabs.size)
+        assertEquals(listOf(other, file), OpenTabs(app).tabs.map { it.file })
+        tabs.tabs.toList().forEach { tabs.close(it.id) }
+    }
+
+    @Test
     fun aDraftThatCannotBeWrittenLeavesTheOldOne() = runBlocking {
         val store = DraftStore(app)
         store.save("k", null, "a.txt", FileKind.TEXT) { it.writeText("first") }

@@ -21,6 +21,7 @@ import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
 import com.office.app.export.PdfExporter
+import com.office.app.ui.common.Pictures
 import com.office.app.ui.common.startLoading
 import com.office.core.FileKind
 import com.office.core.docx.DocxFormatting
@@ -392,7 +393,7 @@ class DocumentEditorViewModel(
         val bmp = withContext(Dispatchers.Default) {
             runCatching {
                 val bytes = DocxImages.bytes(embed, originalPackage) ?: return@runCatching null
-                com.office.app.ui.common.Pictures.decode(bytes, maxPx, DocxImages.view(embed))?.asImageBitmap()
+                Pictures.decode(bytes, maxPx, DocxImages.view(embed))?.asImageBitmap()
             }.getOrNull()
         }
         bitmaps[id] = bmp
@@ -451,9 +452,9 @@ class DocumentEditorViewModel(
 
     /** Keeps PNG/JPEG/GIF as they are unless very large; anything else is re-encoded. */
     private fun pictureEmbed(bytes: ByteArray): Embed {
-        if (com.office.app.ui.common.Pictures.needsConversion(bytes)) {
+        if (Pictures.needsConversion(bytes)) {
             // TIFF and the like: stored as PNG so every app can show it.
-            val bmp = com.office.app.ui.common.Pictures.decode(bytes, 2400) ?: error("Cannot decode image")
+            val bmp = Pictures.decode(bytes, 2400) ?: error("Cannot decode image")
             val out = ByteArrayOutputStream()
             bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
             return DocxImages.newImage(out.toByteArray(), "png", bmp.width, bmp.height)
@@ -462,12 +463,15 @@ class DocumentEditorViewModel(
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Not an image" }
         val type = bounds.outMimeType.orEmpty()
-        val keep = type in setOf("image/png", "image/jpeg", "image/gif") && maxOf(bounds.outWidth, bounds.outHeight) <= 2400
+        // Other programs do not turn a photo that lies on its side.
+        val turn = Pictures.turn(bytes)
+        val keep = turn == null && type in setOf("image/png", "image/jpeg", "image/gif") && maxOf(bounds.outWidth, bounds.outHeight) <= 2400
         if (keep) return DocxImages.newImage(bytes, type.substringAfter('/'), bounds.outWidth, bounds.outHeight)
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2400) sample *= 2
-        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: error("Cannot decode image")
+        val bmp = if (turn != null) Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, turn, true) else raw
         val png = type == "image/png" || bmp.hasAlpha()
         val out = ByteArrayOutputStream()
         bmp.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 88, out)
@@ -576,7 +580,7 @@ class DocumentEditorViewModel(
 
     // --- saving ---------------------------------------------------------------------------
 
-    val mimeType: String get() = if (isOdf) Odf.ODT_MIME else if (isRtf) Rtf.MIME else kind.primaryMime
+    val mimeType: String get() = FileKind.mimeOf(fileName.orEmpty())?.takeIf { !isLegacy } ?: if (isOdf) Odf.ODT_MIME else if (isRtf) Rtf.MIME else kind.primaryMime
 
     fun suggestedName(base: String): String {
         val stem = fileName?.substringBeforeLast('.') ?: base
@@ -625,6 +629,8 @@ class DocumentEditorViewModel(
                         fileName = info.name
                         container.recents.record(info.copy(kind = kind))
                     }
+                    autosaver.moveTo(DraftStore.keyFor(target))
+                    if (version != changes) autosaver.changed()
                 }
                 lossyImport = false
                 if (isLegacy && target != initialLegacyUri) isLegacy = false

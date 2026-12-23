@@ -40,7 +40,7 @@ class AppContainer(app: Application) {
     val thumbnails = com.office.app.data.ThumbnailStore(app, files)
     val reading = com.office.app.data.ReadingStore(app)
     val lock = com.office.app.data.AppLock(app)
-    val privateFiles = com.office.app.data.PrivateFiles(app)
+    val privateFiles = com.office.app.data.PrivateFiles(app, files)
     val tabs = com.office.app.data.OpenTabs(app, isPrivate = privateFiles::isPrivate)
     val review = com.office.app.data.ReviewPrompt(app)
 

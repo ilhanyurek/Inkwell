@@ -46,5 +46,5 @@ class StartLoadingTest {
     @Test fun pdf() = check("a.pdf", FileKind.PDF) { uri, info -> PdfViewerViewModel(app.container, uri, info) }
     @Test fun sheet() = check("a.xlsx", FileKind.SPREADSHEET) { uri, info -> SheetEditorViewModel(app.container, uri, info, FileKind.SPREADSHEET) }
     @Test fun document() = check("a.docx", FileKind.DOCUMENT) { uri, info -> DocumentEditorViewModel(app.container, uri, info, FileKind.DOCUMENT) }
-    @Test fun slides() = check("a.pptx", FileKind.PRESENTATION) { uri, _ -> PresentationViewModel(app.container, uri) }
+    @Test fun slides() = check("a.pptx", FileKind.PRESENTATION) { uri, _ -> PresentationViewModel(app.container, uri, "a.pptx") }
 }

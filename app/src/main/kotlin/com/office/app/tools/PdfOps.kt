@@ -2,17 +2,16 @@ package com.office.app.tools
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.ColorMatrix
 import android.graphics.ColorMatrixColorFilter
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.office.app.export.PdfExporter
 import com.office.app.ui.pdf.PdfTools
+import com.office.app.ui.common.Pictures
 import com.office.app.ui.slides.SlideRenderer
 import com.office.core.odf.OfficeReaders
 import com.office.core.csv.Csv
@@ -243,30 +242,9 @@ object PdfOps {
 
     /** Decodes an image no larger than [maxSide], turned upright according to its EXIF orientation. */
     fun decodeImage(context: Context, uri: Uri, maxSide: Int): Bitmap? {
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        // With inJustDecodeBounds the decoder returns null and only fills in the size.
-        val stream = resolver.openInputStream(uri) ?: return null
-        stream.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxSide) sample *= 2
-        val bmp = resolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
-        } ?: return null
-        val degrees = runCatching {
-            resolver.openInputStream(uri)?.use { s ->
-                when (android.media.ExifInterface(s).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) {
-                    android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
-                    android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
-                    android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
-                    else -> 0
-                }
-            } ?: 0
-        }.getOrDefault(0)
-        val upright = if (degrees != 0) Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(degrees.toFloat()) }, true) else bmp
-        val s = minOf(1f, maxSide.toFloat() / maxOf(upright.width, upright.height))
-        return if (s < 1f) Bitmap.createScaledBitmap(upright, (upright.width * s).toInt(), (upright.height * s).toInt(), true) else upright
+        // Read once: the picture may be in an online drive.
+        val files = (context.applicationContext as com.office.app.OfficeApp).container.files
+        return Pictures.photo(files.openInput(uri).use { it.readBytes() }, maxSide)
     }
 
     /** Greyscale with raised contrast and brightness, so paper turns white and ink dark. */

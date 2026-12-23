@@ -53,8 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -74,19 +72,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.FileInfo
-import com.office.app.ui.common.BackButton
+import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
+import com.office.app.ui.common.InfoBanner
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.openWithOtherApp
 import com.office.app.ui.common.shareUri
-import com.office.app.ui.common.startLoading
 import com.office.app.ui.common.toast
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.common.UnsavedChangesDialog
 import com.office.app.ui.common.saveElsewhere
 import androidx.activity.compose.BackHandler
@@ -118,139 +118,12 @@ import java.io.ByteArrayInputStream
 import kotlin.math.roundToInt
 import com.office.core.text.Alignment as DocAlignment
 
-class PresentationViewModel(private val container: AppContainer, val uri: Uri) : ViewModel() {
-    var presentation by mutableStateOf<Presentation?>(null)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-    var dirty by mutableStateOf(false)
-        private set
-    var busy by mutableStateOf(false)
-        private set
-    private val images = HashMap<String, ImageBitmap?>()
-    /** The package as currently edited; text edits rewrite only the affected slide parts. */
-    private var pkg: ZipPackage? = null
-    private val undo = ArrayDeque<ZipPackage>()
-    var canUndo by mutableStateOf(false)
-        private set
-
-    /** PowerPoint 97-2003 files are converted on open; saving writes a .pptx copy. */
-    var isLegacy by mutableStateOf(false)
-        private set
-
-    /** OpenDocument presentations are shown but not edited. */
-    @Volatile var readOnly = false
-        private set
-
-    init {
-        startLoading {
-            runCatching {
-                val bytes = container.files.readBytes(uri)
-                withContext(Dispatchers.Default) {
-                    if (com.office.core.ole.Cfb.isCfb(bytes)) {
-                        val converted = com.office.core.pptx.PptxSlides.fromPresentation(com.office.core.ppt.PptReader.read(bytes))
-                        val p = ZipPackage.read(ByteArrayInputStream(converted))
-                        pkg = p
-                        withContext(Dispatchers.Main) { isLegacy = true }
-                        return@withContext PptxReader.read(p)
-                    }
-                    val p = ZipPackage.read(ByteArrayInputStream(bytes))
-                    pkg = p
-                    if (Odf.isOdf(p)) {
-                        readOnly = true
-                        OdpReader.read(p)
-                    } else {
-                        PptxReader.read(p)
-                    }
-                }
-            }.onSuccess { presentation = it }.onFailure { error = it.message ?: it.javaClass.simpleName }
-        }
-    }
-
-    fun editText(slide: Slide, box: SlideShape.TextBox, paragraphs: List<String>) {
-        val current = pkg ?: return
-        val id = box.shapeId ?: return
-        viewModelScope.launch {
-            val updated = withContext(Dispatchers.Default) { PptxEditor.replaceText(current, slide.path, id, paragraphs) }
-            if (updated === current) return@launch
-            undo.addLast(current)
-            canUndo = true
-            pkg = updated
-            presentation = withContext(Dispatchers.Default) { PptxReader.read(updated) }
-            dirty = true
-        }
-    }
-
-    /** Applies a slide operation (add, duplicate, delete, move) with undo; [onDone] gets the new slide count. */
-    fun changeSlides(op: (ZipPackage) -> ZipPackage, onDone: () -> Unit = {}) {
-        val current = pkg ?: return
-        viewModelScope.launch {
-            val updated = withContext(Dispatchers.Default) { runCatching { op(current) }.getOrNull() } ?: return@launch
-            if (updated === current) return@launch
-            val read = withContext(Dispatchers.Default) { runCatching { PptxReader.read(updated) }.getOrNull() } ?: return@launch
-            undo.addLast(current)
-            canUndo = true
-            pkg = updated
-            presentation = read
-            dirty = true
-            onDone()
-        }
-    }
-
-    fun undoEdit() {
-        val previous = undo.removeLastOrNull() ?: return
-        canUndo = undo.isNotEmpty()
-        pkg = previous
-        viewModelScope.launch {
-            presentation = withContext(Dispatchers.Default) { PptxReader.read(previous) }
-            dirty = undo.isNotEmpty()
-        }
-    }
-
-    fun save(target: Uri = uri, onDone: (Throwable?) -> Unit) {
-        val current = pkg ?: return
-        viewModelScope.launch {
-            busy = true
-            val r = runCatching {
-                val bytes = withContext(Dispatchers.Default) {
-                    java.io.ByteArrayOutputStream().also { ZipPackage.write(it, current.entries.toList()) }.toByteArray()
-                }
-                container.files.writeBytes(target, bytes)
-            }
-            busy = false
-            if (r.isSuccess && (target == uri || isLegacy)) dirty = false
-            onDone(r.exceptionOrNull())
-        }
-    }
-
-    fun exportPdf(target: Uri, onDone: (Throwable?) -> Unit) {
-        val pres = presentation ?: return
-        viewModelScope.launch {
-            busy = true
-            val r = runCatching {
-                val bytes = withContext(Dispatchers.Default) {
-                    java.io.ByteArrayOutputStream().also { SlideRenderer.exportPdf(pres, it) }.toByteArray()
-                }
-                container.files.writeBytes(target, bytes)
-            }
-            busy = false
-            onDone(r.exceptionOrNull())
-        }
-    }
-
-    /** Decodes slide pictures once, downsampled; unsupported formats (EMF/WMF) yield null. */
-    fun image(pic: SlideShape.Picture): ImageBitmap? = synchronized(images) {
-        images.getOrPut(pic.contentPath) {
-            com.office.app.ui.common.Pictures.decode(pic.image, 1600)?.asImageBitmap()
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClose: () -> Unit) {
-    val vm: PresentationViewModel = viewModel(key = "pptx:$uri") { PresentationViewModel(container, uri) }
-    com.office.app.ui.tabs.ReportTab(info.name, vm.dirty)
+    val vm: PresentationViewModel = viewModel(key = "pptx:$uri") { PresentationViewModel(container, uri, info.name) }
+    com.office.app.ui.tabs.ReportTab(vm.fileName, vm.dirty, vm.uri)
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushDraft() }
     val context = LocalContext.current
     val pres = vm.presentation
     vm.error?.let {
@@ -258,7 +131,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         return
     }
     if (pres == null) {
-        LoadingScreen(onBack = onClose, title = info.name)
+        LoadingScreen(onBack = onClose, title = vm.fileName)
         return
     }
     if (pres.slides.isEmpty()) {
@@ -283,16 +156,22 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         if (e == null && closeAfterSave) onClose()
         closeAfterSave = false
     }
-    val saveAsName = if (vm.isLegacy) info.name.substringBeforeLast('.') + ".pptx" else info.name
-    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(info.kind?.primaryMime ?: "*/*")) { t ->
+    val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.mimeType)) { t ->
         if (t != null) vm.save(t, ::afterSave) else { closeAfterSave = false }
     }
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { t ->
         if (t != null) vm.exportPdf(t) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
     fun requestSave() {
-        if (!container.files.canWrite(uri) || vm.isLegacy) { saveAs.launch(saveAsName); return }
-        vm.save { e -> if (e == null) afterSave(null) else saveElsewhere(context, failedMsg, saveAs, saveAsName) { closeAfterSave = false } }
+        if (vm.isLegacy || container.files.needsNewPlace(vm.uri)) { saveAs.launch(vm.suggestedName); return }
+        vm.save { e -> if (e == null) afterSave(null) else saveElsewhere(context, failedMsg, saveAs, vm.suggestedName) { closeAfterSave = false } }
+    }
+    /** Gives the slides as they are on the screen to [to]: changes that are not saved yet go along as a copy. */
+    fun handOver(to: (Uri) -> Unit) {
+        menu = false
+        scope.launch {
+            runCatching { if (vm.dirty) Uri.fromFile(vm.copyToShare()) else container.files.toHandOver(vm.uri) }.onSuccess(to).onFailure { toast(context, failedMsg) }
+        }
     }
     com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
     BackHandler(enabled = vm.dirty && !com.office.app.ui.tabs.inWorkspace()) { showUnsaved = true }
@@ -305,7 +184,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                 navigationIcon = { com.office.app.ui.tabs.EditorBack { if (vm.dirty) showUnsaved = true else onClose() } },
                 title = {
                     Column {
-                        Text(info.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Text(vm.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         Text(
                             stringResource(R.string.slide_of, pager.currentPage + 1, pres.slides.size),
                             style = MaterialTheme.typography.labelMedium,
@@ -331,18 +210,17 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                     Box {
                         IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.action_more)) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menu = false; saveAs.launch(saveAsName) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menu = false; saveAs.launch(vm.suggestedName) })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_export_pdf)) }, onClick = {
                                 menu = false
-                                exportPdf.launch(info.name.substringBeforeLast('.') + ".pdf")
+                                exportPdf.launch(vm.fileName.substringBeforeLast('.') + ".pdf")
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                menu = false
-                                shareUri(context, uri, info.kind?.primaryMime ?: "*/*", context.getString(R.string.action_share))
+                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
                             })
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_open_with)) }, onClick = {
-                                menu = false
-                                openWithOtherApp(context, uri, info.kind?.primaryMime ?: "*/*")
+                                handOver { openWithOtherApp(context, it, vm.mimeType) }
                             })
                         }
                     }
@@ -352,7 +230,9 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            if (vm.isLegacy) com.office.app.ui.common.InfoBanner(stringResource(R.string.legacy_banner_slides))
+            vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
+            if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner_slides))
+            else if (info.converted && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -489,7 +369,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
     if (showUnsaved) {
         UnsavedChangesDialog(
             onSave = { showUnsaved = false; closeAfterSave = true; requestSave() },
-            onDiscard = { showUnsaved = false; onClose() },
+            onDiscard = { showUnsaved = false; vm.discardDraft(); onClose() },
             onDismiss = { showUnsaved = false },
         )
     }

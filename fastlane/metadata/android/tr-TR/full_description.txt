@@ -8,7 +8,7 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 
 <b>Tablolar (XLSX, XLS, ODS, CSV)</b>
 • Hücre biçimlendirme: renkler, dolgu, kenarlıklar, hizalama, sayı ve tarih biçimleri
-• 50'den fazla formül: DÜŞEYARA, ÇAPRAZARA, İNDİS/KAÇINCI, ÇOKETOPLA, tarih işlevleri, METNEÇEVİR ve dahası
+• 220 işlev: DÜŞEYARA, ÇAPRAZARA, İNDİS/KAÇINCI, ÇOKETOPLA, tarih işlevleri, METNEÇEVİR ve dahası
 • Sıralama, aşağı doldurma, satır ve sütun ekleme/silme, birden çok sayfa
 • Grafikleri görüntüleme, bölmeleri dondurma, satırları filtreleme
 • Birleştirilmiş hücreler ve koşullu biçimlendirme korunur
@@ -45,7 +45,7 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 • Başka uygulamaların göremediği, Inkwell içinde saklanan gizli dosyalar
 
 <b>Araçlar</b>
-• İnternetsiz çalışan 29 araç: birleştirme, ayırma, sayfa düzenleme, döndürme ve silme
+• İnternetsiz çalışan 32 araç: birleştirme, ayırma, sayfa düzenleme, döndürme ve silme
 • PDF sıkıştırma ve onarma
 • Resim, kamera taraması, Word, Excel, PowerPoint ve metinden PDF'e
 • PDF'ten resme, Word'e, PowerPoint'e ve metne
@@ -54,6 +54,7 @@ Inkwell ofis dosyalarını telefonunuzda açar ve düzenler. Kaydederken düzenl
 <b>Ayrıca</b>
 • Telefondaki tüm belgeleri türüne göre bulma (isteğe bağlı)
 • Ana ekran widget'ı; yeni dosya, tarama ve son dosya için başlatıcı kısayolları
+• Google Drive: Drive'daki dosyaları açma ve dosyaları oraya kaydetme (Drive uygulaması üzerinden)
 • Aynı anda birden çok dosya açık kalabilir, isterseniz tek dosya
 • İlk açılışta kısa bir tanıtım önemli ayarları ve her düzenleyicinin neler yapabildiğini gösterir
 • Her yerde geri al ve yinele
