@@ -1,5 +1,8 @@
 package com.office.app.ui.tools
 
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
+import com.office.core.util.Finder
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -132,9 +135,9 @@ enum class ToolId(val title: Int, val desc: Int, val icon: ImageVector, val cate
 fun ToolsTab(onTool: (ToolId) -> Unit) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    val q = query.trim()
-    val shown = ToolId.entries.filter {
-        q.isEmpty() || context.getString(it.title).contains(q, ignoreCase = true) || context.getString(it.desc).contains(q, ignoreCase = true)
+    val shown = remember(query, LocalConfiguration.current) {
+        val found = Finder.search(query)
+        ToolId.entries.filter { found(context.getString(it.title) + "\n" + context.getString(it.desc)) }
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 84.dp),

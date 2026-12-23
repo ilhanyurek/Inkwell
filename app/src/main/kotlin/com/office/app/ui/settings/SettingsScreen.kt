@@ -1,5 +1,6 @@
 package com.office.app.ui.settings
 
+import kotlin.math.roundToInt
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
@@ -211,7 +212,7 @@ fun SettingsScreen(container: AppContainer, onBack: (() -> Unit)?, focus: String
                                 Spacer(Modifier.width(14.dp))
                                 Text(stringResource(R.string.settings_text_size), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "${(scale * 100).toInt()}%",
+                                    "${(scale * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.primary,
                                 )

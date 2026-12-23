@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.pdf.PdfRenderer
+import android.net.Uri
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.LruCache
@@ -39,6 +40,13 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
 
     /** Files without a picture (damaged, with a password, too big); they are not read again each time they are shown. */
     private val without = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    /** The file left the list: nothing of it stays behind. */
+    fun forget(uri: Uri) {
+        val name = hash(uri.toString()).take(20) + "-"
+        memory.snapshot().keys.filter { it.startsWith(name) }.forEach { memory.remove(it) }
+        dir.listFiles { f -> f.name.startsWith(name) }.orEmpty().forEach { it.delete() }
+    }
 
     private fun hash(text: String) = MessageDigest.getInstance("SHA-1").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
 

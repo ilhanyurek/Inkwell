@@ -901,6 +901,10 @@
     <string name="ocr_too_long">লেখাটি কপি করার জন্য খুব বড়। শেয়ার করুন বা ফাইল হিসেবে সংরক্ষণ করুন।</string>
     <string name="tool_too_large">এই ফাইলটি এই ফোনের মেমরির জন্য খুব বড়।</string>
     <string name="scan_page_deleted">পৃষ্ঠা মুছে ফেলা হয়েছে</string>
+    <string name="draft_discard_title">এই খসড়া বাতিল করবেন?</string>
+    <string name="draft_discard_body">\"%1$s\"-এ যা সংরক্ষণ করা হয়নি তা চিরতরে মুছে যাবে।</string>
+    <string name="private_add_failed">সবকিছু কপি করা যায়নি। যা বাদ পড়েছে তা এখনও আগের জায়গায় আছে।</string>
+    <string name="folder_none_supported">Inkwell এখানকার কোনো ফাইল খুলতে পারে না। দেখতে ফিল্টার বন্ধ করুন।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

@@ -901,6 +901,10 @@
     <string name="tool_too_large">Este archivo es demasiado grande para la memoria de este teléfono.</string>
     <string name="tool_page_count">Páginas: %1$d</string>
     <string name="scan_page_deleted">Página eliminada</string>
+    <string name="draft_discard_title">¿Descartar este borrador?</string>
+    <string name="draft_discard_body">Lo que no se haya guardado en \"%1$s\" se eliminará para siempre.</string>
+    <string name="private_add_failed">No se pudo copiar todo. Lo que falta sigue en su sitio original.</string>
+    <string name="folder_none_supported">Inkwell no puede abrir ninguno de los archivos de aquí. Desactiva el filtro para verlos.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

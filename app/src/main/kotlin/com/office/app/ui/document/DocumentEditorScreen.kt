@@ -230,10 +230,11 @@ fun DocumentEditorScreen(
     }
 
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.mimeType)) { target ->
-        if (target != null) vm.saveTo(target, ::afterSave) else { closeAfterSave = false }
+        if (target != null) vm.saveTo(target) { e -> container.tidy(target, e); afterSave(e) } else { closeAfterSave = false }
     }
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         if (target != null) vm.exportPdf(target, vm.fileName ?: untitled) { e ->
+            container.tidy(target, e)
             toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed))
         }
     }

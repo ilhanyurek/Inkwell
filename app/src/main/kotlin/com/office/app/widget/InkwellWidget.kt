@@ -3,6 +3,9 @@ package com.office.app.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -50,9 +53,14 @@ class InkwellWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as OfficeApp).container
-        val hidden = container.lock.enabled
-        val recents = if (hidden) emptyList() else container.recents.files.first().take(MAX_FILES)
-        provideContent { GlanceTheme { Content(context, recents, hidden) } }
+        val known = container.recents.files.first()
+        provideContent {
+            // An update soon after another one does not start this function again, so the list is followed from here.
+            val files by container.recents.files.collectAsState(known)
+            val lock by container.lock.version.collectAsState()
+            val hidden = remember(lock) { container.lock.enabled }
+            GlanceTheme { Content(context, if (hidden) emptyList() else files.take(MAX_FILES), hidden) }
+        }
     }
 
     @Composable
@@ -85,8 +93,8 @@ class InkwellWidget : GlanceAppWidget() {
                 val fits = ((LocalSize.current.height.value - 74f) / 44f).toInt().coerceIn(1, MAX_FILES)
                 Column {
                     recents.take(fits).forEach { file ->
+                        // Nothing is granted along with it: Android would refuse to start it for a file whose own access has ended.
                         val open = Intent(Intent.ACTION_VIEW, file.uri, context, MainActivity::class.java)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         Column(GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)) {
                             Row(
                                 GlanceModifier.fillMaxWidth().background(GlanceTheme.colors.surfaceVariant).cornerRadius(12.dp)

@@ -1,5 +1,6 @@
 package com.office.app.ui.tour
 
+import kotlin.math.roundToInt
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -176,7 +177,7 @@ private fun SettingsPage(container: AppContainer, onChangeSetting: (SettingKey) 
         CardDivider()
         SettingRow(
             SettingKey.TEXT_SIZE, Icons.Outlined.FormatSize, stringResource(R.string.settings_text_size),
-            "${(settings.editorTextScale * 100).toInt()}%", onChangeSetting,
+            "${(settings.editorTextScale * 100).roundToInt()}%", onChangeSetting,
         )
         CardDivider()
         SettingRow(

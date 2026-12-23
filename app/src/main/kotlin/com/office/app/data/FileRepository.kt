@@ -258,15 +258,16 @@ class FileRepository(private val context: Context) {
     /** Copies [file] to [uri] piece by piece, so its size does not matter. */
     suspend fun writeFile(uri: Uri, file: File) = write(uri) { out -> file.inputStream().use { it.copyTo(out) } }
 
-    /** Copies [file] to [uri], a file the system has just made for it. When that fails or is ended, the empty file goes as well. */
-    suspend fun writeNew(uri: Uri, file: File) {
-        try {
-            writeFile(uri, file)
-        } catch (e: Throwable) {
-            dropEmpty(uri)
-            throw e
-        }
+    /** Runs [write], which is to fill [uri], a file the system has just made. When that fails or is ended, the empty file goes as well. */
+    suspend fun <T> filling(uri: Uri, write: suspend () -> T): T = try {
+        write()
+    } catch (e: Throwable) {
+        dropEmpty(uri)
+        throw e
     }
+
+    /** Copies [file] to [uri], a file the system has just made for it. */
+    suspend fun writeNew(uri: Uri, file: File) = filling(uri) { writeFile(uri, file) }
 
     /** Deletes the file at [uri] if nothing is in it. */
     suspend fun dropEmpty(uri: Uri) = withContext(NonCancellable + Dispatchers.IO) {

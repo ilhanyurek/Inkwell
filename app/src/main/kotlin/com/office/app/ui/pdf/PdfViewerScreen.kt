@@ -334,6 +334,7 @@ fun PdfViewerScreen(
 
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         if (target != null) vm.save(target) { e ->
+            container.tidy(target, e)
             val goOn = e == null && !closeAfterSave && target != uri
             // What was changed is in the new file now; it is not to be asked about again for the old one.
             if (e == null && target != uri) vm.discardDraft()
@@ -348,7 +349,7 @@ fun PdfViewerScreen(
     val extractTarget = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         if (target != null) {
             val (from, to) = extractRange
-            vm.extract(from, to, target) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
+            vm.extract(from, to, target) { e -> container.tidy(target, e); toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
         }
     }
 

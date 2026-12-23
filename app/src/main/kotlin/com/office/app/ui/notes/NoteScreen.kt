@@ -132,8 +132,10 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) work {
             val f = outFile(".pdf")
-            vm.writePdf(f)
-            container.files.writeFile(uri, f)
+            container.files.filling(uri) {
+                vm.writePdf(f)
+                container.files.writeFile(uri, f)
+            }
             toast(context, context.getString(R.string.exported))
         }
     }

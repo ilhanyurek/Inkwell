@@ -939,4 +939,8 @@
     <string name="ocr_too_long">Metin kopyalanamayacak kadar uzun. Paylaşın ya da dosya olarak kaydedin.</string>
     <string name="tool_too_large">Bu dosya telefonun belleğine sığmayacak kadar büyük.</string>
     <string name="scan_page_deleted">Sayfa silindi</string>
+    <string name="draft_discard_title">Taslak silinsin mi?</string>
+    <string name="draft_discard_body">\"%1$s\" içinde kaydedilmemiş ne varsa kalıcı olarak silinecek.</string>
+    <string name="private_add_failed">Her şey kopyalanamadı. Eksik olanlar hâlâ eski yerinde.</string>
+    <string name="folder_none_supported">Inkwell buradaki dosyaların hiçbirini açamıyor. Görmek için filtreyi kapatın.</string>
 </resources>

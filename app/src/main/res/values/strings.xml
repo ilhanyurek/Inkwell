@@ -940,4 +940,8 @@
     <string name="ocr_too_long">The text is too long to copy. Share it or save it as a file.</string>
     <string name="tool_too_large">This file is too large for the memory of this phone.</string>
     <string name="scan_page_deleted">Page deleted</string>
+    <string name="draft_discard_title">Discard this draft?</string>
+    <string name="draft_discard_body">What has not been saved in \"%1$s\" will be gone for good.</string>
+    <string name="private_add_failed">Not everything could be copied. What is missing is still in its old place.</string>
+    <string name="folder_none_supported">Inkwell can’t open any of the files here. Turn off the filter to see them.</string>
 </resources>

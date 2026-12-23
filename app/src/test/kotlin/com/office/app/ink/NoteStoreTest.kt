@@ -1,5 +1,6 @@
 package com.office.app.ink
 
+import com.office.core.util.Finder
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.office.app.OfficeApp
@@ -74,15 +75,15 @@ class NoteStoreTest {
         assertEquals(listOf(page, second), n.pages)
         same(listOf(line(20f), line(50f)), again.readPage(n.id, page.id))
         same(listOf(text("Fotosentez")), again.readPage(n.id, second.id))
-        assertTrue("typed text is found", n.matches("fotosen"))
-        assertTrue("the name is found", n.matches("biyo"))
-        assertFalse(n.matches("kimya"))
+        assertTrue("typed text is found", Finder.search("fotosen")(n.words))
+        assertTrue("the name is found", Finder.search("biyo")(n.words))
+        assertFalse(Finder.search("kimya")(n.words))
 
         // Emptied and shortened again.
         again.save(n.id, listOf(page), 0, mapOf(page.id to emptyList()))
         val last = restarted()
         assertEquals(emptyList<InkItem>(), last.readPage(n.id, page.id))
-        assertFalse("text of a page that is gone is not found any more", last.get(n.id)!!.matches("fotosen"))
+        assertFalse("text of a page that is gone is not found any more", Finder.search("fotosen")(last.get(n.id)!!.words))
     }
 
     @Test

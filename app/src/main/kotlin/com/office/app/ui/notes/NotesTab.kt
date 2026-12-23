@@ -1,5 +1,6 @@
 package com.office.app.ui.notes
 
+import com.office.core.util.Finder
 import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -151,7 +152,7 @@ fun NotesTab(container: AppContainer, place: String, onPlace: (String) -> Unit, 
 
     val collator = remember { Collator.getInstance() }
     val shown = remember(notes, place, query, order) {
-        val q = query.trim()
+        val found = Finder.search(query)
         val by: Comparator<Note> = when (order) {
             NoteOrder.CHANGED -> compareByDescending { it.modified }
             NoteOrder.CREATED -> compareByDescending { it.created }
@@ -159,7 +160,7 @@ fun NotesTab(container: AppContainer, place: String, onPlace: (String) -> Unit, 
             NoteOrder.NAME -> compareBy<Note> { it.title.isBlank() }.thenBy(collator) { it.title }.thenByDescending { it.modified }
         }
         notes.orEmpty().filter { n ->
-            (n.trashed != null) == trash && (q.isEmpty() || n.matches(q)) && when (place) {
+            (n.trashed != null) == trash && (query.isBlank() || found(n.words)) && when (place) {
                 NotesPlace.ALL, NotesPlace.TRASH -> true
                 NotesPlace.FAVOURITES -> n.favourite
                 else -> n.folder == place
@@ -188,7 +189,7 @@ fun NotesTab(container: AppContainer, place: String, onPlace: (String) -> Unit, 
         if (uri != null) work {
             val whole = container.files.exportFile("backup-${System.nanoTime()}.zip")
             val count = try {
-                whole.outputStream().use { store.backup(it) }.also { container.files.writeFile(uri, whole) }
+                container.files.filling(uri) { whole.outputStream().use { store.backup(it) }.also { container.files.writeFile(uri, whole) } }
             } finally {
                 whole.delete()
             }
@@ -397,8 +398,10 @@ private fun NoteTile(
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri: Uri? ->
         if (uri != null) work(true) {
             val f = File(container.files.exportsDir(), noteFileName(title) + ".pdf")
-            store.writePdf(note.id, note.pages, f)
-            container.files.writeFile(uri, f)
+            container.files.filling(uri) {
+                store.writePdf(note.id, note.pages, f)
+                container.files.writeFile(uri, f)
+            }
             toast(context, context.getString(R.string.exported))
         }
     }

@@ -15,6 +15,7 @@ import com.office.app.data.SettingsStore
 import com.office.app.data.ThemeMode
 import com.office.app.data.withEnding
 import com.office.core.FileKind
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
@@ -267,6 +268,85 @@ class FilesTest {
         assertEquals(listOf("f1.txt"), manager.dynamicShortcuts.map { it.shortLabel.toString() })
         com.office.app.data.LastFileShortcut.update(app, FileInfo(Uri.fromFile(File(c.privateFiles.dir, "Salary.xlsx")), "Salary.xlsx", 1, null, FileKind.SPREADSHEET))
         assertEquals(0, manager.dynamicShortcuts.size)
-        assertEquals(Intent.ACTION_VIEW, Intent.ACTION_VIEW)
+    }
+
+    @Test
+    fun theShortcutGoesWithItsFile(): Unit = runBlocking {
+        val manager = app.getSystemService(android.content.pm.ShortcutManager::class.java)
+        c.recents.record(info(1))
+        com.office.app.data.LastFileShortcut.update(app, info(1))
+        // Android starts nothing that hands on an access Inkwell does not have any more.
+        assertEquals(0, manager.dynamicShortcuts.single().intent!!.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        c.recents.record(info(2))
+        c.recents.remove(info(2).uri)
+        assertEquals(1, manager.dynamicShortcuts.size)
+        c.recents.remove(info(1).uri)
+        assertEquals(0, manager.dynamicShortcuts.size)
+    }
+
+    @Test
+    fun aRenamedFileKeepsItsPlaceInTheBookAndWhatWasNotSaved() = runBlocking {
+        val old = Uri.fromFile(File(dir, "book.pdf").apply { writeText("x") })
+        val gone = Uri.fromFile(File(dir, "novel.pdf"))
+        // There was a file of that name before, and it is still in the list.
+        c.recents.record(FileInfo(gone, "novel.pdf", 1, null, FileKind.PDF))
+        c.recents.record(FileInfo(old, "book.pdf", 1, null, FileKind.PDF))
+        c.reading.setPage(old, 41)
+        c.reading.setBookmarks(old, listOf(7))
+        c.drafts.save(DraftStore.keyFor(old), old, "book.pdf", FileKind.PDF) { it.writeText("unsaved") }
+        assertTrue(com.office.app.ui.folders.renameFile(app, c, old, "book.pdf", "novel"))
+        assertEquals(listOf(gone), c.recents.files.first().filter { it.kind == FileKind.PDF }.map { it.uri })
+        assertEquals(41, c.reading.get(gone).page)
+        assertEquals(listOf(7), c.reading.get(gone).bookmarks)
+        assertEquals(0, c.reading.get(old).page)
+        assertNull(c.drafts.get(DraftStore.keyFor(old)))
+        val draft = c.drafts.get(DraftStore.keyFor(gone))!!
+        assertEquals("novel.pdf" to "unsaved", draft.name to draft.file.readText())
+        assertEquals(gone, draft.uri)
+        c.drafts.delete(draft.key)
+        c.recents.remove(gone)
+    }
+
+    @Test
+    fun aPrivateFileTakesEverythingAlong() {
+        val file = File(dir, "diary.txt").apply { writeText("today") }
+        val uri = Uri.fromFile(file)
+        c.reading.setPage(uri, 3)
+        runBlocking {
+            c.recents.record(FileInfo(uri, "diary.txt", 5, null, FileKind.TEXT))
+            c.drafts.save(DraftStore.keyFor(uri), uri, "diary.txt", FileKind.TEXT) { it.writeText("tomorrow") }
+        }
+        // One that is not there and one that is open with unsaved changes stay where they are.
+        val open = File(dir, "open.txt").apply { writeText("x") }
+        c.tabs.open(Uri.fromFile(open))
+        c.tabs.setDirty(c.tabs.selectedId!!, true)
+        // Tabs are asked on the main thread, so that one must be free meanwhile.
+        val adding = c.appScope.async { c.privateFiles.add(listOf(uri, Uri.fromFile(File(dir, "none.txt")), Uri.fromFile(open)), move = true) }
+        until("the files") { adding.isCompleted }
+        val done = runBlocking { adding.await() }
+        assertEquals(1 to 1, done.failed to done.stayed)
+        assertTrue(!file.exists() && open.exists())
+        assertEquals(setOf("diary.txt", "open.txt"), c.privateFiles.files.value.map { it.name }.toSet())
+        val private = Uri.fromFile(File(c.privateFiles.dir, "diary.txt"))
+        assertEquals(3, c.reading.get(private).page)
+        assertEquals("tomorrow", c.drafts.get(DraftStore.keyFor(private))!!.file.readText())
+        assertNull(c.drafts.get(DraftStore.keyFor(uri)))
+        assertTrue(runBlocking { c.recents.files.first() }.none { it.uri == uri })
+        c.tabs.close(c.tabs.selectedId!!)
+        c.drafts.delete(DraftStore.keyFor(private))
+        c.privateFiles.dir.listFiles()!!.forEach { it.delete() }
+    }
+
+    @Test
+    fun aNewFileThatCouldNotBeFilledGoesAgain() = runBlocking {
+        StandInDocuments.start(dir)
+        File(dir, "new.pdf").writeBytes(ByteArray(0))
+        File(dir, "old.pdf").writeText("old")
+        for (name in listOf("new.pdf", "old.pdf")) {
+            val failed = runCatching { c.files.filling(StandInDocuments.document(name)) { error("full") } }
+            assertEquals("full", failed.exceptionOrNull()!!.message)
+        }
+        assertFalse(File(dir, "new.pdf").exists())
+        assertEquals("old", File(dir, "old.pdf").readText())
     }
 }

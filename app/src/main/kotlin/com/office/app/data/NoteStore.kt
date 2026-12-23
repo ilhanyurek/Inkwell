@@ -51,7 +51,8 @@ data class Note(
     /** Typed text by page, to be found by the search. */
     val texts: Map<String, String> = emptyMap(),
 ) {
-    fun matches(query: String): Boolean = title.contains(query, ignoreCase = true) || texts.values.any { it.contains(query, ignoreCase = true) }
+    /** The name and what is typed on the pages, for a search. */
+    val words: String get() = texts.values.joinToString("\n", prefix = title + "\n")
 }
 
 @Immutable

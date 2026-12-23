@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.net.Uri
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -27,6 +28,7 @@ import com.office.app.ui.tools.ToolError
 import com.office.app.ui.tools.WorkingCopies
 import com.office.core.FileKind
 import com.office.core.docx.DocxReader
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -175,11 +177,20 @@ class DriveTest {
     }
 
     @Test
-    fun aGoogleDocumentStaysInDriveWhenItsCopyGoesToThePrivateFolder(): Unit = runBlocking {
+    fun aGoogleDocumentStaysInDriveWhenItsCopyGoesToThePrivateFolder() {
         val doc = put("Rapor.gdoc", "report.docx")
         val file = put("budget.xlsx", "budget.xlsx")
         c.privateFiles.dir.listFiles()!!.forEach { c.privateFiles.delete(it) }
-        assertEquals("one original stayed", 1, c.privateFiles.add(listOf(doc, file), move = true))
+        // Tabs are asked on the main thread, so that one must be free meanwhile.
+        val adding = c.appScope.async { c.privateFiles.add(listOf(doc, file), move = true) }
+        val end = System.currentTimeMillis() + 10_000
+        while (!adding.isCompleted) {
+            assertTrue("the files", System.currentTimeMillis() < end)
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(5)
+        }
+        val done = runBlocking { adding.await() }
+        assertEquals("nothing failed, one original stayed", 0 to 1, done.failed to done.stayed)
         assertEquals(setOf("Rapor.docx", "budget.xlsx"), c.privateFiles.files.value.map { it.name }.toSet())
         assertTrue(File(dir, "Rapor.gdoc").exists())
         assertFalse(File(dir, "budget.xlsx").exists())

@@ -5,7 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.documentfile.provider.DocumentFile
@@ -16,7 +18,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private val Context.folderStore by preferencesDataStore("folders")
+private val Context.folderStore by preferencesDataStore("folders", ReplaceFileCorruptionHandler { emptyPreferences() })
 
 /** One entry in a folder listing. */
 data class FolderEntry(
@@ -56,10 +58,13 @@ class FolderStore(private val context: Context) {
         context.folderStore.edit { it[key] = it[key].orEmpty() - tree.toString() }
     }
 
-    fun displayName(uri: Uri): String =
-        runCatching { DocumentFile.fromTreeUri(context, uri)?.name }.getOrNull()
-            ?: uri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')
-            ?: uri.toString()
+    /** What its provider calls the folder; asking takes a moment. */
+    suspend fun displayName(uri: Uri): String = withContext(Dispatchers.IO) {
+        runCatching { DocumentFile.fromTreeUri(context, uri)?.name }.getOrNull() ?: shortName(uri)
+    }
+
+    /** The name as far as the address tells it. */
+    fun shortName(uri: Uri): String = uri.lastPathSegment?.substringAfterLast(':')?.substringAfterLast('/')?.ifEmpty { null } ?: uri.toString()
 
     /** What is in [folder], read with one question to its provider; fails when the folder cannot be read any more. */
     suspend fun list(folder: Uri): List<FolderEntry> = withContext(Dispatchers.IO) {

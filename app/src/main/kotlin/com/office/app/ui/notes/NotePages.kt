@@ -1,5 +1,8 @@
 package com.office.app.ui.notes
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.DisposableEffect
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -148,6 +151,17 @@ private fun Grid(vm: NoteViewModel, editor: InkEditor, bookmarksOnly: Boolean, o
     fun itemAt(p: Offset): LazyGridItemInfo? = grid.layoutInfo.visibleItemsInfo.firstOrNull {
         p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height
     }
+    // The places of the pages are counted from inside the space around them.
+    val space = 12.dp
+    val inside = with(LocalDensity.current) { Offset(space.toPx(), space.toPx()) }
+
+    // "Undo" can also take back something that was written on a page: its picture is made again.
+    val changes = remember(doc) { mutableStateMapOf<String, Int>() }
+    DisposableEffect(doc) {
+        val listener = { id: String? -> if (id != null) changes[id] = (changes[id] ?: 0) + 1 }
+        doc.listen(listener)
+        onDispose { doc.unlisten(listener) }
+    }
 
     fun dragTo() {
         val key = dragged ?: return
@@ -175,16 +189,16 @@ private fun Grid(vm: NoteViewModel, editor: InkEditor, bookmarksOnly: Boolean, o
     LazyVerticalGrid(
         columns = GridCells.Adaptive(112.dp),
         state = grid,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(space),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize()
-            .pointerInput(pages, bookmarksOnly) { detectTapGestures { p -> (itemAt(p)?.key as? String)?.let(go) } }
+            .pointerInput(pages, bookmarksOnly) { detectTapGestures { p -> (itemAt(p - inside)?.key as? String)?.let(go) } }
             .then(
                 if (bookmarksOnly) Modifier
                 else Modifier.pointerInput(order) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = { p -> dragged = itemAt(p)?.key as? String; offset = Offset.Zero },
+                        onDragStart = { p -> dragged = itemAt(p - inside)?.key as? String; offset = Offset.Zero },
                         onDrag = { change, amount ->
                             if (dragged == null) return@detectDragGesturesAfterLongPress
                             change.consume()
@@ -203,7 +217,7 @@ private fun Grid(vm: NoteViewModel, editor: InkEditor, bookmarksOnly: Boolean, o
             val isDragged = dragged == page.id
             val number = if (bookmarksOnly) doc.indexOf(page.id) + 1 else position + 1
             Thumb(
-                vm, page, number, current = pages.getOrNull(editor.currentPage)?.id == page.id && !isDragged, last = pages.size == 1,
+                vm, page, changes[page.id] ?: 0, number, current = pages.getOrNull(editor.currentPage)?.id == page.id && !isDragged, last = pages.size == 1,
                 onClick = { go(page.id) },
                 onMove = if (bookmarksOnly) null else { by ->
                     val at = order.indexOfFirst { it.id == page.id }
@@ -221,6 +235,7 @@ private fun Grid(vm: NoteViewModel, editor: InkEditor, bookmarksOnly: Boolean, o
 private fun Thumb(
     vm: NoteViewModel,
     page: InkPage,
+    version: Int,
     number: Int,
     current: Boolean,
     last: Boolean,
@@ -229,7 +244,7 @@ private fun Thumb(
     onDuplicate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val picture by produceState<Bitmap?>(null, page) {
+    val picture by produceState<Bitmap?>(null, page, version) {
         val items = vm.contents(page.id).orEmpty()
         value = withContext(Dispatchers.Default) { runCatching { InkRender.page(page, items, vm.files, 330) }.getOrNull() }
     }

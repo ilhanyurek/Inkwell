@@ -2,6 +2,7 @@ package com.office.app.data
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -20,8 +21,8 @@ object LastFileShortcut {
         runCatching {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setClassName(context, MainActivity::class.java.name)
+                // Nothing is granted along with it: Android would refuse to start it for a file whose own access has ended.
                 setDataAndType(file.uri, file.mimeType ?: "*/*")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
             val label = file.name.take(24).ifBlank { context.getString(R.string.untitled) }
             val shortcut = ShortcutInfoCompat.Builder(context, ID)
@@ -32,6 +33,12 @@ object LastFileShortcut {
                 .build()
             ShortcutManagerCompat.pushDynamicShortcut(context, shortcut)
         }
+    }
+
+    /** Takes the shortcut away if it stands for [uri]. */
+    fun forget(context: Context, uri: Uri) {
+        val there = runCatching { ShortcutManagerCompat.getDynamicShortcuts(context) }.getOrDefault(emptyList())
+        if (there.any { it.id == ID && it.intent.data == uri }) remove(context)
     }
 
     fun remove(context: Context) {

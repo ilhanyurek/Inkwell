@@ -1,5 +1,7 @@
 package com.office.app.ui.home
 
+import kotlinx.coroutines.flow.flowOf
+import com.office.core.util.Finder
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -284,8 +286,13 @@ private fun HomeTab(
     val untitled = stringResource(R.string.untitled)
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val pinnedColumns = if (wide) 3 else 2
-    // The search also looks into the notes.
-    LaunchedEffect(query.isBlank()) { if (query.isNotBlank()) container.notes.load() }
+    // The search also looks into the notes and, where that is allowed, at the documents on the phone that were never opened here.
+    val searchable by remember(query.isBlank()) { if (query.isBlank()) flowOf(null) else container.everyFile }.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(query.isBlank()) {
+        if (query.isBlank()) return@LaunchedEffect
+        launch { container.deviceDocs.refresh(minAgeMs = 60_000) }
+        container.notes.load()
+    }
 
     // On wide screens the content keeps a readable width in the middle.
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -318,7 +325,7 @@ private fun HomeTab(
             item(key = "results") {
                 SearchResults(
                     query = query.trim(),
-                    files = all.orEmpty(),
+                    files = searchable ?: all.orEmpty(),
                     notes = notes.orEmpty(),
                     onOpen = onOpen,
                     onOpenNote = onOpenNote,
@@ -661,6 +668,9 @@ private fun PinnedCard(container: AppContainer, file: RecentFile, onOpen: (Uri) 
 @Composable
 private fun DraftLine(draft: Draft, onOpen: () -> Unit, onDiscard: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
+    var discarding by remember { mutableStateOf(false) }
+    // A new document that nobody has named yet.
+    val name = if (draft.uri == null && draft.name.startsWith("Untitled.")) stringResource(R.string.untitled) else draft.name
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     Row(
         Modifier
@@ -674,7 +684,7 @@ private fun DraftLine(draft: Draft, onOpen: () -> Unit, onDiscard: () -> Unit) {
     ) {
         KindLabel(draft.kind, Modifier.width(44.dp), name = draft.name)
         Column(Modifier.weight(1f)) {
-            Text(draft.name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 stringResource(R.string.draft_unsaved, formatRelative(draft.savedAt)),
                 style = MaterialTheme.typography.bodySmall,
@@ -683,13 +693,30 @@ private fun DraftLine(draft: Draft, onOpen: () -> Unit, onDiscard: () -> Unit) {
             )
         }
         Box {
-            IconButton(onClick = { menu = true }) {
+            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("draft_menu")) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.action_more), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.draft_discard)) }, onClick = { menu = false; onDiscard() })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.draft_discard)) },
+                    onClick = { menu = false; discarding = true },
+                    modifier = Modifier.testTag("draft_discard"),
+                )
             }
         }
+    }
+    if (discarding) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { discarding = false },
+            title = { Text(stringResource(R.string.draft_discard_title)) },
+            text = { Text(stringResource(R.string.draft_discard_body, name)) },
+            confirmButton = {
+                TextButton(onClick = { discarding = false; onDiscard() }, modifier = Modifier.testTag("draft_discard_confirm")) {
+                    Text(stringResource(R.string.draft_discard), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { discarding = false }) { Text(stringResource(R.string.action_cancel)) } },
+        )
     }
 }
 
@@ -744,9 +771,10 @@ private fun SearchResults(
     onDrive: () -> Unit,
 ) {
     val context = LocalContext.current
-    fun String.hit() = contains(query, ignoreCase = true)
-    val fileHits = files.filter { it.name.hit() }.take(20)
-    val noteHits = notes.filter { it.trashed == null && it.matches(query) }.sortedByDescending { it.modified }.take(10)
+    val found = remember(query) { Finder.search(query) }
+    fun String.hit() = found(this)
+    val fileHits = remember(query, files) { files.asSequence().filter { found(it.name) }.take(20).toList() }
+    val noteHits = remember(query, notes) { notes.filter { it.trashed == null && found(it.words) }.sortedByDescending { it.modified }.take(10) }
     val toolHits = ToolId.entries.filter { context.getString(it.title).hit() || context.getString(it.desc).hit() }
     val newTitle = stringResource(R.string.new_title)
     val creates = listOf(

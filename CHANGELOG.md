@@ -68,6 +68,14 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - A scan in progress is no longer lost when the phone runs low on storage
 - The signature pad follows the finger or pen from the first touch, with smooth lines, dots and palm rejection
 - Read aloud speaks each text in its own language, waits during calls and pauses when the headphones are pulled out
+- A file you rename keeps its bookmarks, the page you were on and what was not saved in it yet
+- The search on Home also finds documents on the phone that you never opened in Inkwell. No search minds accents, capitals or the order of the words any more
+- The grid on the Files tab also has your folders, private files, sorting and the menu of each file, and Inkwell remembers the view and the order you chose
+- A draft is thrown away only after you confirm it
+- Inkwell says so when a file could not be copied to your private files, and a file you move there takes its bookmarks and unsaved changes along
+- The home-screen widget always shows the latest files, and files from other apps open from it and from the launcher as they do from the recent list
+- A new file that could not be written, for example because the storage is full, no longer stays behind empty
+- Android's backup holds your settings and notes, but no private files, drafts or signatures. They only go along when you move straight to a new phone
 - Several files shared to Inkwell at once are all opened
 - Pinned files stay in the recent list however many files you open after them
 - The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher

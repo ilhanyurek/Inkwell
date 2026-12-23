@@ -2,7 +2,9 @@ package com.office.app.data
 
 import android.content.Context
 import android.net.Uri
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.office.core.FileKind
@@ -22,7 +24,7 @@ data class RecentFile(
     val saved: Long = 0,
 )
 
-private val Context.recentsStore by preferencesDataStore("recents")
+private val Context.recentsStore by preferencesDataStore("recents", ReplaceFileCorruptionHandler { emptyPreferences() })
 
 class RecentFilesStore(private val context: Context) {
 
@@ -64,9 +66,10 @@ class RecentFilesStore(private val context: Context) {
 
     suspend fun remove(uri: Uri) = update { list -> list.filter { it.uri != uri } }
 
-    /** After a rename: the entry of [old], if there is one, now points at the renamed file. */
+    /** After a rename: the entry of [old], if there is one, now points at the renamed file, and not one of a file that had its name before. */
     suspend fun replace(old: Uri, info: FileInfo) = update { list ->
-        list.map { if (it.uri == old) it.copy(uri = info.uri, name = info.name, kind = info.kind ?: it.kind, size = info.size) else it }
+        if (list.none { it.uri == old }) list
+        else list.filter { it.uri == old || it.uri != info.uri }.map { if (it.uri == old) it.copy(uri = info.uri, name = info.name, kind = info.kind ?: it.kind, size = info.size) else it }
     }
 
     suspend fun clear() = update { list -> list.filter { it.pinned } }
@@ -116,7 +119,7 @@ class RecentFilesStore(private val context: Context) {
                     pinned = o.optBoolean("pinned"),
                     saved = o.optLong("saved"),
                 )
-            }
+            }.distinctBy { it.uri }
         }.getOrDefault(emptyList())
     }
 

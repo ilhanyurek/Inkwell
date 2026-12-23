@@ -901,6 +901,10 @@
     <string name="tool_too_large">Diese Datei ist zu groß für den Speicher dieses Geräts.</string>
     <string name="tool_page_count">Seiten: %1$d</string>
     <string name="scan_page_deleted">Seite gelöscht</string>
+    <string name="draft_discard_title">Diesen Entwurf verwerfen?</string>
+    <string name="draft_discard_body">Was in \"%1$s\" nicht gespeichert wurde, wird endgültig gelöscht.</string>
+    <string name="private_add_failed">Nicht alles konnte kopiert werden. Was fehlt, liegt noch am alten Ort.</string>
+    <string name="folder_none_supported">Inkwell kann keine der Dateien hier öffnen. Schalten Sie den Filter aus, um sie zu sehen.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

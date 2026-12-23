@@ -153,13 +153,13 @@ fun SheetEditorScreen(
     }
 
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.mimeType)) { target ->
-        if (target != null) vm.saveTo(target, kind, ::afterSave) else { closeAfterSave = false }
+        if (target != null) vm.saveTo(target, kind) { e -> container.tidy(target, e); afterSave(e) } else { closeAfterSave = false }
     }
     val exportAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
-        if (target != null) vm.saveTo(target, exportFormat) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
+        if (target != null) vm.saveTo(target, exportFormat) { e -> container.tidy(target, e); toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
-        if (target != null) vm.exportPdf(target) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
+        if (target != null) vm.exportPdf(target) { e -> container.tidy(target, e); toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
 
     fun requestSave() {

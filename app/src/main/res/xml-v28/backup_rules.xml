@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android 9 to 11 back up, as in data_extraction_rules.xml: some of it only straight from phone to phone. -->
+<full-backup-content>
+    <include domain="file" path="datastore/settings.preferences_pb" />
+    <include domain="file" path="notes" />
+    <include domain="file" path="private" requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="drafts" requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="signatures" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="look.xml" />
+    <include domain="sharedpref" path="ink.xml" />
+    <include domain="sharedpref" path="reading.xml" requireFlags="deviceToDeviceTransfer" />
+    <include domain="sharedpref" path="reading_settings.xml" />
+    <include domain="sharedpref" path="review.xml" />
+    <include domain="sharedpref" path="app_lock.xml" />
+</full-backup-content>

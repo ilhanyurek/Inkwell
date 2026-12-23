@@ -901,6 +901,10 @@
     <string name="ocr_too_long">Teks terlalu panjang untuk disalin. Bagikan atau simpan sebagai file.</string>
     <string name="tool_too_large">File ini terlalu besar untuk memori ponsel ini.</string>
     <string name="scan_page_deleted">Halaman dihapus</string>
+    <string name="draft_discard_title">Buang draf ini?</string>
+    <string name="draft_discard_body">Yang belum disimpan di \"%1$s\" akan hilang selamanya.</string>
+    <string name="private_add_failed">Tidak semuanya dapat disalin. Yang belum tersalin masih ada di tempat lamanya.</string>
+    <string name="folder_none_supported">Inkwell tidak dapat membuka satu pun file di sini. Matikan filter untuk melihatnya.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

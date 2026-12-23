@@ -3,6 +3,7 @@ package com.office.app.flavor
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.office.app.scan.OcrBlock
 import com.office.app.scan.OcrLine
@@ -15,20 +16,23 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 /**
  * Text recognition with Tesseract (open source, runs on the phone). English and Turkish models come with the
- * app; Turkish is used together with English when the app or the phone is in Turkish.
+ * app; Turkish is used together with English when the app or one of the phone's languages is Turkish.
  */
 class TesseractRecognizer(private val context: Context) : TextRecognizer {
 
     private val mutex = Mutex()
     private var api: TessBaseAPI? = null
+    private var read = ""
 
     override suspend fun recognize(bitmap: Bitmap): OcrResult = withContext(Dispatchers.Default) {
         mutex.withLock {
-            val tess = api ?: start().also { api = it }
+            // Another language may have been chosen since the last time.
+            val languages = languages()
+            if (languages != read) close()
+            val tess = api ?: start(languages).also { api = it; read = languages }
             tess.pageSegMode = TessBaseAPI.PageSegMode.PSM_AUTO
             tess.setImage(bitmap)
             // Runs the recognition; the words are then read with the iterator.
@@ -61,11 +65,11 @@ class TesseractRecognizer(private val context: Context) : TextRecognizer {
         }
     }
 
-    private fun start(): TessBaseAPI {
+    private fun start(languages: String): TessBaseAPI {
         val dir = runCatching { modelsDir() }.getOrElse { throw OcrUnavailableException(OcrUnavailableException.Reason.ENGINE, it) }
         // A phone the engine was not built for has no library to load.
         val tess = try { TessBaseAPI() } catch (e: LinkageError) { throw OcrUnavailableException(OcrUnavailableException.Reason.ENGINE, e) }
-        val ok = runCatching { tess.init(dir.path, languages(), TessBaseAPI.OEM_LSTM_ONLY) }.getOrDefault(false)
+        val ok = runCatching { tess.init(dir.path, languages, TessBaseAPI.OEM_LSTM_ONLY) }.getOrDefault(false)
         if (!ok) {
             runCatching { tess.recycle() }
             throw OcrUnavailableException(OcrUnavailableException.Reason.ENGINE)
@@ -74,8 +78,8 @@ class TesseractRecognizer(private val context: Context) : TextRecognizer {
     }
 
     private fun languages(): String {
-        val language = (AppCompatDelegate.getApplicationLocales()[0] ?: Locale.getDefault()).language
-        return if (language == "tr") "tur+eng" else "eng"
+        val used = listOf(AppCompatDelegate.getApplicationLocales(), LocaleListCompat.getDefault()).flatMap { list -> (0 until list.size()).mapNotNull { list[it]?.language } }
+        return if ("tr" in used) "tur+eng" else "eng"
     }
 
     /** Tesseract reads its models from files: they are copied out of the app once (again after an update). */

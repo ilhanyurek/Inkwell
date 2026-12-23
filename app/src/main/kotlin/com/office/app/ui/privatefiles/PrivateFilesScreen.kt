@@ -1,5 +1,9 @@
 package com.office.app.ui.privatefiles
 
+import com.office.app.data.DraftStore
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.LinearProgressIndicator
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,17 +71,33 @@ fun PrivateFilesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri
     val files by store.files.collectAsState()
     var picked by remember { mutableStateOf<List<Uri>?>(null) }
     var deleting by remember { mutableStateOf<File?>(null) }
-    var exporting by remember { mutableStateOf<File?>(null) }
+    // Kept as a path: Android may end the app while the place for the copy is being chosen.
+    var exporting by rememberSaveable { mutableStateOf<String?>(null) }
+    val adding by store.adding.collectAsState()
     var createPin by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { store.refresh() } }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { if (it.isNotEmpty()) picked = it }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { target ->
-        val file = exporting ?: return@rememberLauncherForActivityResult
+        val file = exporting?.let { File(it) } ?: return@rememberLauncherForActivityResult
         exporting = null
         if (target != null) scope.launch {
-            val ok = runCatching { container.files.writeBytes(target, withContext(Dispatchers.IO) { file.readBytes() }) }.isSuccess
+            val ok = runCatching { container.files.writeNew(target, file) }.isSuccess
             toast(context, context.getString(if (ok) R.string.saved else R.string.error_save_failed))
+        }
+    }
+
+    /** Goes on when this page is left, and says how it went. */
+    fun bring(uris: List<Uri>, move: Boolean) {
+        picked = null
+        container.appScope.launch(Dispatchers.Main) {
+            val done = store.add(uris, move)
+            val message = when {
+                done.failed > 0 -> R.string.private_add_failed
+                done.stayed > 0 -> R.string.private_move_failed
+                else -> R.string.private_added
+            }
+            toast(container.appContext, context.getString(message))
         }
     }
 
@@ -111,8 +131,10 @@ fun PrivateFilesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri
                     stringResource(R.string.private_add),
                     onClick = { pick.launch(arrayOf("*/*")) },
                     icon = Icons.Outlined.Add,
+                    enabled = !adding,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("private_add"),
                 )
+                if (adding) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("private_adding"))
                 if (files.isEmpty()) {
                     Text(
                         stringResource(R.string.private_empty),
@@ -130,7 +152,7 @@ fun PrivateFilesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri
                                     if (FileKind.detect(file.name, null) == null) toast(context, context.getString(R.string.archive_unsupported))
                                     else onOpen(Uri.fromFile(file))
                                 },
-                                onExport = { exporting = file; export.launch(file.name) },
+                                onExport = { exporting = file.path; export.launch(file.name) },
                                 onDelete = { deleting = file },
                             )
                         }
@@ -146,19 +168,10 @@ fun PrivateFilesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri
             title = { Text(stringResource(R.string.private_add_title)) },
             text = { Text(stringResource(R.string.private_add_body)) },
             confirmButton = {
-                TextButton(onClick = {
-                    picked = null
-                    scope.launch {
-                        val kept = store.add(uris, move = true)
-                        toast(context, context.getString(if (kept > 0) R.string.private_move_failed else R.string.private_added))
-                    }
-                }, Modifier.testTag("private_move")) { Text(stringResource(R.string.private_move)) }
+                TextButton(onClick = { bring(uris, move = true) }, Modifier.testTag("private_move")) { Text(stringResource(R.string.private_move)) }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    picked = null
-                    scope.launch { store.add(uris, move = false); toast(context, context.getString(R.string.private_added)) }
-                }, Modifier.testTag("private_copy")) { Text(stringResource(R.string.private_copy)) }
+                TextButton(onClick = { bring(uris, move = false) }, Modifier.testTag("private_copy")) { Text(stringResource(R.string.private_copy)) }
             },
         )
     }
@@ -171,6 +184,11 @@ fun PrivateFilesScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri
                 TextButton(onClick = {
                     deleting = null
                     store.delete(file)
+                    // Nothing of it stays behind either: not its open tab, not what was not saved in it.
+                    val uri = Uri.fromFile(file)
+                    container.tabs.deleted(uri)
+                    container.drafts.delete(DraftStore.keyFor(uri))
+                    container.reading.forget(uri)
                 }, Modifier.testTag("private_delete_confirm")) { Text(stringResource(R.string.action_delete)) }
             },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.action_cancel)) } },

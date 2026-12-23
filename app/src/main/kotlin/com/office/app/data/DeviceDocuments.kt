@@ -1,6 +1,7 @@
 package com.office.app.data
 
 import android.Manifest
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -144,9 +145,14 @@ class DeviceDocuments(private val context: Context, private val scope: Coroutine
         observer = null
     }
 
+    /** Whether the app is on the screen. While it is not, nothing is searched for; the list is made anew when it is shown again. */
+    @Volatile var visible = true
+
     /** New downloads and changes come in bursts; search once they settle. */
     private fun scheduleRefresh() {
+        lastSearch = 0
         pending?.cancel()
+        if (!visible) return
         pending = scope.launch {
             delay(1500)
             refresh()
@@ -167,21 +173,32 @@ class DeviceDocuments(private val context: Context, private val scope: Coroutine
             }
         }.getOrDefault(false)
 
-        /** The file system path of a document of the phone's own storage provider, to match it with the list. */
+        /** The file system path of a document of the phone's own storage, to match it with the list. */
         fun pathOf(context: Context, uri: Uri): String? = runCatching {
-            when (uri.scheme) {
-                "file" -> uri.path
-                "content" -> if (uri.authority == "com.android.externalstorage.documents" && DocumentsContract.isDocumentUri(context, uri)) {
+            if (uri.scheme == "file") return uri.path
+            when (uri.authority) {
+                "com.android.externalstorage.documents" -> {
                     val id = DocumentsContract.getDocumentId(uri)
                     val volume = id.substringBefore(':')
                     val rest = id.substringAfter(':', "")
                     val root = if (volume == "primary") Environment.getExternalStorageDirectory().path else "/storage/$volume"
                     "$root/$rest"
-                } else {
-                    null
                 }
+                // "raw:/storage/…", or "msf:12" and "document:12" for number 12 of the media index.
+                "com.android.providers.downloads.documents", "com.android.providers.media.documents" -> {
+                    val id = DocumentsContract.getDocumentId(uri)
+                    if (id.startsWith("raw:")) id.removePrefix("raw:") else id.substringAfter(':', "").toLongOrNull()?.let { indexed(context, it) }
+                }
+                "media" -> uri.lastPathSegment?.toLongOrNull()?.let { indexed(context, it) }
                 else -> null
             }
         }.getOrNull()
+
+        /** Where file number [id] of Android's media index is; only known with the access to all files. */
+        private fun indexed(context: Context, id: Long): String? {
+            if (!allowed(context)) return null
+            val file = ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), id)
+            return context.contentResolver.query(file, arrayOf(MediaStore.Files.FileColumns.DATA), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }
     }
 }

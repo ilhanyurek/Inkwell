@@ -901,6 +901,10 @@
     <string name="ocr_too_long">உரை நகலெடுக்க மிக நீளமானது. பகிரவும் அல்லது கோப்பாகச் சேமிக்கவும்.</string>
     <string name="tool_too_large">இந்தக் கோப்பு இந்தத் தொலைபேசியின் நினைவகத்துக்கு மிகப் பெரியது.</string>
     <string name="scan_page_deleted">பக்கம் நீக்கப்பட்டது</string>
+    <string name="draft_discard_title">இந்த வரைவை நீக்கவா?</string>
+    <string name="draft_discard_body">\"%1$s\" இல் சேமிக்கப்படாதவை நிரந்தரமாக நீக்கப்படும்.</string>
+    <string name="private_add_failed">எல்லாவற்றையும் நகலெடுக்க முடியவில்லை. விடுபட்டவை இன்னும் பழைய இடத்திலேயே உள்ளன.</string>
+    <string name="folder_none_supported">இங்குள்ள எந்தக் கோப்பையும் Inkwell திறக்க முடியாது. அவற்றைப் பார்க்க வடிப்பானை முடக்கவும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

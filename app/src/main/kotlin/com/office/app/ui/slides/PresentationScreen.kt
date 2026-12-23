@@ -157,10 +157,10 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
         closeAfterSave = false
     }
     val saveAs = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(vm.mimeType)) { t ->
-        if (t != null) vm.save(t, ::afterSave) else { closeAfterSave = false }
+        if (t != null) vm.save(t) { e -> container.tidy(t, e); afterSave(e) } else { closeAfterSave = false }
     }
     val exportPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { t ->
-        if (t != null) vm.exportPdf(t) { e -> toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
+        if (t != null) vm.exportPdf(t) { e -> container.tidy(t, e); toast(context, context.getString(if (e == null) R.string.exported else R.string.error_save_failed)) }
     }
     fun requestSave() {
         if (vm.isLegacy || container.files.needsNewPlace(vm.uri)) { saveAs.launch(vm.suggestedName); return }

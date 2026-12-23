@@ -901,6 +901,10 @@
     <string name="ocr_too_long">Maandishi ni marefu mno kunakiliwa. Yashiriki au yahifadhi kama faili.</string>
     <string name="tool_too_large">Faili hii ni kubwa mno kwa kumbukumbu ya simu hii.</string>
     <string name="scan_page_deleted">Ukurasa umefutwa</string>
+    <string name="draft_discard_title">Utupe rasimu hii?</string>
+    <string name="draft_discard_body">Ambacho hakijahifadhiwa katika \"%1$s\" kitafutwa kabisa.</string>
+    <string name="private_add_failed">Si kila kitu kiliweza kunakiliwa. Kilichokosekana bado kipo mahali pake pa zamani.</string>
+    <string name="folder_none_supported">Inkwell haiwezi kufungua faili yoyote iliyo hapa. Zima kichujio ili kuziona.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

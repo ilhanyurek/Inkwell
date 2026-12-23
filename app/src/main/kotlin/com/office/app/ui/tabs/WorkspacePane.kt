@@ -56,7 +56,7 @@ const val WorkspacePaneMinWidthDp = 840
 fun WorkspacePane(container: AppContainer, onHome: () -> Unit, onOpenFile: () -> Unit) {
     val tabs = container.tabs
     val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = emptyList())
-    val openUris = tabs.tabs.mapNotNull { it.uri }.toSet()
+    val openUris = tabs.tabs.mapNotNull { it.file }.toSet()
     val line = MaterialTheme.colorScheme.outlineVariant
     Column(
         Modifier

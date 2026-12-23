@@ -44,6 +44,15 @@ class ReadingStore(context: Context) {
     /** A copy of [from] was saved as [to]: reading goes on where it was. */
     fun copy(from: Uri, to: Uri) = put(to, get(from))
 
+    fun forget(uri: Uri) = prefs.edit().remove(uri.toString()).apply()
+
+    /** The file was renamed: its page and its bookmarks belong to the new address. */
+    fun move(from: Uri, to: Uri) {
+        if (!prefs.contains(from.toString()) || from == to) return
+        copy(from, to)
+        prefs.edit().remove(from.toString()).apply()
+    }
+
     private fun put(uri: Uri, place: Place) {
         val o = JSONObject()
             .put("p", place.page)

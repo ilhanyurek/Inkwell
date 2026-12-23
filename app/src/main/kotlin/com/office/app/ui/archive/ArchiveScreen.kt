@@ -80,7 +80,7 @@ fun ArchiveScreen(container: AppContainer, uri: Uri, info: FileInfo, onClose: ()
 
     var folder by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var saving by remember { mutableStateOf<String?>(null) }
+    var saving by rememberSaveable { mutableStateOf<String?>(null) }
     val readFailed = stringResource(R.string.archive_read_failed)
     val unsupported = stringResource(R.string.archive_unsupported)
 
@@ -93,7 +93,7 @@ fun ArchiveScreen(container: AppContainer, uri: Uri, info: FileInfo, onClose: ()
         scope.launch {
             busy = true
             runCatching {
-                container.files.write(target) { out -> archive.open(path).use { it.copyTo(out) } }
+                container.files.filling(target) { container.files.write(target) { out -> archive.open(path).use { it.copyTo(out) } } }
             }
                 .onSuccess { toast(context, context.getString(R.string.saved)) }
                 .onFailure { toast(context, readFailed) }

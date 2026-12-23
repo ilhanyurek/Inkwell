@@ -901,6 +901,10 @@
     <string name="ocr_too_long">Văn bản quá dài để sao chép. Hãy chia sẻ hoặc lưu thành tệp.</string>
     <string name="tool_too_large">Tệp này quá lớn so với bộ nhớ của điện thoại này.</string>
     <string name="scan_page_deleted">Đã xóa trang</string>
+    <string name="draft_discard_title">Bỏ bản nháp này?</string>
+    <string name="draft_discard_body">Những gì chưa lưu trong \"%1$s\" sẽ mất vĩnh viễn.</string>
+    <string name="private_add_failed">Không thể sao chép tất cả. Những tệp còn thiếu vẫn ở chỗ cũ.</string>
+    <string name="folder_none_supported">Inkwell không mở được tệp nào ở đây. Hãy tắt bộ lọc để xem chúng.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

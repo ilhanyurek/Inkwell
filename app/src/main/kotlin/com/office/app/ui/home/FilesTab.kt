@@ -1,5 +1,13 @@
 package com.office.app.ui.home
 
+import java.util.concurrent.ConcurrentHashMap
+import java.util.Locale
+import com.office.core.util.Finder
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.layout
+import androidx.compose.runtime.key
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
+import android.os.Environment
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -92,7 +100,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.AppContainer
 import com.office.app.R
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.office.app.data.DeviceDocuments
 import com.office.app.data.GoogleDrive
 import com.office.app.data.RecentFile
 import com.office.app.ui.common.KindBadge
@@ -142,13 +149,15 @@ fun FilesTab(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var filter by rememberSaveable { mutableStateOf(FilesFilter.ALL) }
-    var grid by rememberSaveable { mutableStateOf(false) }
+    val look = container.settings
+    var grid by rememberSaveable { mutableStateOf(look.filesGrid) }
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(FilesSort.DATE) }
-    var descending by rememberSaveable { mutableStateOf(true) }
+    var sort by rememberSaveable { mutableStateOf(FilesSort.entries.firstOrNull { it.name == look.filesOrder.removePrefix("-") } ?: FilesSort.DATE) }
+    var descending by rememberSaveable { mutableStateOf(look.filesOrder.startsWith("-")) }
     var explain by rememberSaveable { mutableStateOf(false) }
-    val recents by container.recents.files.collectAsStateWithLifecycle(initialValue = null)
+    // Files opened in Inkwell, then the other documents on the phone.
+    val all by container.everyFile.collectAsStateWithLifecycle(initialValue = null)
     val folders by container.folders.folders.collectAsStateWithLifecycle(initialValue = emptyList())
     val access by container.deviceDocs.access.collectAsStateWithLifecycle()
     val deviceDocs by container.deviceDocs.documents.collectAsStateWithLifecycle()
@@ -171,21 +180,11 @@ fun FilesTab(
         }
     }
 
-    // Files opened in Inkwell, then the other documents on the phone (the same file is listed once).
-    val all = remember(recents, deviceDocs) {
-        val opened = recents.orEmpty()
-        val found = deviceDocs.orEmpty()
-        if (found.isEmpty()) opened
-        else {
-            val known = opened.mapNotNullTo(HashSet()) { DeviceDocuments.pathOf(context, it.uri) }
-            opened + found.filter { it.path !in known }.map { RecentFile(it.uri, it.name, it.kind, it.size, it.modified) }
-        }
-    }
     val collator = remember { Collator.getInstance() }
     val files = remember(all, filter, query, sort, descending) {
-        val q = query.trim()
+        val found = Finder.search(query)
         val kinds = filter.kinds
-        val shown = all.filter { f -> (kinds == null || f.kind in kinds) && (q.isEmpty() || f.name.contains(q, ignoreCase = true)) }
+        val shown = all.orEmpty().filter { f -> (kinds == null || f.kind in kinds) && found(f.name) }
         val order: Comparator<RecentFile> = when (sort) {
             FilesSort.NAME -> compareBy(collator) { it.name }
             FilesSort.SIZE -> compareBy { it.size ?: -1L }
@@ -195,6 +194,7 @@ fun FilesTab(
     }
     val onSort = { s: FilesSort ->
         if (s == sort) descending = !descending else { sort = s; descending = s.newestFirst }
+        look.filesOrder = (if (descending) "-" else "") + sort.name
     }
     val showCard = !access && settings?.findFilesHidden == false && query.isBlank()
     val searchingPhone = access && deviceDocs == null
@@ -209,7 +209,7 @@ fun FilesTab(
             IconButton(onClick = { searching = !searching; if (!searching) query = "" }) {
                 Icon(if (searching) Icons.Rounded.SearchOff else Icons.Rounded.Search, contentDescription = stringResource(R.string.action_search))
             }
-            IconButton(onClick = { grid = !grid }) {
+            IconButton(onClick = { grid = !grid; look.filesGrid = grid }, modifier = Modifier.testTag("files_view")) {
                 Icon(
                     if (grid) Icons.AutoMirrored.Rounded.ViewList else Icons.Rounded.GridView,
                     contentDescription = stringResource(if (grid) R.string.home_list_view else R.string.home_grid_view),
@@ -239,53 +239,53 @@ fun FilesTab(
                 modifier = m,
             )
         }
+        val showPlaces = filter == FilesFilter.ALL && query.isBlank()
+        val places: @Composable (Modifier) -> Unit = { m ->
+            Column(m) {
+                SectionHeader(stringResource(R.string.home_folders)) {
+                    TextButton(onClick = { treeLauncher.launch(null) }, modifier = Modifier.heightIn(min = 32.dp).testTag("folders_add")) {
+                        Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.folders_add), style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+                if (folders.isEmpty()) {
+                    Text(
+                        stringResource(R.string.folders_empty_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                folders.forEach { uri -> key(uri) { FolderLine(container, uri, onOpenFolder) } }
+                if (driveInstalled) PlaceLine(Icons.Outlined.AddToDrive, GoogleDrive.NAME, stringResource(R.string.drive_desc), "files_drive", onDrive)
+                PlaceLine(Icons.Outlined.Lock, stringResource(R.string.private_files), stringResource(R.string.private_files_desc), "files_private", onPrivate)
+            }
+        }
         if (grid) {
+            val whole: LazyGridItemSpanScope.() -> GridItemSpan = { GridItemSpan(maxLineSpan) }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(150.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().testTag("files_grid"),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                if (showCard) item(key = "findFiles", span = { GridItemSpan(maxLineSpan) }) { card(Modifier.padding(top = 14.dp)) }
-                item(key = "gridTop", span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(4.dp)) }
+                if (showCard) item(key = "findFiles", span = whole) { card(Modifier.padding(top = 14.dp)) }
+                if (showPlaces) item(key = "places", span = whole) { places(Modifier.toTheEdges(16.dp)) }
+                item(key = "columns", span = whole) { ColumnHeader(sort, descending, onSort, Modifier.toTheEdges(16.dp)) }
                 items(files, key = { "g" + it.uri }) { f -> ThumbCard(container, f, onOpen) }
-                if (recents != null && files.isEmpty() && !searchingPhone) {
-                    item(key = "none", span = { GridItemSpan(maxLineSpan) }) { NoFiles(filtered, access) }
+                if (all != null && files.isEmpty() && !searchingPhone) {
+                    item(key = "none", span = whole) { NoFiles(filtered, access) }
                 }
             }
             return@Column
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (showCard) item(key = "findFiles") { card(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp)) }
-            if (filter == FilesFilter.ALL && query.isBlank()) {
-                item(key = "foldersHeader") {
-                    SectionHeader(stringResource(R.string.home_folders)) {
-                        TextButton(onClick = { treeLauncher.launch(null) }, modifier = Modifier.heightIn(min = 32.dp).testTag("folders_add")) {
-                            Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.folders_add), style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                }
-                if (folders.isEmpty()) {
-                    item(key = "foldersEmpty") {
-                        Text(
-                            stringResource(R.string.folders_empty_body),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                items(folders, key = { "f$it" }) { uri ->
-                    FolderLine(container, uri, onOpenFolder)
-                }
-                if (driveInstalled) item(key = "drive") { PlaceLine(Icons.Outlined.AddToDrive, GoogleDrive.NAME, stringResource(R.string.drive_desc), "files_drive", onDrive) }
-                item(key = "private") { PlaceLine(Icons.Outlined.Lock, stringResource(R.string.private_files), stringResource(R.string.private_files_desc), "files_private", onPrivate) }
-            }
+            if (showPlaces) item(key = "places") { places(Modifier) }
             item(key = "columns") { ColumnHeader(sort, descending, onSort) }
-            if (recents != null && files.isEmpty() && !searchingPhone) {
+            if (all != null && files.isEmpty() && !searchingPhone) {
                 item(key = "none") { NoFiles(filtered, access) }
             }
             items(files, key = { "r" + it.uri }) { f -> DenseFileRow(container, f, onOpen) }
@@ -341,9 +341,17 @@ fun UnderlineTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, 
     }
 }
 
+/** Lets a row of the grid go as far as the edges of the screen, as in the list. [padding] is the grid's own. */
+private fun Modifier.toTheEdges(padding: Dp) = layout { measurable, constraints ->
+    val side = padding.roundToPx()
+    val width = constraints.maxWidth + 2 * side
+    val row = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+    layout(constraints.maxWidth, row.height) { row.place(-side, 0) }
+}
+
 @Composable
-private fun ColumnHeader(sort: FilesSort, descending: Boolean, onSort: (FilesSort) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
+private fun ColumnHeader(sort: FilesSort, descending: Boolean, onSort: (FilesSort) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
         SortHeading(FilesSort.NAME, sort, descending, onSort, Modifier.weight(1f), TextAlign.Start)
         SortHeading(FilesSort.SIZE, sort, descending, onSort, Modifier.widthIn(min = 68.dp), TextAlign.End)
         SortHeading(FilesSort.DATE, sort, descending, onSort, Modifier.widthIn(min = 64.dp), TextAlign.End)
@@ -441,7 +449,7 @@ fun DenseFileRow(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Uni
 @Composable
 private fun FolderLine(container: AppContainer, uri: Uri, onOpenFolder: (Uri, String) -> Unit) {
     val scope = rememberCoroutineScope()
-    val name = remember(uri) { container.folders.displayName(uri) }
+    val name by produceState(container.folders.shortName(uri), uri) { value = container.folders.displayName(uri) }
     var menu by remember { mutableStateOf(false) }
     val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
     Row(
@@ -516,14 +524,20 @@ private fun NoFiles(filtered: Boolean, onPhone: Boolean) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ThumbCard(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) {
-    val thumb by produceState<android.graphics.Bitmap?>(null, file.uri, file.lastOpened) { value = container.thumbnails.get(file) }
+private fun ThumbCard(container: AppContainer, file: RecentFile, onOpen: (Uri) -> Unit) = FileMenuHost(container, file, onDevice = file.uri.scheme == "file") { openMenu, actions ->
+    val thumb by produceState<android.graphics.Bitmap?>(null, file) { value = container.thumbnails.get(file) }
+    val shape = RoundedCornerShape(CardRadius)
     Surface(
-        onClick = { onOpen(file.uri) },
-        shape = RoundedCornerShape(CardRadius),
+        shape = shape,
         color = cardColor(),
         border = cardBorder(),
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(onClick = { onOpen(file.uri) }, onLongClick = openMenu)
+            .semantics { customActions = actions }
+            .testTag("files_card"),
     ) {
         Column(Modifier.padding(8.dp)) {
             Box(
@@ -574,20 +588,26 @@ fun shortDate(context: Context, time: Long): String {
     return DateUtils.formatDateTime(context, time, flags)
 }
 
+/** The names of apps that provide files; asking Android for one takes too long to do it for every row. */
+private val providers = ConcurrentHashMap<String, String>()
+
 /** Where a file lives, for the second line of a file row: its folder, or the app that provides it. */
 fun fileLocation(context: Context, uri: Uri): String = runCatching {
     when (uri.scheme) {
-        "file" -> uri.path?.let { File(it).parentFile?.name }.orEmpty()
+        // The folder that holds all others has only a number for a name.
+        "file" -> uri.path?.let { File(it).parentFile }?.takeUnless { it.path == Environment.getExternalStorageDirectory().path || it.parent == "/storage" }?.name.orEmpty()
         "content" -> {
             val authority = uri.authority.orEmpty()
             if (GoogleDrive.isFrom(uri)) {
                 GoogleDrive.NAME
-            } else if (authority == "com.android.externalstorage.documents" && DocumentsContract.isDocumentUri(context, uri)) {
+            } else if (authority == "com.android.externalstorage.documents") {
                 // "primary:Download/Invoices/x.pdf" -> "Download/Invoices"
                 DocumentsContract.getDocumentId(uri).substringAfter(':').substringBeforeLast('/', "")
             } else {
-                val pm = context.packageManager
-                pm.resolveContentProvider(authority, 0)?.loadLabel(pm)?.toString().orEmpty()
+                providers.getOrPut("$authority ${Locale.getDefault()}") {
+                    val pm = context.packageManager
+                    pm.resolveContentProvider(authority, 0)?.loadLabel(pm)?.toString().orEmpty()
+                }
             }
         }
         else -> ""

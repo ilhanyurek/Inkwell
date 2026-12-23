@@ -81,8 +81,10 @@ fun TemplatesScreen(container: AppContainer, onBack: () -> Unit, onOpenDraft: (S
         busy = true
         scope.launch {
             runCatching {
-                val bytes = withContext(Dispatchers.Default) { Templates.build(kind, AppTemplateWords(context.resources)) }
-                container.files.writeBytes(target, bytes)
+                container.files.filling(target) {
+                    val bytes = withContext(Dispatchers.Default) { Templates.build(kind, AppTemplateWords(context.resources)) }
+                    container.files.writeBytes(target, bytes)
+                }
             }
                 .onSuccess { withContext(Dispatchers.Main.immediate) { onOpen(target) } }
                 .onFailure { toast(context, context.getString(R.string.error_save_failed)) }

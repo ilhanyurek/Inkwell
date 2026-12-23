@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android 8 backs up: the same as the cloud backup in data_extraction_rules.xml. -->
+<full-backup-content>
+    <include domain="file" path="datastore/settings.preferences_pb" />
+    <include domain="file" path="notes" />
+    <include domain="sharedpref" path="look.xml" />
+    <include domain="sharedpref" path="ink.xml" />
+    <include domain="sharedpref" path="reading_settings.xml" />
+    <include domain="sharedpref" path="review.xml" />
+    <include domain="sharedpref" path="app_lock.xml" />
+</full-backup-content>

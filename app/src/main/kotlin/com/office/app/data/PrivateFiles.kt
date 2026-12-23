@@ -2,7 +2,6 @@ package com.office.app.data
 
 import android.content.Context
 import android.net.Uri
-import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,7 +13,20 @@ import java.io.File
  * Files kept in the app's own storage, where other apps and file managers cannot see them. They are
  * shown behind the app lock and never added to the recent files list.
  */
-class PrivateFiles(private val context: Context, private val repository: FileRepository) {
+class PrivateFiles(private val context: Context, private val repository: FileRepository, private val delete: suspend (Uri) -> Boolean) {
+
+    /** What became of files that were to come here: [failed] could not be copied, and of [stayed] the original is still there, although it should have moved. */
+    data class Added(val failed: Int, val stayed: Int)
+
+    /** Whether a file may be taken away from its place; not while it is open with unsaved changes. */
+    var mayMove: suspend (Uri) -> Boolean = { true }
+
+    /** Called with the old and the new address of every file that is only here from now on. */
+    var onMoved: suspend (Uri, Uri) -> Unit = { _, _ -> }
+
+    private val _adding = MutableStateFlow(false)
+    /** Files are being copied right now. */
+    val adding: StateFlow<Boolean> = _adding.asStateFlow()
 
     val dir: File get() = folder(context)
 
@@ -27,26 +39,28 @@ class PrivateFiles(private val context: Context, private val repository: FileRep
 
     fun isPrivate(uri: Uri): Boolean = isPrivate(context, uri)
 
-    /** Copies [uris] in; with [move], also deletes the originals where their app allows. Returns how many originals stayed. */
-    suspend fun add(uris: List<Uri>, move: Boolean): Int = withContext(Dispatchers.IO) {
-        var kept = 0
-        for (uri in uris) {
-            val name = displayName(uri)
-            val target = unique(name)
-            val copied = runCatching {
-                repository.openInput(uri).use { input -> target.outputStream().use { input.copyTo(it); it.fd.sync() } }
-            }.isSuccess
-            if (!copied) { target.delete(); kept++; continue }
-            // Of a Google document only a copy came here: the document itself must stay.
-            if (move && (repository.isConverted(uri) || !deleteOriginal(uri))) kept++
+    /** Copies [uris] in; with [move], also deletes the originals where their app allows. */
+    suspend fun add(uris: List<Uri>, move: Boolean): Added = withContext(Dispatchers.IO) {
+        var failed = 0
+        var stayed = 0
+        _adding.value = true
+        try {
+            for (uri in uris) {
+                val target = unique(displayName(uri))
+                val copied = runCatching {
+                    repository.openInput(uri).use { input -> target.outputStream().use { input.copyTo(it); it.fd.sync() } }
+                }.isSuccess
+                if (!copied) { target.delete(); failed++; continue }
+                if (!move) continue
+                // Of a Google document only a copy came here: the document itself must stay.
+                if (repository.isConverted(uri) || !mayMove(uri) || !delete(uri)) stayed++ else onMoved(uri, Uri.fromFile(target))
+            }
+        } finally {
+            _adding.value = false
+            refresh()
         }
-        refresh()
-        if (move) kept else 0
+        Added(failed, stayed)
     }
-
-    private fun deleteOriginal(uri: Uri): Boolean = runCatching {
-        if (uri.scheme == "file") File(uri.path!!).delete() else DocumentsContract.deleteDocument(context.contentResolver, uri)
-    }.getOrDefault(false)
 
     fun delete(file: File) {
         if (file.parentFile?.canonicalPath == dir.canonicalPath) file.delete()

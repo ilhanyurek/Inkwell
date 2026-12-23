@@ -1,5 +1,6 @@
 package com.office.app.ui.tools
 
+import kotlin.math.roundToInt
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -778,7 +779,7 @@ private fun ToolOptions(tool: ToolId, o: Options, pageCount: Int, thumbs: PageTh
         ToolId.WATERMARK -> {
             OutlinedTextField(o.text, { o.text = it }, label = { Text(stringResource(R.string.tool_watermark_text)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             SliderRow(R.string.tool_size, o.textSize, 16f..120f, "${o.textSize.toInt()} pt") { o.textSize = it }
-            SliderRow(R.string.tool_opacity, o.opacity, 0.05f..1f, "${(o.opacity * 100).toInt()}%") { o.opacity = it }
+            SliderRow(R.string.tool_opacity, o.opacity, 0.05f..1f, "${(o.opacity * 100).roundToInt()}%") { o.opacity = it }
             ChoiceRow(R.string.tool_angle, listOf(0 to "0°", 45 to "45°", 90 to "90°"), o.angle) { o.angle = it }
             Column {
                 Text(stringResource(R.string.tool_color), style = MaterialTheme.typography.labelLarge)

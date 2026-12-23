@@ -116,13 +116,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        (application as OfficeApp).container.lock.onForeground()
+        val container = (application as OfficeApp).container
+        container.lock.onForeground()
+        container.deviceDocs.visible = true
         awayForResult = false
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) (application as OfficeApp).container.lock.onBackground(awayForResult)
+        if (isChangingConfigurations) return
+        val container = (application as OfficeApp).container
+        container.lock.onBackground(awayForResult)
+        container.deviceDocs.visible = false
     }
 
     override fun onDestroy() {

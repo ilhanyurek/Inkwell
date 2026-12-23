@@ -901,6 +901,10 @@
     <string name="ocr_too_long">Masyadong mahaba ang text para kopyahin. Ibahagi ito o i-save bilang file.</string>
     <string name="tool_too_large">Masyadong malaki ang file na ito para sa memory ng teleponong ito.</string>
     <string name="scan_page_deleted">Na-delete ang page</string>
+    <string name="draft_discard_title">Itapon ang draft na ito?</string>
+    <string name="draft_discard_body">Tuluyang mawawala ang hindi pa nai-save sa \"%1$s\".</string>
+    <string name="private_add_failed">Hindi nakopya ang lahat. Nasa dating lugar pa rin ang mga kulang.</string>
+    <string name="folder_none_supported">Walang file dito na kayang buksan ng Inkwell. I-off ang filter para makita ang mga ito.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

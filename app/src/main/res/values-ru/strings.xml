@@ -901,6 +901,10 @@
     <string name="ocr_too_long">Текст слишком длинный для копирования. Поделитесь им или сохраните в файл.</string>
     <string name="tool_too_large">Этот файл слишком велик для памяти этого телефона.</string>
     <string name="scan_page_deleted">Страница удалена</string>
+    <string name="draft_discard_title">Удалить этот черновик?</string>
+    <string name="draft_discard_body">Всё, что не сохранено в \"%1$s\", будет удалено навсегда.</string>
+    <string name="private_add_failed">Не всё удалось скопировать. Недостающие файлы остались на прежнем месте.</string>
+    <string name="folder_none_supported">Inkwell не может открыть ни один из файлов в этой папке. Отключите фильтр, чтобы увидеть их.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

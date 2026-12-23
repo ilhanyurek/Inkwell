@@ -1,5 +1,6 @@
 package com.office.app.ui.folders
 
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -88,7 +89,7 @@ fun FolderScreen(
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf<List<FolderEntry>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
-    var supportedOnly by rememberSaveable { mutableStateOf(false) }
+    var supportedOnly by rememberSaveable { mutableStateOf(container.settings.supportedOnly) }
     var newFolder by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<FolderEntry?>(null) }
     var deleting by remember { mutableStateOf<FolderEntry?>(null) }
@@ -99,6 +100,13 @@ fun FolderScreen(
         val found = runCatching { container.folders.list(folder) }
         unreadable = found.isFailure
         entries = found.getOrDefault(emptyList())
+    }
+    // Back from another app, which may have changed something here.
+    var left by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(folder) {
+        if (left) reload++
+        left = false
+        onPauseOrDispose { left = true }
     }
 
     com.office.app.ui.design.PageScaffold(
@@ -114,18 +122,18 @@ fun FolderScreen(
                 com.office.app.ui.design.PillChip(
                     label = stringResource(R.string.folder_supported_only),
                     selected = supportedOnly,
-                    onClick = { supportedOnly = !supportedOnly },
+                    onClick = { supportedOnly = !supportedOnly; container.settings.supportedOnly = supportedOnly },
                 )
             }
+            val shown = list.orEmpty().filter { !supportedOnly || it.isDirectory || it.kind != null }
             when {
                 list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                list.isEmpty() -> Text(
-                    stringResource(if (unreadable) R.string.folder_unreadable else R.string.folder_empty),
+                shown.isEmpty() -> Text(
+                    stringResource(if (unreadable) R.string.folder_unreadable else if (list.isEmpty()) R.string.folder_empty else R.string.folder_none_supported),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 32.dp, vertical = 24.dp),
                 )
                 else -> {
-                    val shown = list.filter { !supportedOnly || it.isDirectory || it.kind != null }
                     LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = 32.dp)) {
                         itemsIndexed(shown, key = { _, e -> e.uri.toString() }) { i, e ->
                             EntryRow(
@@ -263,6 +271,8 @@ suspend fun renameFile(context: Context, container: AppContainer, uri: Uri, old:
         return false
     }
     container.tabs.moved(uri, new, info?.name ?: name)
+    // Before the entry changes: one that leaves the list takes its picture and its shortcut along.
+    container.moved(uri, new, info?.name ?: name)
     if (info != null) container.recents.replace(uri, info) else container.recents.remove(uri)
     return true
 }

@@ -901,6 +901,10 @@
     <string name="ocr_too_long">텍스트가 너무 길어 복사할 수 없습니다. 공유하거나 파일로 저장하세요.</string>
     <string name="tool_too_large">이 파일은 이 휴대전화의 메모리에 비해 너무 큽니다.</string>
     <string name="scan_page_deleted">페이지가 삭제됨</string>
+    <string name="draft_discard_title">이 초안을 버릴까요?</string>
+    <string name="draft_discard_body">\"%1$s\"에서 저장하지 않은 내용은 영구적으로 삭제됩니다.</string>
+    <string name="private_add_failed">일부 파일을 복사하지 못했습니다. 복사되지 않은 파일은 원래 위치에 그대로 있습니다.</string>
+    <string name="folder_none_supported">여기에는 Inkwell에서 열 수 있는 파일이 없습니다. 파일을 보려면 필터를 끄세요.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

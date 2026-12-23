@@ -65,6 +65,14 @@ class DraftStore(context: Context) {
         if (!from.renameTo(to)) from.copyTo(to, overwrite = true)
     }
 
+    /** The file was renamed: what was not saved in it belongs to the new address, unless there is something newer. */
+    suspend fun move(from: Uri, to: Uri, name: String): Unit = withContext(Dispatchers.IO) {
+        val old = get(keyFor(from)) ?: return@withContext
+        if (from == to) return@withContext
+        if (get(keyFor(to)) == null) runCatching { save(keyFor(to), to, name, old.kind) { old.file.copyTo(it, overwrite = true) } }.onFailure { return@withContext }
+        delete(old.key)
+    }
+
     fun delete(key: String) {
         File(root, key).deleteRecursively()
         _drafts.value = load()

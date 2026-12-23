@@ -31,7 +31,7 @@ fun NewPresentation(container: AppContainer, onClose: () -> Unit, onOpen: (Uri) 
         if (target == null) { onClose(); return@rememberLauncherForActivityResult }
         scope.launch {
             val title = runCatching { container.files.info(target).name.substringBeforeLast('.') }.getOrDefault(name)
-            runCatching { container.files.writeBytes(target, PptxSlides.newPresentation(title, "")) }
+            runCatching { container.files.filling(target) { container.files.writeBytes(target, PptxSlides.newPresentation(title, "")) } }
                 .onSuccess { onOpen(target) }
                 .onFailure { toast(context, context.getString(R.string.error_save_failed)); onClose() }
         }

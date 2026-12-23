@@ -1,5 +1,6 @@
 package com.office.app.ui.sheet
 
+import com.office.core.util.Finder
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -171,7 +172,7 @@ internal fun FunctionSheet(locale: java.util.Locale, onPick: (String) -> Unit, o
         COMMON.filter { it in FormulaEngine.FUNCTIONS }.map { name(it) to it } + rest
     }
     var query by remember { mutableStateOf("") }
-    val shown = remember(query, all) { query.trim().let { q -> if (q.isEmpty()) all else all.filter { (a, b) -> a.contains(q, ignoreCase = true) || a.lowercase(locale).contains(q.lowercase(locale)) || b.contains(q, ignoreCase = true) } } }
+    val shown = remember(query, all) { Finder.search(query).let { found -> all.filter { (a, b) -> found("$a $b") } } }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxHeight(0.75f).navigationBarsPadding()) {
             OutlinedTextField(

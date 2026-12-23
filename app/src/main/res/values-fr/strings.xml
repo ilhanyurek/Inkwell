@@ -901,6 +901,10 @@
     <string name="tool_too_large">Ce fichier est trop volumineux pour la mémoire de ce téléphone.</string>
     <string name="tool_page_count">Pages : %1$d</string>
     <string name="scan_page_deleted">Page supprimée</string>
+    <string name="draft_discard_title">Supprimer ce brouillon ?</string>
+    <string name="draft_discard_body">Ce qui n\'a pas été enregistré dans \"%1$s\" sera définitivement perdu.</string>
+    <string name="private_add_failed">Tout n\'a pas pu être copié. Ce qui manque est toujours à son ancienne place.</string>
+    <string name="folder_none_supported">Inkwell ne peut ouvrir aucun des fichiers présents ici. Désactivez le filtre pour les voir.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

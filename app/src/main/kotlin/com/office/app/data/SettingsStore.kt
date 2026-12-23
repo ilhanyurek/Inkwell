@@ -1,8 +1,10 @@
 package com.office.app.data
 
 import android.content.Context
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -33,7 +35,7 @@ data class Settings(
     val scanSearchable: Boolean = true,
 )
 
-private val Context.settingsStore by preferencesDataStore("settings")
+private val Context.settingsStore by preferencesDataStore("settings", ReplaceFileCorruptionHandler { emptyPreferences() })
 
 class SettingsStore(private val context: Context) {
     private val themeKey = stringPreferencesKey("theme")
@@ -61,6 +63,19 @@ class SettingsStore(private val context: Context) {
         editorTextScale = look.getFloat("scale", 1f),
     )
         private set
+
+    /** How the Files tab was last left: as a grid, and in which order ("NAME", "SIZE" or "DATE"; a "-" in front of it turns it round). */
+    var filesGrid: Boolean
+        get() = look.getBoolean("files_grid", false)
+        set(value) = look.edit().putBoolean("files_grid", value).apply()
+    var filesOrder: String
+        get() = look.getString("files_order", null) ?: "-DATE"
+        set(value) = look.edit().putString("files_order", value).apply()
+
+    /** Folders show only the files Inkwell can open. */
+    var supportedOnly: Boolean
+        get() = look.getBoolean("folders_supported", false)
+        set(value) = look.edit().putBoolean("folders_supported", value).apply()
 
     private fun known(s: Settings) {
         val old = last
