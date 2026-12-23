@@ -910,6 +910,7 @@
     <string name="archive_no_space">لا توجد مساحة خالية كافية على الجهاز لاستخراج هذا الملف.</string>
     <string name="book_protected">هذا الكتاب محمي من النسخ. لا يمكن قراءته إلا في تطبيق المتجر الذي اشتُري منه.</string>
     <string name="book_back">العودة إلى حيث كنت</string>
+    <string name="legacy_banner_odp">عرض تقديمي بتنسيق OpenDocument (.odp). عند الحفظ تُنشأ نسخة .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

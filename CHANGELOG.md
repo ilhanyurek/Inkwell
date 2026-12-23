@@ -29,6 +29,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, WordArt, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, outlined, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
 - Presentations from PowerPoint 97 to 2003 (.ppt) show their backgrounds, shapes, groups, pictures, numbered lists, picture bullets, headers and footers as they were made
+- OpenDocument presentations (.odp) can be edited and are saved as .pptx. They show their backgrounds, shapes, gradients, lists, tables, Fontwork, footers, charts and formulas as they were made
 - Two fingers or a double tap enlarge a slide. The slide show uses the whole screen, keeps it on and leaves out hidden slides
 
 ### Fixed
@@ -50,7 +51,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Pictures in the old Windows formats (WMF and EMF), such as logos, clip art and charts, are shown in documents, spreadsheets and slides
 - Quick changes to slides one after the other are all kept, undo knows what was saved, and after "Save as" you go on in the new file
 - A new document that you saved comes back after the app is closed, and opening it from the list does not open it a second time
-- Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet
+- Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet, and tell the other app the right kind of file for .doc, .xls and .ppt
 - Find scrolls to the place it found
 - Lines to write or sign on that are made of underlined tabs are drawn in full
 - PDF forms show what is filled in, can be ticked and filled in by touching the page, and take Turkish, Arabic, Hindi and all other letters

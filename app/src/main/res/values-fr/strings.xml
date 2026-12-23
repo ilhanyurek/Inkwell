@@ -910,6 +910,7 @@
     <string name="archive_no_space">L\'espace libre sur l\'appareil ne suffit pas pour extraire ce fichier.</string>
     <string name="book_protected">Ce livre est protégé contre la copie. Il ne peut être lu que dans l\'application de la boutique d\'où il vient.</string>
     <string name="book_back">Revenir où vous étiez</string>
+    <string name="legacy_banner_odp">Présentation OpenDocument (.odp). L\'enregistrement crée une copie .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

@@ -154,6 +154,7 @@ class SlidesEditorTest {
         val vm = open(f)
         assertTrue(vm.isLegacy)
         assertEquals("old.pptx", vm.suggestedName)
+        assertEquals("application/vnd.ms-powerpoint", vm.sharedType)
         val new = File(f.parentFile, "old.pptx")
         vm.saveNow(Uri.fromFile(new))
         assertFalse("the new file is an ordinary one", vm.isLegacy)
@@ -164,6 +165,26 @@ class SlidesEditorTest {
         assertEquals(vm.presentation!!.slides.size, saved(shared).slides.size)
         assertEquals(vm.presentation!!.slides.size - 1, saved(new).slides.size)
         vm.discardDraft()
+    }
+
+    @Test
+    fun openDocumentPresentationsAreEditedAsNewOnes() {
+        val f = file("open.odp", "deck.odp")
+        val vm = open(f)
+        assertNull(vm.error)
+        assertTrue(vm.isLegacy && vm.isOdf)
+        assertEquals("open.pptx", vm.suggestedName)
+        assertEquals("unchanged it is handed over as it is", "application/vnd.oasis.opendocument.presentation", vm.sharedType)
+        vm.type("Changed")
+        assertEquals("and then as a copy", vm.mimeType, vm.sharedType)
+        assertTrue(vm.mimeType, vm.mimeType.endsWith("presentationml.presentation"))
+        val new = File(f.parentFile, "open.pptx")
+        vm.saveNow(Uri.fromFile(new))
+        assertFalse(vm.isLegacy)
+        assertEquals("Changed", text(saved(new).slides[0].shapes))
+        assertEquals(vm.presentation!!.slides.size, saved(new).slides.size)
+        assertTrue("the file itself is as it was", f.readBytes().contentEquals(File(fixtures, "deck.odp").readBytes()))
+        assertEquals(vm.mimeType, vm.sharedType)
     }
 
     private fun PresentationViewModel.copyToShareNow(): File {

@@ -910,6 +910,7 @@
     <string name="archive_no_space">Hakuna nafasi ya kutosha kwenye kifaa ili kutoa faili hii.</string>
     <string name="book_protected">Kitabu hiki kimelindwa dhidi ya kunakiliwa. Kinaweza kusomwa tu katika programu ya duka kilikotoka.</string>
     <string name="book_back">Rudi ulipokuwa</string>
+    <string name="legacy_banner_odp">Wasilisho la OpenDocument (.odp). Kuhifadhi huunda nakala ya .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

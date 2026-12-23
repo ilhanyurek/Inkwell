@@ -31,7 +31,7 @@ object Odf {
 
     /** Length like `2.5cm`, `1in`, `12pt`, `30mm` in EMU (914400 per inch). */
     fun toEmu(length: String?): Long? {
-        val m = Regex("""^\s*(-?[0-9.]+)\s*(cm|mm|in|pt|pc|px)?\s*$""").matchEntire(length ?: return null) ?: return null
+        val m = LENGTH.matchEntire(length ?: return null) ?: return null
         val v = m.groupValues[1].toDoubleOrNull() ?: return null
         val inches = when (m.groupValues[2]) {
             "cm" -> v / 2.54
@@ -43,6 +43,8 @@ object Odf {
         }
         return (inches * 914400).toLong()
     }
+
+    private val LENGTH = Regex("""^\s*([-+]?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*(cm|mm|inch|in|pt|pc|px)?\s*$""")
 
     fun toPt(length: String?): Float? = toEmu(length)?.let { it / 12700f }
 

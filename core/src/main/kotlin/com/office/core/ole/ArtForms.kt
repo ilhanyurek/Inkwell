@@ -2,14 +2,9 @@ package com.office.core.ole
 
 import com.office.core.drawing.Geometry
 import com.office.core.drawing.OutlinePath
-import com.office.core.drawing.Shade
+import com.office.core.drawing.Pencil
 import kotlin.math.PI
-import kotlin.math.atan2
-import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.tan
 
 /** The forms of shapes in the old formats: a number for each of the known ones, or places and steps between them. */
 internal object ArtForms {
@@ -128,46 +123,8 @@ internal object ArtForms {
         val top = (p[0x0141] ?: 0).toDouble()
         val wide = ((p[0x0142] ?: 21600) - left).let { if (it == 0.0) 1.0 else it }
         val high = ((p[0x0143] ?: 21600) - top).let { if (it == 0.0) 1.0 else it }
-    }
 
-    /** Collects the steps of a path, with places as shares of the size of the shape. */
-    private class Pencil(private val box: Box) {
-        val ops = StringBuilder()
-        val points = ArrayList<Float>()
-        var x = 0.0
-        var y = 0.0
-
-        private fun put(px: Double, py: Double) {
-            points += ((px - box.left) / box.wide).toFloat()
-            points += ((py - box.top) / box.high).toFloat()
-            x = px
-            y = py
-        }
-
-        fun move(px: Double, py: Double) { put(px, py); ops.append('M') }
-        fun line(px: Double, py: Double) { if (ops.isEmpty()) move(px, py) else { put(px, py); ops.append('L') } }
-        fun curve(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double) { if (ops.isEmpty()) move(x, y); put(ax, ay); put(bx, by); put(cx, cy); ops.append('C') }
-        fun close() { if (ops.isNotEmpty() && ops.last() != 'Z') ops.append('Z') }
-
-        /** A part of an ellipse around ([mx], [my]), clockwise when [sweep] is positive; angles are those of the circle it was made from. */
-        fun arc(mx: Double, my: Double, rx: Double, ry: Double, from: Double, sweep: Double, join: Boolean) {
-            val sx = mx + rx * cos(from)
-            val sy = my + ry * sin(from)
-            if (join) line(sx, sy) else move(sx, sy)
-            val parts = ceil(kotlin.math.abs(sweep) / (PI / 2) - 1e-6).toInt().coerceIn(0, 8)
-            val step = if (parts == 0) 0.0 else sweep / parts
-            val k = 4.0 / 3 * tan(step / 4)
-            for (i in 0 until parts) {
-                val a = from + i * step
-                val z = a + step
-                curve(
-                    mx + rx * (cos(a) - k * sin(a)), my + ry * (sin(a) + k * cos(a)), mx + rx * (cos(z) + k * sin(z)), my + ry * (sin(z) - k * cos(z)), mx + rx * cos(z), my + ry * sin(z),
-                )
-            }
-        }
-
-        fun take(filled: Boolean, stroked: Boolean): OutlinePath? =
-            if (ops.length < 2) null else OutlinePath(ops.toString(), points.toFloatArray(), if (filled) Shade.NORMAL else Shade.NONE, stroked)
+        fun pencil() = Pencil({ (it - left) / wide }, { (it - top) / high })
     }
 
     /** A part of a circle: painted as a slice, with a line only along the round side. */
@@ -177,8 +134,8 @@ internal object ArtForms {
         val mx = (p[0x0149] ?: 0).toDouble()
         val my = (p[0x014A] ?: 21600).toDouble()
         val sweep = (to - from).mod(2 * PI)
-        val slice = Pencil(box).apply { arc(mx, my, 21600.0, 21600.0, from, sweep, join = false); line(mx, my); close() }
-        val round = Pencil(box).apply { arc(mx, my, 21600.0, 21600.0, from, sweep, join = false) }
+        val slice = box.pencil().apply { arc(mx, my, 21600.0, 21600.0, from, sweep, join = false); line(mx, my); close() }
+        val round = box.pencil().apply { arc(mx, my, 21600.0, 21600.0, from, sweep, join = false) }
         return Geometry.of(listOfNotNull(slice.take(filled = true, stroked = false), round.take(filled = false, stroked = true)))
     }
 
@@ -189,10 +146,10 @@ internal object ArtForms {
         fun x(i: Int) = i.coerceAtMost(n - 1).let { if (size >= 8) b.i32(6 + it * size) else b.i16(6 + it * size) }.toDouble()
         fun y(i: Int) = i.coerceAtMost(n - 1).let { if (size >= 8) b.i32(10 + it * size) else b.i16(8 + it * size) }.toDouble()
         val out = ArrayList<OutlinePath>()
-        var pen = Pencil(box)
+        var pen = box.pencil()
         var filled = true
         var stroked = true
-        fun flush() { pen.take(filled, stroked)?.let(out::add); pen = Pencil(box); filled = true; stroked = true }
+        fun flush() { pen.take(filled, stroked)?.let(out::add); pen = box.pencil(); filled = true; stroked = true }
         val steps = p.list(0x0146)
         if (steps == null || steps.second == 0) {
             // Without steps all places follow each other, as lines or as curves.
@@ -224,33 +181,19 @@ internal object ArtForms {
                             at += 3
                         }
                         in 3..6 -> for (k in 0 until points / 4) {
-                            val mx = (x(at) + x(at + 1)) / 2
-                            val my = (y(at) + y(at + 1)) / 2
-                            val rx = kotlin.math.abs(x(at + 1) - x(at)) / 2
-                            val ry = kotlin.math.abs(y(at + 1) - y(at)) / 2
-                            if (rx > 0 && ry > 0) {
-                                val from = atan2((y(at + 2) - my) / ry, (x(at + 2) - mx) / rx)
-                                val way = (atan2((y(at + 3) - my) / ry, (x(at + 3) - mx) / rx) - from).mod(2 * PI)
-                                pen.arc(mx, my, rx, ry, from, if (what >= 5) way.let { if (it == 0.0) 2 * PI else it } else way - 2 * PI, join = what == 3 || what == 5)
-                            }
+                            pen.arcBetween(x(at), y(at), x(at + 1), y(at + 1), x(at + 2), y(at + 2), x(at + 3), y(at + 3), clockwise = what >= 5, join = what == 3 || what == 5)
                             at += 4
                         }
                         7, 8 -> for (k in 0 until points) {
                             // Quarters of an ellipse, leaving along one side and arriving along the other in turn.
-                            val along = (what == 7) == (k % 2 == 0)
-                            val (x0, y0) = pen.x to pen.y
-                            val (x1, y1) = x(at) to y(at)
-                            val c = 0.5522847
-                            if (along) pen.curve(x0 + (x1 - x0) * c, y0, x1, y1 - (y1 - y0) * c, x1, y1) else pen.curve(x0, y0 + (y1 - y0) * c, x1 - (x1 - x0) * c, y1, x1, y1)
+                            pen.quarter(x(at), y(at), horizontal = (what == 7) == (k % 2 == 0))
                             at++
                         }
                         9 -> {
                             for (k in 0 until points) {
                                 val (cx, cy) = x(at + k) to y(at + k)
                                 val end = k >= points - 1
-                                val ex = if (end) cx else (cx + x(at + k + 1)) / 2
-                                val ey = if (end) cy else (cy + y(at + k + 1)) / 2
-                                pen.curve(pen.x + (cx - pen.x) * 2 / 3, pen.y + (cy - pen.y) * 2 / 3, ex + (cx - ex) * 2 / 3, ey + (cy - ey) * 2 / 3, ex, ey)
+                                pen.bend(cx, cy, if (end) cx else (cx + x(at + k + 1)) / 2, if (end) cy else (cy + y(at + k + 1)) / 2)
                             }
                             at += points
                         }

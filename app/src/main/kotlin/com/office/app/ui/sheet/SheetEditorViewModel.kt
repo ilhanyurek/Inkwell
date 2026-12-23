@@ -1020,6 +1020,9 @@ class SheetEditorViewModel(
     val mimeType: String get() = if (isCsv) FileKind.mimeOf(fileName.orEmpty())?.takeIf { it in FileKind.CSV.mimeTypes } ?: kind.primaryMime
         else if (isOdf) Odf.ODS_MIME else MACRO_MIMES[keptExtension()] ?: kind.primaryMime
 
+    /** The type of what is handed over: of the file itself as long as nothing is changed, then of the copy. */
+    val sharedType: String get() = if (dirty || editing || uri == null) mimeType else FileKind.mimeOf(fileName.orEmpty()) ?: mimeType
+
     /** Workbooks with macros and templates stay what they are when they are saved under another name. */
     private fun keptExtension(): String? = fileName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it in MACRO_MIMES && !isLegacy && !isOdf }
 

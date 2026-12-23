@@ -910,6 +910,7 @@
     <string name="archive_no_space">Auf dem Gerät ist nicht genug freier Speicher, um diese Datei zu entpacken.</string>
     <string name="book_protected">Dieses Buch ist kopiergeschützt. Es lässt sich nur in der App des Shops lesen, aus dem es stammt.</string>
     <string name="book_back">Zurück zur vorigen Stelle</string>
+    <string name="legacy_banner_odp">OpenDocument-Präsentation (.odp). Beim Speichern entsteht eine .pptx-Kopie.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

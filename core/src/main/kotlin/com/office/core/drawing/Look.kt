@@ -78,7 +78,7 @@ data class PictureChanges(
     companion object { private val NONE = PictureChanges() }
 }
 
-/** The tip of a line. Sizes are 2, 3 or 5 times the width of the line. */
+/** The tip of a line. Sizes are multiples of the width of the line: 2, 3 or 5 in most formats. */
 data class Tip(val kind: Kind, val width: Int = 3, val length: Int = 3) {
     enum class Kind { TRIANGLE, STEALTH, DIAMOND, OVAL, ARROW }
 }
@@ -93,9 +93,11 @@ data class Stroke(
     val miter: Boolean = false,
     val start: Tip? = null,
     val end: Tip? = null,
+    /** Dashes and gaps that have no name, in place of [dash]. */
+    val pattern: List<Float> = emptyList(),
 ) {
     /** Lengths of the dashes and the gaps between them as multiples of the width of the line. */
-    val dashes: List<Float> get() = DASHES[dash] ?: emptyList()
+    val dashes: List<Float> get() = pattern.ifEmpty { DASHES[dash] ?: emptyList() }
 
     companion object {
         val DASHES = mapOf(

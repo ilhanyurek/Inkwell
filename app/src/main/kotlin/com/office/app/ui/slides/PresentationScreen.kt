@@ -179,7 +179,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                     if (vm.dirty) {
                         IconButton(onClick = ::requestSave, enabled = !vm.busy) { Icon(Icons.Outlined.Save, stringResource(R.string.action_save)) }
                     }
-                    if (!vm.readOnly) IconButton(onClick = { editing = !editing }) {
+                    IconButton(onClick = { editing = !editing }) {
                         Icon(
                             if (editing) Icons.Default.EditOff else Icons.Default.Edit,
                             stringResource(if (editing) R.string.slide_edit_done else R.string.slide_edit),
@@ -196,11 +196,11 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                                 exportPdf.launch(vm.fileName.substringBeforeLast('.') + ".pdf")
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
+                                handOver { shareUri(context, it, vm.sharedType, context.getString(R.string.action_share)) }
                             })
-                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.sharedType) } }
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_open_with)) }, onClick = {
-                                handOver { openWithOtherApp(context, it, vm.mimeType) }
+                                handOver { openWithOtherApp(context, it, vm.sharedType) }
                             })
                         }
                     }
@@ -211,7 +211,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.surfaceVariant)) {
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
-            if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner_slides))
+            if (vm.isLegacy) InfoBanner(stringResource(if (vm.isOdf) R.string.legacy_banner_odp else R.string.legacy_banner_slides))
             else if (info.converted && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
             else if (container.files.isUnpacked(vm.uri)) InfoBanner(stringResource(R.string.archive_copy_banner))
             HorizontalPager(
@@ -276,7 +276,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                                             )
                                             .combinedClickable(
                                                 onClick = { scope.launch { pager.animateScrollToPage(i) } },
-                                                onLongClick = { if (!vm.readOnly) slideMenu = i },
+                                                onLongClick = { slideMenu = i },
                                             )
                                             .testTag("slide_thumb_$i"),
                                         thumbnail = true,
@@ -321,7 +321,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
                                 )
                             }
                         }
-                        if (!vm.readOnly) item {
+                        item {
                             Box(
                                 Modifier
                                     .width(96.dp)

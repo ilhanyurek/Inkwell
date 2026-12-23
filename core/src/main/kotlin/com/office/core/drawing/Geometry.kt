@@ -195,6 +195,9 @@ class Geometry private constructor(val name: String?, val adjust: Map<String, Do
             return Geometry(known, if (known == name) adjust else emptyMap(), form)
         }
 
+        /** The same with the adjustments in the order that the shape has them in. */
+        fun preset(name: String, adjust: List<Double>): Geometry = preset(name).let { g -> Geometry(g.name, if (g.name == name) g.form.adjust.map { it.first }.zip(adjust).toMap() else emptyMap(), g.form) }
+
         private val PLAIN = Form(emptyList(), emptyList(), listOf("l", "t", "r", "b"), listOf(Path(null, null, Shade.NORMAL, true, "M l t L r t L r b L l b Z".split(' '))))
 
         private fun parse(line: String): Form {
@@ -253,11 +256,11 @@ class Geometry private constructor(val name: String?, val adjust: Map<String, Do
             return Geometry(null, emptyMap(), Form(emptyList(), guides, listOf("l", "t", "r", "b").map { rect?.attr(it) ?: it }, paths))
         }
 
-        /** A shape of the given [paths], whose places are shares of its width and height. */
-        fun of(paths: List<OutlinePath>): Geometry = Geometry(
+        /** A shape of the given [paths], whose places are shares of its width and height; [text] is the room for its text, from the left edge on clockwise. */
+        fun of(paths: List<OutlinePath>, text: List<Double> = listOf(0.0, 0.0, 1.0, 1.0)): Geometry = Geometry(
             null, emptyMap(),
             Form(
-                emptyList(), emptyList(), listOf("l", "t", "r", "b"),
+                emptyList(), listOf("w", "h", "w", "h").mapIndexed { i, side -> "text$i" to listOf("*/", side, text[i].toBigDecimal().toPlainString(), "1") }, List(4) { "text$it" },
                 paths.map { p ->
                     val steps = ArrayList<String>()
                     var at = 0
@@ -277,9 +280,14 @@ class Geometry private constructor(val name: String?, val adjust: Map<String, Do
 
     /** The paths as the file format wants them, for shapes without a [name]; places are in 100000ths of the size. */
     internal fun custom(): String {
-        val out = StringBuilder("<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst>")
-        for (p in outline(100000.0, 100000.0).paths) {
-            out.append("<a:path w=\"100000\" h=\"100000\"${if (p.shade == Shade.NONE) " fill=\"none\"" else ""}${if (p.stroked) "" else " stroke=\"0\""}>")
+        val all = outline(100000.0, 100000.0)
+        val whole = all.left == 0f && all.top == 0f && all.right == 100000f && all.bottom == 100000f
+        fun guide(name: String, side: String, at: Float) = "<a:gd name=\"$name\" fmla=\"*/ $side ${at.toInt()} 100000\"/>"
+        val out = StringBuilder("<a:custGeom><a:avLst/>")
+        out.append(if (whole) "<a:gdLst/>" else "<a:gdLst>${guide("textL", "w", all.left)}${guide("textT", "h", all.top)}${guide("textR", "w", all.right)}${guide("textB", "h", all.bottom)}</a:gdLst>")
+        out.append("<a:ahLst/><a:cxnLst/>").append(if (whole) "<a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/>" else "<a:rect l=\"textL\" t=\"textT\" r=\"textR\" b=\"textB\"/>").append("<a:pathLst>")
+        for (p in all.paths) {
+            out.append("<a:path w=\"100000\" h=\"100000\"${SHADES.entries.firstOrNull { it.value == p.shade }?.let { " fill=\"${it.key}\"" }.orEmpty()}${if (p.stroked) "" else " stroke=\"0\""}>")
             var at = 0
             fun point() = "<a:pt x=\"${p.points[at++].toInt()}\" y=\"${p.points[at++].toInt()}\"/>"
             for (op in p.ops) when (op) {

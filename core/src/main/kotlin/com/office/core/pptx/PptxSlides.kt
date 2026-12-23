@@ -277,9 +277,12 @@ object PptxSlides {
         w: Long, h: Long, count: Int, theme: SlideTheme?, notes: Set<Int> = emptySet(),
         /** Layouts beside the two that every presentation gets: background, shapes and what those refer to. */
         layouts: List<Triple<String, String, String>> = emptyList(),
+        /** The endings of the pictures beside the two that every presentation may use. */
+        pictures: Map<String, String> = emptyMap(),
     ): ArrayList<Pair<String, String>> {
         val parts = ArrayList<Pair<String, String>>()
-        parts += "[Content_Types].xml" to DECL + """<Types xmlns="$CT"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/>""" +
+        parts += "[Content_Types].xml" to DECL + """<Types xmlns="$CT"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>""" +
+            (mapOf("png" to "image/png", "jpeg" to "image/jpeg") + pictures).entries.joinToString("") { (e, t) -> """<Default Extension="$e" ContentType="$t"/>""" } +
             """<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>""" +
             """<Override PartName="/ppt/slideMasters/slideMaster1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml"/>""" +
             """<Override PartName="/ppt/slideLayouts/slideLayout1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml"/>""" +
@@ -333,23 +336,27 @@ object PptxSlides {
         return parts
     }
 
+    /** [toPackage] as a file. */
+    fun fromPresentation(pres: Presentation): ByteArray = ByteArrayOutputStream().also { ZipPackage.write(it, toPackage(pres).entries.toList()) }.toByteArray()
+
     /**
-     * Writes a presentation read from another format (PowerPoint 97-2003) as a new .pptx. What several slides have
-     * behind them goes into a layout they share.
+     * Makes a new .pptx from a presentation read from another format (PowerPoint 97-2003, OpenDocument). What several slides
+     * have behind them goes into a layout they share. [known] turns a picture that Office does not know into one it does; it
+     * gives null for all others.
      */
-    fun fromPresentation(pres: Presentation): ByteArray {
+    fun toPackage(pres: Presentation, known: (ByteArray) -> ByteArray? = { null }): ZipPackage {
         val w = pres.width
         val h = pres.height
         val slides = pres.slides.ifEmpty { listOf(Slide(emptyList(), null, "")) }
         val notes = slides.withIndex().filter { it.value.notes.isNotBlank() }.map { it.index + 1 }.toSet()
-        val media = SlideMedia()
+        val media = SlideMedia(known)
         val masters = slides.map { it.backdrop to it.background }.distinct()
         val layouts = masters.map { (shapes, background) ->
             val writer = SlideWriter(media)
             val tree = shapes.withIndex().joinToString("") { (n, s) -> writer.shape(s, n + 10) }
             Triple(writer.background(background), tree, writer.rels.toString())
         }
-        val parts = skeleton(w, h, slides.size, null, notes, layouts)
+        val parts = ArrayList<Pair<String, String>>()
         for ((n, slide) in slides.withIndex()) {
             val i = n + 1
             val writer = SlideWriter(media)
@@ -366,9 +373,10 @@ object PptxSlides {
             }
             parts += "ppt/slides/_rels/slide$i.xml.rels" to DECL + """<Relationships xmlns="$REL">$rels</Relationships>"""
         }
-        val out = ByteArrayOutputStream()
-        ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) } + media.parts)
-        return out.toByteArray()
+        val all = LinkedHashMap<String, ByteArray>()
+        for ((name, text) in skeleton(w, h, slides.size, null, notes, layouts, media.types) + parts) all[name] = text.toByteArray(Charsets.UTF_8)
+        for ((name, bytes) in media.parts) all[name] = bytes
+        return ZipPackage(all)
     }
 }
 

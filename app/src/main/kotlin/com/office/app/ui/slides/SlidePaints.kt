@@ -22,6 +22,7 @@ import com.office.app.ui.common.Pictures
 import com.office.core.drawing.Edges
 import com.office.core.drawing.Fill
 import com.office.core.drawing.OutlinePath
+import com.office.core.drawing.Palette
 import com.office.core.drawing.PictureChanges
 import com.office.core.drawing.Shadow
 import com.office.core.drawing.Stroke
@@ -67,6 +68,16 @@ class SlidePictures(private val limit: Int = 64 shl 20) {
             old.remove()
         }
         return bitmap
+    }
+
+    companion object {
+        /** The middle of all colours of a picture, those one sees through counting as white. */
+        fun tone(bytes: ByteArray): Long? {
+            val b = Pictures.decode(bytes, 24) ?: return null
+            val dots = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+            fun mean(part: (Int) -> Int) = (dots.sumOf { (part(it) * Color.alpha(it) + 255L * (255 - Color.alpha(it))) / 255 } / dots.size.coerceAtLeast(1)).toInt()
+            return Color.rgb(mean(Color::red), mean(Color::green), mean(Color::blue)).toLong() and 0xFFFFFFFFL
+        }
     }
 
     private fun without(bitmap: Bitmap, clear: Int): Bitmap {
@@ -119,8 +130,9 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
 
     private fun gradient(g: Fill.Gradient, w: Float, h: Float): Shader? {
         if (w <= 0f || h <= 0f) return null
-        val colors = IntArray(g.stops.size) { g.stops[it].second.toInt() }
-        val places = FloatArray(g.stops.size) { g.stops[it].first }
+        val stops = steps(g.stops)
+        val colors = IntArray(stops.size) { stops[it].second.toInt() }
+        val places = FloatArray(stops.size) { stops[it].first }
         return when (g.kind) {
             Fill.Gradient.Kind.LINEAR -> {
                 val a = (g.angle * PI / 180).let { if (g.scaled) atan2(h * sin(it), w * cos(it)) else it }
@@ -141,6 +153,17 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
                 BitmapShader(Bitmap.createBitmap(dotsOf, n, n, Bitmap.Config.ARGB_8888), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(w / n, h / n) }) }
             }
         }
+    }
+
+    /** The system lets colours that are hardly seen count little between two stops, which takes smaller steps to make up for. */
+    private fun steps(stops: List<Pair<Float, Long>>): List<Pair<Float, Long>> {
+        if (stops.zipWithNext().none { (a, b) -> a.second ushr 24 != b.second ushr 24 && (a.second xor b.second) and 0xFFFFFF != 0L }) return stops
+        val out = ArrayList<Pair<Float, Long>>()
+        for ((a, b) in stops.zipWithNext()) {
+            out += a
+            if (a.second ushr 24 != b.second ushr 24 && b.first > a.first) for (i in 1..7) out += a.first + (b.first - a.first) * i / 8 to Palette.mix(a.second, b.second, i / 8.0)
+        }
+        return out + stops.last()
     }
 
     private fun between(colors: IntArray, places: FloatArray, at: Float): Int {

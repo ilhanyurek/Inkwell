@@ -910,6 +910,7 @@
     <string name="archive_no_space">Ruang kosong di perangkat tidak cukup untuk mengekstrak file ini.</string>
     <string name="book_protected">Buku ini dilindungi dari penyalinan. Buku ini hanya dapat dibaca di aplikasi toko asalnya.</string>
     <string name="book_back">Kembali ke tempat tadi</string>
+    <string name="legacy_banner_odp">Presentasi OpenDocument (.odp). Menyimpan akan membuat salinan .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

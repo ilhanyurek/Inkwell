@@ -97,7 +97,7 @@ internal abstract class Typesetter(
                 when (item) {
                     is LayoutItem.Para -> {
                         y += gap
-                        val t = TextBlock(item, width, ink, numbers, opening = i == 0)
+                        val t = TextBlock(item, width, ink, numbers)
                         pieces += Piece(y, t.height, t, null, item)
                         y += t.height
                         if (i == items.lastIndex && !onSlide) y += item.look.spaceAfter
@@ -237,13 +237,12 @@ internal abstract class Typesetter(
         fun draw(c: Canvas, x: Float, y: Float, from: Float, to: Float) {
             c.save()
             c.translate(x + shift, y - from)
-            val fill = Paint()
             val shown = boxes.mapNotNull { b ->
                 val top = max(ys[b.row], from)
                 val bottom = min(b.bottom, to)
                 if (bottom - top > 0.3f) Triple(b, top, bottom) else null
             }
-            for ((b, top, bottom) in shown) b.c.fill?.let { fill.color = it.toInt(); c.drawRect(b.x, top, b.x + b.w, bottom, fill) }
+            for ((b, top, bottom) in shown) ground(c, b.c, b.x, top, b.x + b.w, bottom)
             for ((b, top, bottom) in shown) {
                 val whole = top == ys[b.row] && bottom == b.bottom && !t.rows[b.row].exact
                 c.save()
@@ -277,8 +276,6 @@ internal abstract class Typesetter(
         p: LayoutItem.Para, width: Float, ink: Int, numbers: (PageField) -> String,
         /** Room to leave at the sides of the single lines. */
         besideLeft: FloatArray? = null, besideRight: FloatArray? = null,
-        /** Nothing stands above it in its box. */
-        opening: Boolean = false,
     ) {
         private val layout: StaticLayout
         private val left: Float
@@ -318,7 +315,7 @@ internal abstract class Typesetter(
             val edge = min(0f, min(rest, first))
             val sb = SpannableStringBuilder()
             val pieces = ArrayList<Piece>()
-            fun add(r: LayoutRun, text: String) {
+            fun add(r: LayoutRun, text: String, sign: Boolean = false) {
                 val start = sb.length
                 val face = Face.of(r.look)
                 val size = r.look.sizePt ?: DEFAULT_SIZE
@@ -326,12 +323,12 @@ internal abstract class Typesetter(
                 if (shown != null) {
                     val fit = min(1f, (width - rest - look.indentRight).coerceAtLeast(20f) / shown.shownWidth)
                     val tall = shown.shownHeight * fit
-                    val sign = '\t' in text
+                    val bullet = '\t' in text
                     // A picture in place of a bullet is next to the middle of the letters.
-                    val drop = if (sign) ((tall - (p.runs.firstOrNull()?.look?.sizePt ?: size) * 0.72f) / 2).coerceAtLeast(0f) else 0f
+                    val drop = if (bullet) ((tall - (p.runs.firstOrNull()?.look?.sizePt ?: size) * 0.72f) / 2).coerceAtLeast(0f) else 0f
                     sb.append('\uFFFC')
                     sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, tall, drop), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    if (!sign) { pieces += Piece(start, sb.length, tall, 0f, true); return }
+                    if (!bullet) { pieces += Piece(start, sb.length, tall, 0f, true); return }
                     val tab = sb.length
                     sb.append("$JOIN$TAB$JOIN")
                     sb.setSpan(LookSpan(r.look, face, size * SCALE, ink, brush), tab, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -340,11 +337,11 @@ internal abstract class Typesetter(
                 // A tab is as wide as the way to the next stop, which is worked out below.
                 sb.append(text.replace('\t', TAB))
                 sb.setSpan(LookSpan(r.look, face, size * SCALE, ink, brush), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                pieces += Piece(start, sb.length, face.ascent * size, face.descent * size, false)
+                pieces += Piece(start, sb.length, face.ascent * size, face.descent * size, false, sign)
                 r.note?.let { noteAt += start to it }
             }
             // The text begins next to its number or bullet, however long its first word is.
-            p.label?.let { add(it, it.text.trimEnd('\t') + if (it.text.endsWith('\t')) "$JOIN\t$JOIN" else "") }
+            p.label?.let { add(it, it.text.trimEnd('\t') + if (it.text.endsWith('\t')) "$JOIN\t$JOIN" else "", sign = onSlide) }
             val label = sb.length
             for (r in p.runs) add(r, r.field?.let(numbers) ?: r.text.replace('\u2028', '\n'))
             if (sb.isEmpty()) {
@@ -363,7 +360,7 @@ internal abstract class Typesetter(
                 sb.setSpan(LeadingMarginSpan.Standard(((margin - edge) * SCALE).toInt(), ((rest - edge) * SCALE).toInt()), at, end, Spanned.SPAN_PARAGRAPH)
                 at = end
             }
-            sb.setSpan(LineSpan(pieces, look, onSlide, opening), 0, sb.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+            sb.setSpan(LineSpan(pieces, look, onSlide), 0, sb.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
 
             // From right to left the indents change sides.
             left = if (look.rtl) look.indentRight else edge
@@ -461,13 +458,13 @@ internal abstract class Typesetter(
         }
     }
 
-    /** How far a piece of a paragraph reaches above and below the line. */
-    private class Piece(val start: Int, val end: Int, val ascent: Float, val descent: Float, val picture: Boolean)
+    /** How far a piece of a paragraph reaches above and below the line. The bullet of a slide is a [sign]: however large it is, the lines stay as they are. */
+    private class Piece(val start: Int, val end: Int, val ascent: Float, val descent: Float, val picture: Boolean, val sign: Boolean = false)
 
     /** Makes the lines as high as Word does with the font of the document, whatever font is there in its place. */
-    private class LineSpan(private val pieces: List<Piece>, private val look: ParaLook, private val above: Boolean, private val opening: Boolean) : LineHeightSpan {
+    private class LineSpan(private val pieces: List<Piece>, private val look: ParaLook, private val above: Boolean) : LineHeightSpan {
         override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
-            val here = pieces.filter { it.start < end && it.end > start }.ifEmpty { pieces.takeLast(1) }
+            val here = pieces.filter { it.start < end && it.end > start }.let { all -> all.filter { !it.sign }.ifEmpty { all } }.ifEmpty { pieces.takeLast(1) }
             var up = here.filter { !it.picture }.maxOfOrNull { it.ascent } ?: 0f
             var down = here.filter { !it.picture }.maxOfOrNull { it.descent } ?: 0f
             val font = up + down
@@ -478,7 +475,7 @@ internal abstract class Typesetter(
                 exact != null -> { up = max(up, picture); up += max(0f, exact - up - down) }
                 else -> {
                     val times = look.lineMultiple ?: 1f
-                    if (times < 1f) up -= font * (1 - times) else if (!above) down += font * (times - 1) else if (!opening || start > 0) up += font * (times - 1)
+                    if (times < 1f || above) up += font * (times - 1) else down += font * (times - 1)
                     up = max(up, picture)
                 }
             }
@@ -577,6 +574,11 @@ internal abstract class Typesetter(
         if (p.view.turned % 90f != 0f) c.rotate(p.view.turned, r.centerX(), r.centerY())
         c.drawBitmap(bitmap, null, r, Paint(Paint.FILTER_BITMAP_FLAG))
         c.restore()
+    }
+
+    /** Paints a cell before anything is written in it. */
+    protected open fun ground(c: Canvas, cell: LayoutCell, left: Float, top: Float, right: Float, bottom: Float) {
+        cell.fill?.let { c.drawRect(left, top, right, bottom, Paint().apply { color = it.toInt() }) }
     }
 
     fun line(c: Canvas, b: BorderLine, x1: Float, y1: Float, x2: Float, y2: Float) =

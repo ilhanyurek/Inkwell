@@ -11,22 +11,25 @@ import com.office.core.drawing.Shadow
 import com.office.core.drawing.ShapeLook
 import com.office.core.drawing.Stroke
 import com.office.core.drawing.Tip
+import com.office.core.image.PictureKind
 import com.office.core.text.Alignment
 import com.office.core.text.ParaLook
 import com.office.core.text.TabStop
 import com.office.core.xml.xmlEscape
+import java.util.IdentityHashMap
 
-/** The pictures of a presentation that is being written, each of them once. */
-internal class SlideMedia {
-    private val names = LinkedHashMap<String, ByteArray>()
-    val parts: List<Pair<String, ByteArray>> get() = names.map { (n, b) -> "ppt/media/$n" to b }
+/** The pictures of a presentation that is being written, each of them once. [known] turns those that Office does not know into others. */
+internal class SlideMedia(private val known: (ByteArray) -> ByteArray?) {
+    private val names = IdentityHashMap<ByteArray, String>()
+    private val files = LinkedHashMap<String, ByteArray>()
+    val parts: List<Pair<String, ByteArray>> get() = files.map { (n, b) -> "ppt/media/$n" to b }
 
-    fun add(image: ByteArray, path: String): String {
-        names.entries.firstOrNull { it.value === image || it.value.contentEquals(image) }?.let { return it.key }
-        val name = path.substringAfterLast('/').ifEmpty { "image.png" }
-        val free = if (name !in names) name else "image${names.size + 1}x.${name.substringAfterLast('.')}"
-        names[free] = image
-        return free
+    /** The endings of their names, and what kind of file each of them stands for. */
+    val types: Map<String, String> get() = files.values.map(PictureKind::of).distinct().associate { it.ending to it.type }
+
+    fun add(image: ByteArray): String = names.getOrPut(image) {
+        val shown = known(image) ?: image
+        files.entries.firstOrNull { it.value.contentEquals(shown) }?.key ?: "image${files.size + 1}.${PictureKind.of(shown).ending}".also { files[it] = shown }
     }
 }
 
@@ -48,7 +51,7 @@ internal class SlideWriter(private val media: SlideMedia) {
             else "<p:sp${hole(shape.look)}><p:nvSpPr><p:cNvPr id=\"$id\" name=\"Shape $id\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>${properties(shape.frame, shape.look)}</p:sp>"
         }
         is SlideShape.Picture -> "<p:pic><p:nvPicPr><p:cNvPr id=\"$id\" name=\"Picture $id\"/><p:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>" +
-            "<p:blipFill>${blip(shape.image, shape.contentPath, shape.changes)}${edges("srcRect", shape.cut)}<a:stretch><a:fillRect/></a:stretch></p:blipFill>${properties(shape.frame, shape.look, nothing = false)}</p:pic>"
+            "<p:blipFill>${blip(shape.image, shape.changes)}${edges("srcRect", shape.cut)}<a:stretch><a:fillRect/></a:stretch></p:blipFill>${properties(shape.frame, shape.look, nothing = false)}</p:pic>"
         is SlideShape.TextBox -> {
             val ph = if (shape.isTitle) "<p:ph type=\"title\"/>" else ""
             val body = paragraphs(shape.paragraphs)
@@ -92,8 +95,8 @@ internal class SlideWriter(private val media: SlideMedia) {
 
     private fun edges(name: String, e: Edges) = if (e.none) "" else "<a:$name l=\"${share(e.left)}\" t=\"${share(e.top)}\" r=\"${share(e.right)}\" b=\"${share(e.bottom)}\"/>"
 
-    private fun blip(image: ByteArray, path: String, c: PictureChanges): String {
-        val rel = relation("image", "../media/${media.add(image, path)}")
+    private fun blip(image: ByteArray, c: PictureChanges): String {
+        val rel = relation("image", "../media/${media.add(image)}")
         val changes = (if (c.opacity < 1f) "<a:alphaModFix amt=\"${share(c.opacity)}\"/>" else "") + (if (c.gray) "<a:grayscl/>" else "") +
             (if (c.brightness != 0f || c.contrast != 0f) "<a:lum bright=\"${share(c.brightness)}\" contrast=\"${share(c.contrast)}\"/>" else "") +
             c.blackBelow?.let { "<a:biLevel thresh=\"${share(it)}\"/>" }.orEmpty() + c.duotone?.let { "<a:duotone>${color(it.first)}${color(it.second)}</a:duotone>" }.orEmpty() +
@@ -110,7 +113,7 @@ internal class SlideWriter(private val media: SlideMedia) {
             else -> "<a:path path=\"${if (f.kind == Fill.Gradient.Kind.ROUND) "circle" else "rect"}\"><a:fillToRect l=\"${share(f.centerX)}\" t=\"${share(f.centerY)}\" r=\"${share(1 - f.centerX)}\" b=\"${share(1 - f.centerY)}\"/></a:path>"
         } + "</a:gradFill>"
         is Fill.Pattern -> "<a:pattFill prst=\"${f.name}\"><a:fgClr>${color(f.front)}</a:fgClr><a:bgClr>${color(f.back)}</a:bgClr></a:pattFill>"
-        is Fill.Image -> "<a:blipFill dpi=\"0\" rotWithShape=\"1\">${blip(f.image, f.path, f.changes)}${edges("srcRect", f.cut)}" + (
+        is Fill.Image -> "<a:blipFill dpi=\"0\" rotWithShape=\"1\">${blip(f.image, f.changes)}${edges("srcRect", f.cut)}" + (
             f.tile?.let { t -> "<a:tile tx=\"${t.x}\" ty=\"${t.y}\" sx=\"${share(t.scaleX)}\" sy=\"${share(t.scaleY)}\" flip=\"${t.mirror.ifEmpty { "none" }}\" algn=\"${t.from}\"/>" }
                 ?: "<a:stretch>${edges("fillRect", f.inset).ifEmpty { "<a:fillRect/>" }}</a:stretch>"
             ) + "</a:blipFill>"
@@ -118,12 +121,16 @@ internal class SlideWriter(private val media: SlideMedia) {
 
     private fun line(s: Stroke): String {
         fun tip(name: String, t: Tip?): String {
-            fun size(n: Int) = when (n) { 2 -> "sm"; 5 -> "lg"; else -> "med" }
+            fun size(n: Int) = if (n <= 2) "sm" else if (n >= 5) "lg" else "med"
             return t?.let { "<a:$name type=\"${it.kind.name.lowercase()}\" w=\"${size(it.width)}\" len=\"${size(it.length)}\"/>" }.orEmpty()
         }
-        return "<a:ln w=\"${(s.widthPt * 12700).toInt()}\"${if (s.round) " cap=\"rnd\"" else ""}>${solid(s.color)}${s.dash?.let { "<a:prstDash val=\"$it\"/>" }.orEmpty()}${if (s.miter) "<a:miter lim=\"800000\"/>" else "<a:round/>"}" +
+        return "<a:ln w=\"${(s.widthPt * 12700).toInt()}\"${if (s.round) " cap=\"rnd\"" else ""}>${solid(s.color)}${dashes(s)}${if (s.miter) "<a:miter lim=\"800000\"/>" else "<a:round/>"}" +
             tip("headEnd", s.start) + tip("tailEnd", s.end) + "</a:ln>"
     }
+
+    private fun dashes(s: Stroke): String =
+        if (s.pattern.size < 2) s.dash?.let { "<a:prstDash val=\"$it\"/>" }.orEmpty()
+        else s.pattern.chunked(2).joinToString("", "<a:custDash>", "</a:custDash>") { d -> "<a:ds d=\"${share(d[0])}\" sp=\"${share(d.getOrElse(1) { 1f })}\"/>" }
 
     private fun shadow(s: Shadow): String {
         val far = kotlin.math.hypot(s.rightPt.toDouble(), s.downPt.toDouble())
@@ -178,7 +185,7 @@ internal class SlideWriter(private val media: SlideMedia) {
         val bullet = if (marker == null) "<a:buNone/>" else {
             val size = if (marker.sizePt != null && lead?.sizePt != null && marker.sizePt != lead.sizePt) "<a:buSzPct val=\"${share(marker.sizePt / lead.sizePt).coerceIn(25000, 400000)}\"/>" else ""
             (marker.color?.takeIf { it != lead?.color }?.let { "<a:buClr>${color(it)}</a:buClr>" }.orEmpty()) + size + "<a:buFont typeface=\"${xmlEscape(marker.font ?: "Arial")}\"/>" +
-                if (p.sign != null) "<a:buBlip>${blip(p.sign.image, p.sign.path, PictureChanges())}</a:buBlip>" else if (p.numbering != null) "<a:buAutoNum type=\"${p.numbering}\"${if (first > 1) " startAt=\"$first\"" else ""}/>" else "<a:buChar char=\"${xmlEscape(marker.text.trim().ifEmpty { "•" })}\"/>"
+                if (p.sign != null) "<a:buBlip>${blip(p.sign.image, PictureChanges())}</a:buBlip>" else if (p.numbering != null) "<a:buAutoNum type=\"${p.numbering}\"${if (first > 1) " startAt=\"$first\"" else ""}/>" else "<a:buChar char=\"${xmlEscape(marker.text.trim().ifEmpty { "•" })}\"/>"
         }
         val tabs = if (k.tabs.isEmpty()) "" else k.tabs.joinToString("", "<a:tabLst>", "</a:tabLst>") { t ->
             "<a:tab pos=\"${emu(t.at)}\" algn=\"${when (t.kind) { TabStop.Kind.LEFT -> "l"; TabStop.Kind.CENTER -> "ctr"; TabStop.Kind.RIGHT -> "r"; TabStop.Kind.DECIMAL -> "dec" }}\"/>"
@@ -227,20 +234,21 @@ internal class SlideWriter(private val media: SlideMedia) {
                     continue
                 }
                 for (rr in r until r + cell.rowSpan) for (cc in c until c + cell.span) if (rr != r || cc != c) covered[rr to cc] = cc != c
-                val paragraphs = cell.items.filterIsInstance<LayoutItem.Para>().joinToString("") { p ->
-                    paragraph(
+                val paragraphs = paragraphs(
+                    cell.items.filterIsInstance<LayoutItem.Para>().map { p ->
                         SlideParagraph(
-                            p.runs.map { r -> r.look.let { l -> SlideRun(r.text, l.bold, l.italic, l.underline, l.sizePt, l.color, l.font, l.strike, l.vertical, l.highlight, l.smallCaps, spacingPt = l.spacingPt) } }.ifEmpty { listOf(SlideRun("", sizePt = p.emptySizePt)) },
+                            p.runs.map { r -> r.look.let { l -> SlideRun(r.text, l.bold, l.italic, l.underline, l.sizePt, l.color, l.font, l.strike, l.vertical, l.highlight, l.smallCaps, spacingPt = l.spacingPt, shadow = l.shadow, fill = l.fill, outline = l.outline) } }.ifEmpty { listOf(SlideRun("", sizePt = p.emptySizePt)) },
                             alignment = p.alignment, look = p.look, marker = p.label?.let { l -> SlideRun(l.text.trim(), sizePt = l.look.sizePt, color = l.look.color, font = l.look.font) },
-                        ),
-                    )
-                }.ifEmpty { "<a:p/>" }
+                            numbering = p.numbering, number = p.number, startsList = p.startsList,
+                        )
+                    },
+                )
                 fun emu(v: Float) = (v * 12700).toInt()
                 fun side(name: String, l: BorderLine?) = "<a:$name w=\"${emu(l?.widthPt ?: 1f)}\">${if (l == null) "<a:noFill/>" else solid(l.color ?: 0xFF000000)}</a:$name>"
                 val d = cell.padding
                 sb.append("<a:tc${if (cell.span > 1) " gridSpan=\"${cell.span}\"" else ""}${if (cell.rowSpan > 1) " rowSpan=\"${cell.rowSpan}\"" else ""}><a:txBody><a:bodyPr/><a:lstStyle/>$paragraphs</a:txBody>")
                 sb.append("<a:tcPr marL=\"${emu(d.left)}\" marR=\"${emu(d.right)}\" marT=\"${emu(d.top)}\" marB=\"${emu(d.bottom)}\" anchor=\"${when (cell.vAlign) { 1 -> "ctr"; 2 -> "b"; else -> "t" }}\"${if (cell.turned == 0) "" else if (cell.turned == 270) " vert=\"vert270\"" else " vert=\"vert\""}>")
-                sb.append(side("lnL", cell.left) + side("lnR", cell.right) + side("lnT", cell.top) + side("lnB", cell.bottom) + (cell.fill?.let(::solid) ?: "<a:noFill/>") + "</a:tcPr></a:tc>")
+                sb.append(side("lnL", cell.left) + side("lnR", cell.right) + side("lnT", cell.top) + side("lnB", cell.bottom) + (cell.paint?.let(::fill) ?: cell.fill?.let(::solid) ?: "<a:noFill/>") + "</a:tcPr></a:tc>")
             }
             sb.append("</a:tr>")
         }

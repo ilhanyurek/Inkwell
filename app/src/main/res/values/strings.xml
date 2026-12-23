@@ -949,4 +949,5 @@
     <string name="archive_no_space">There is not enough free space on the device to unpack this file.</string>
     <string name="book_protected">This book is copy-protected. It can only be read in the app of the shop it comes from.</string>
     <string name="book_back">Back to where you were</string>
+    <string name="legacy_banner_odp">OpenDocument presentation (.odp). Saving creates a .pptx copy.</string>
 </resources>

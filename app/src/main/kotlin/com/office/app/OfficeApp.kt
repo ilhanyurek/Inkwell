@@ -30,6 +30,7 @@ class OfficeApp : Application() {
         com.office.app.ui.pdf.MarkFonts.loader = { bold ->
             androidx.core.content.res.ResourcesCompat.getFont(this, if (bold) R.font.figtree_bold else R.font.figtree_regular)
         }
+        com.office.core.drawing.PictureSize.tone = com.office.app.ui.slides.SlidePictures::tone
         container = AppContainer(this)
     }
 }

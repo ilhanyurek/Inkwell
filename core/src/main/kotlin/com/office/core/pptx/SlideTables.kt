@@ -7,6 +7,7 @@ import com.office.core.docx.LayoutItem
 import com.office.core.docx.LayoutRow
 import com.office.core.docx.LayoutRun
 import com.office.core.docx.TableLayout
+import com.office.core.drawing.Fill
 import com.office.core.drawing.LookReader
 import com.office.core.drawing.Palette
 import com.office.core.drawing.yes
@@ -22,6 +23,7 @@ fun SlideParagraph.item(): LayoutItem.Para = LayoutItem.Para(
     emptySizePt = runs.firstOrNull()?.sizePt ?: 18f,
     label = marker?.let { LayoutRun(it.text + "\t", it.look()) },
     look = look,
+    numbering = numbering, number = number, startsList = startsList,
 )
 
 fun SlideRun.look() = RunLook(
@@ -34,7 +36,7 @@ internal class TableReader(private val looks: LookReader, private val text: Text
 
     private class Side(val line: BorderLine?, /** The cell itself says so, not the style of the table. */ val own: Boolean)
 
-    private class Cell(val col: Int, val span: Int, val rows: Int, val el: XmlElement, val sides: Array<Side?>, val fill: Long?)
+    private class Cell(val col: Int, val span: Int, val rows: Int, val el: XmlElement, val sides: Array<Side?>, val fill: Long?, val paint: Fill?)
 
     fun table(tbl: XmlElement): TableLayout {
         val pr = tbl.child("tblPr")
@@ -96,7 +98,7 @@ internal class TableReader(private val looks: LookReader, private val text: Text
                     val s = part.child("tcStyle")
                     looks.fill(s?.child("fill")) ?: looks.styleFill(s)
                 }
-                val cell = Cell(c, span, down, tc, sides, (fill?.main?.let { Palette.over(it, behind) } ?: behind)?.takeIf { it ushr 24 != 0L })
+                val cell = Cell(c, span, down, tc, sides, (fill?.main?.let { Palette.over(it, behind) } ?: behind)?.takeIf { it ushr 24 != 0L }, fill?.takeIf { it is Fill.Gradient || it is Fill.Image || it is Fill.Pattern })
                 row += cell
                 for (rr in r until r + down) for (cc in c until c + span) grid[rr to cc] = cell
             }
@@ -123,7 +125,7 @@ internal class TableReader(private val looks: LookReader, private val text: Text
                         vAlign = when (tcPr?.attr("anchor")) { "ctr" -> 1; "b" -> 2; else -> 0 },
                         items = text.paragraphs(cell.el.child("txBody"), textStyles(cell, parts(r, cell.col, r + cell.rows - 1, cell.col + cell.span - 1).map { it.first })).map { it.item() },
                         padding = CellPadding(margin("marL", 7.2f), margin("marT", 3.6f), margin("marR", 7.2f), margin("marB", 3.6f)),
-                        turned = when (tcPr?.attr("vert")) { null, "horz" -> 0; "vert270" -> 270; else -> 90 },
+                        turned = when (tcPr?.attr("vert")) { null, "horz" -> 0; "vert270" -> 270; else -> 90 }, paint = cell.paint,
                     )
                 },
             )

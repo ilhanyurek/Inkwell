@@ -11,6 +11,7 @@ import com.office.app.R
 import com.office.app.data.Draft
 import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
+import com.office.app.ui.common.Pictures
 import com.office.app.ui.common.startLoading
 import com.office.core.FileKind
 import com.office.core.doc.EncryptedFileException
@@ -68,12 +69,10 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
     /** Changes are made one after another, each to what the one before it left. */
     private val edits = Mutex()
 
-    /** PowerPoint 97-2003 files are converted on open; saving writes a .pptx copy. */
+    /** Files of PowerPoint 97-2003 and OpenDocument presentations are converted on open; saving writes a .pptx copy. */
     var isLegacy by mutableStateOf(false)
         private set
-
-    /** OpenDocument presentations are shown but not edited. */
-    var readOnly by mutableStateOf(false)
+    var isOdf by mutableStateOf(false)
         private set
 
     /** Keeps an unsaved copy in app storage a few seconds after each change. */
@@ -99,7 +98,7 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
     var recoverableDraft by mutableStateOf<Draft?>(null)
         private set
 
-    private class Opened(val pkg: ZipPackage, val slides: Presentation, val legacy: Boolean = false, val readOnly: Boolean = false)
+    private class Opened(val pkg: ZipPackage, val slides: Presentation, val legacy: Boolean = false, val odf: Boolean = false)
 
     init {
         startLoading {
@@ -109,7 +108,7 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
             }.onSuccess {
                 pkg = it.pkg
                 isLegacy = it.legacy
-                readOnly = it.readOnly
+                isOdf = it.odf
                 recoverableDraft = container.drafts.get(autosaver.key)
                 presentation = it.slides
             }.onFailure {
@@ -119,12 +118,14 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
     }
 
     private fun open(bytes: ByteArray): Opened {
-        if (Cfb.isCfb(bytes)) {
-            val p = ZipPackage.read(PptxSlides.fromPresentation(PptReader.read(bytes)))
-            return Opened(p, PptxReader.read(p), legacy = true)
-        }
+        if (Cfb.isCfb(bytes)) return converted(PptReader.read(bytes), odf = false)
         val p = ZipPackage.read(bytes)
-        return if (Odf.isOdf(p)) Opened(p, OdpReader.read(p), readOnly = true) else Opened(p, PptxReader.read(p))
+        return if (Odf.isOdf(p)) converted(OdpReader.read(p), odf = true) else Opened(p, PptxReader.read(p))
+    }
+
+    private fun converted(read: Presentation, odf: Boolean): Opened {
+        val p = PptxSlides.toPackage(read, Pictures::forOffice)
+        return Opened(p, PptxReader.read(p), legacy = true, odf = odf)
     }
 
     // --- editing --------------------------------------------------------------------------------
@@ -210,8 +211,7 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
 
     /** The file as it is to be written under [name], whose ending says what kind of presentation it has to be. */
     private suspend fun bytes(p: ZipPackage, name: String): ByteArray = withContext(Dispatchers.Default) {
-        val fitted = if (readOnly) p else PptxSlides.fitted(p, name.substringAfterLast('.', ""))
-        ByteArrayOutputStream().also { write(fitted, it) }.toByteArray()
+        ByteArrayOutputStream().also { write(PptxSlides.fitted(p, name.substringAfterLast('.', "")), it) }.toByteArray()
     }
 
     /** What was changed while the file was being written is still to be saved. */
@@ -224,6 +224,9 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
     val suggestedName: String get() = if (isLegacy) fileName.substringBeforeLast('.') + ".pptx" else fileName
 
     val mimeType: String get() = FileKind.mimeOf(suggestedName) ?: FileKind.PRESENTATION.primaryMime
+
+    /** The type of what is handed over: of the file itself as long as nothing is changed, then of the copy. */
+    val sharedType: String get() = if (dirty) mimeType else FileKind.mimeOf(fileName) ?: mimeType
 
     fun save(target: Uri = uri, onDone: (Throwable?) -> Unit) {
         viewModelScope.launch {

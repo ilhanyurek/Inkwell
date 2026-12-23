@@ -340,9 +340,9 @@ fun DocumentEditorScreen(
                                 }
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
+                                handOver { shareUri(context, it, vm.sharedType, context.getString(R.string.action_share)) }
                             })
-                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.sharedType) } }
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_document_info)) }, onClick = { menuOpen = false; showStats = true })
                         }
                     }

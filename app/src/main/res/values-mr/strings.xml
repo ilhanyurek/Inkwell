@@ -910,6 +910,7 @@
     <string name="archive_no_space">ही फाइल काढण्यासाठी डिव्हाइसवर पुरेशी मोकळी जागा नाही.</string>
     <string name="book_protected">हे पुस्तक कॉपी-संरक्षित आहे. ते फक्त ज्या दुकानातून घेतले त्याच्या अ‍ॅपमध्ये वाचता येते.</string>
     <string name="book_back">तुम्ही होता तिथे परत जा</string>
+    <string name="legacy_banner_odp">OpenDocument सादरीकरण (.odp). सेव्ह केल्यावर .pptx प्रत तयार होते.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

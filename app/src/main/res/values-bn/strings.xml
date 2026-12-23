@@ -910,6 +910,7 @@
     <string name="archive_no_space">ফাইলটি বের করার মতো যথেষ্ট খালি জায়গা ডিভাইসে নেই।</string>
     <string name="book_protected">এই বইটি কপি-সুরক্ষিত। যে দোকান থেকে কেনা, কেবল তাদের অ্যাপেই পড়া যায়।</string>
     <string name="book_back">আগের জায়গায় ফিরুন</string>
+    <string name="legacy_banner_odp">OpenDocument প্রেজেন্টেশন (.odp)। সেভ করলে একটি .pptx কপি তৈরি হয়।</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

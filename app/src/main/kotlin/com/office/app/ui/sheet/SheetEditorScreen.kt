@@ -268,9 +268,9 @@ fun SheetEditorScreen(
                                 }
                             })
                             DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
-                                handOver { shareUri(context, it, vm.mimeType, context.getString(R.string.action_share)) }
+                                handOver { shareUri(context, it, vm.sharedType, context.getString(R.string.action_share)) }
                             })
-                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.mimeType) } }
+                            DriveMenuItem { handOver { saveToDrive(context, listOf(it), vm.sharedType) } }
                         }
                     }
                     com.office.app.ui.tabs.OpenFilesButton()

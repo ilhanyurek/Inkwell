@@ -910,6 +910,7 @@
     <string name="archive_no_space">इस फ़ाइल को निकालने के लिए डिवाइस में पर्याप्त खाली जगह नहीं है।</string>
     <string name="book_protected">यह किताब कॉपी से सुरक्षित है। इसे केवल उसी स्टोर के ऐप में पढ़ा जा सकता है जहाँ से यह ली गई है।</string>
     <string name="book_back">जहाँ आप थे, वहाँ वापस जाएँ</string>
+    <string name="legacy_banner_odp">OpenDocument प्रेज़ेंटेशन (.odp)। सेव करने पर .pptx कॉपी बनती है।</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

@@ -582,6 +582,9 @@ class DocumentEditorViewModel(
 
     val mimeType: String get() = FileKind.mimeOf(fileName.orEmpty())?.takeIf { !isLegacy } ?: if (isOdf) Odf.ODT_MIME else if (isRtf) Rtf.MIME else kind.primaryMime
 
+    /** The type of what is handed over: of the file itself as long as nothing is changed, then of the copy. */
+    val sharedType: String get() = if (dirty || uri == null) mimeType else FileKind.mimeOf(fileName.orEmpty()) ?: mimeType
+
     fun suggestedName(base: String): String {
         val stem = fileName?.substringBeforeLast('.') ?: base
         return "$stem.${if (isOdf) "odt" else if (isRtf) "rtf" else kind.primaryExtension}"

@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import com.office.app.export.Typesetter
+import com.office.core.docx.LayoutCell
 import com.office.core.docx.LayoutItem
 import com.office.core.drawing.Fill
 import com.office.core.drawing.Shade
@@ -61,6 +62,14 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
                 is SlideShape.Chart -> ChartPainter(this, paints).draw(c, s.chart, w, h)
             }
         }
+        c.restore()
+    }
+
+    override fun ground(c: Canvas, cell: LayoutCell, left: Float, top: Float, right: Float, bottom: Float) {
+        val paint = cell.paint ?: return super.ground(c, cell, left, top, right, bottom)
+        c.save()
+        c.translate(left, top)
+        paints.fill(c, rectangle(right - left, bottom - top), paint, right - left, bottom - top)
         c.restore()
     }
 

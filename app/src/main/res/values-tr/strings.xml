@@ -948,4 +948,5 @@
     <string name="archive_no_space">Bu dosyayı arşivden çıkarmak için cihazda yeterli boş yer yok.</string>
     <string name="book_protected">Bu kitap kopya korumalı. Yalnızca satın alındığı mağazanın uygulamasında okunabilir.</string>
     <string name="book_back">Kaldığınız yere dön</string>
+    <string name="legacy_banner_odp">OpenDocument sunumu (.odp). Kaydedince .pptx kopyası oluşturulur.</string>
 </resources>

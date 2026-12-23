@@ -18,7 +18,7 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 | **EPUB** | ✓ Reader with contents, text size, sepia and night pages; remembers your place | | |
 | **ZIP** | ✓ Browse folders and open the documents inside | | Save a copy of any file |
 | **DOC / XLS** | ✓ Word and Excel 97-2003 files: text, formatting, headings, lists, tables, sheets and values | Same editors as DOCX and XLSX | DOCX, XLSX (a new copy), PDF |
-| **ODT / ODS / ODP** | ✓ | Same editors as DOCX and XLSX; ODP is view only | ODT, ODS, PDF |
+| **ODT / ODS / ODP** | ✓ | Same editors as DOCX, XLSX and PPTX; ODP is saved as PPTX | ODT, ODS, PPTX, PDF |
 
 - **Notes tab** for handwriting with a pen or a finger: five pens, marker, eraser, shapes, lasso, text and pictures in any colour; the hand can rest on the screen while you write; line smoothing and clean shapes; lined, squared, dotted and other papers; folders, search, trash, backup and PDF export.
 - **Write on a PDF** with the same pens. The ink is saved in the file as real annotations.

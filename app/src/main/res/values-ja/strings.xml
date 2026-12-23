@@ -910,6 +910,7 @@
     <string name="archive_no_space">このファイルを取り出すための空き容量が端末に足りません。</string>
     <string name="book_protected">この本はコピー保護されています。購入したストアのアプリでのみ読めます。</string>
     <string name="book_back">元の場所に戻る</string>
+    <string name="legacy_banner_odp">OpenDocument プレゼンテーション（.odp）です。保存すると .pptx のコピーが作成されます。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

@@ -1,5 +1,6 @@
 package com.office.core.docx
 
+import com.office.core.drawing.Fill
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
 import com.office.core.text.Embed
@@ -45,6 +46,8 @@ sealed class LayoutItem {
         val label: LayoutRun? = null,
         /** Everything the file says about the paragraph; the lengths above are those the screen uses. */
         val look: ParaLook = ParaLook(),
+        /** How a slide counts it, such as "arabicPeriod", its number, and whether the list begins here. */
+        val numbering: String? = null, val number: Int = 0, val startsList: Boolean = false,
     ) : LayoutItem() {
         val text: String get() = runs.joinToString("") { it.text }
     }
@@ -90,6 +93,8 @@ data class LayoutCell(
     val padding: CellPadding = CellPadding(),
     /** Which way the text runs: 0 across, 90 downwards, 270 upwards. */
     val turned: Int = 0,
+    /** What it is painted with when that is more than the colour [fill]; only tables on slides have this. */
+    val paint: Fill? = null,
 ) {
     val text: String get() = items.joinToString("\n") { item ->
         when (item) {

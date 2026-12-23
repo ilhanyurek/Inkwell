@@ -910,6 +910,7 @@
     <string name="archive_no_space">Kulang ang libreng espasyo sa device para ilabas ang file na ito.</string>
     <string name="book_protected">May proteksiyon laban sa pagkopya ang aklat na ito. Mababasa lang ito sa app ng tindahang pinagmulan nito.</string>
     <string name="book_back">Bumalik sa dating puwesto</string>
+    <string name="legacy_banner_odp">OpenDocument na presentation (.odp). Gagawa ng kopyang .pptx kapag nag-save.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

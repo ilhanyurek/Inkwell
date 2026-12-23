@@ -910,6 +910,7 @@
     <string name="archive_no_space">Não há espaço livre suficiente no dispositivo para extrair este arquivo.</string>
     <string name="book_protected">Este livro é protegido contra cópia. Ele só pode ser lido no aplicativo da loja de onde veio.</string>
     <string name="book_back">Voltar para onde você estava</string>
+    <string name="legacy_banner_odp">Apresentação OpenDocument (.odp). Ao salvar, é criada uma cópia .pptx.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

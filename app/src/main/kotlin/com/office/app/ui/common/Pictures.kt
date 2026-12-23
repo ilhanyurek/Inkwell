@@ -7,7 +7,9 @@ import android.graphics.Matrix
 import android.media.ExifInterface
 import android.os.Build
 import com.office.core.docx.PictureView
+import com.office.core.image.PictureKind
 import com.office.core.image.Tiff
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 
 /** Decodes pictures from documents: whatever Android can read, plus TIFF and the metafiles of Windows, which it cannot. */
@@ -71,6 +73,15 @@ object Pictures {
 
     /** True when [bytes] is a picture only our own decoder can read. */
     fun needsConversion(bytes: ByteArray): Boolean = Tiff.isTiff(bytes) || Metafile.isOne(bytes)
+
+    /** [bytes] as a PNG when they are a picture that Office cannot show, such as the drawings of LibreOffice; null for all that it can. */
+    fun forOffice(bytes: ByteArray): ByteArray? {
+        if (PictureKind.of(bytes).common) return null
+        // Drawings have no dots of their own, so they get as many as a printer needs.
+        val side = Metafile.size(bytes)?.let { (w, h) -> (maxOf(w, h) / 72f * 220f).toInt().coerceIn(200, 2400) } ?: 4000
+        val picture = decode(bytes, side) ?: return null
+        return ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray().also { picture.recycle() }
+    }
 
     /** As much of a damaged picture as can still be read. */
     private fun damaged(bytes: ByteArray, sample: Int): Bitmap? {

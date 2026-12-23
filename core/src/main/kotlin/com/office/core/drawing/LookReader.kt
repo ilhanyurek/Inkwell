@@ -76,17 +76,17 @@ internal class LookReader(val palette: Palette, private val picture: (String) ->
     /** What a file says about a line; null where it says nothing. */
     class Line(
         val width: Float? = null, val fill: Fill? = null, val dash: String? = null, val round: Boolean? = null, val miter: Boolean? = null,
-        val start: Tip? = null, val end: Tip? = null, private val startSaid: Boolean = false, private val endSaid: Boolean = false,
+        val start: Tip? = null, val end: Tip? = null, private val startSaid: Boolean = false, private val endSaid: Boolean = false, private val pattern: List<Float> = emptyList(),
     ) {
         fun over(b: Line?) = if (b == null) this else Line(
             width ?: b.width, fill ?: b.fill, dash ?: b.dash, round ?: b.round, miter ?: b.miter,
-            if (startSaid) start else b.start, if (endSaid) end else b.end, startSaid || b.startSaid, endSaid || b.endSaid,
+            if (startSaid) start else b.start, if (endSaid) end else b.end, startSaid || b.startSaid, endSaid || b.endSaid, if (dash != null) pattern else b.pattern,
         )
 
         fun stroke(): Stroke? {
             val color = fill?.main ?: return null
             if (color ushr 24 == 0L) return null
-            return Stroke(width ?: 0.75f, color, dash?.takeIf { it != "solid" }, round == true, miter == true, start, end)
+            return Stroke(width ?: 0.75f, color, dash?.takeIf { it != "solid" }, round == true, miter == true, start, end, pattern)
         }
     }
 
@@ -94,11 +94,12 @@ internal class LookReader(val palette: Palette, private val picture: (String) ->
         if (ln == null) return null
         val head = ln.child("headEnd")
         val tail = ln.child("tailEnd")
+        val own = ln.child("custDash")?.children("ds").orEmpty().flatMap { ds -> listOf("d", "sp").map { n -> ds.attr(n)?.let { v -> if (v.endsWith("%")) v.dropLast(1).toFloatOrNull()?.div(100) else v.toFloatOrNull()?.div(100000) } ?: 1f } }
         val dash = ln.child("prstDash")?.attr("val") ?: ln.child("custDash")?.let { "dash" }
         return Line(
             ln.attr("w")?.toFloatOrNull()?.div(EMU_PER_POINT), fill(ln), dash,
             ln.attr("cap")?.let { it == "rnd" }, if (ln.child("miter") != null) true else if (ln.child("round") != null || ln.child("bevel") != null) false else null,
-            tip(head), tip(tail), head != null, tail != null,
+            tip(head), tip(tail), head != null, tail != null, own,
         )
     }
 
