@@ -826,8 +826,8 @@ class PdfViewerViewModel(
     }
 
     /** Replaces a paragraph's text on the page (the old glyphs are removed, not covered). */
-    fun replaceBlock(block: PdfTextBlock, text: String, style: PdfTextStyle, background: Int, onError: (Throwable) -> Unit) =
-        modify({ PdfText.replace(it, block, text, style, background) }, onError)
+    fun replaceBlock(block: PdfTextBlock, text: String, origins: IntArray, style: PdfTextStyle, background: Int, onError: (Throwable) -> Unit) =
+        modify({ PdfText.replace(it, block, text, style, background, origins) }, onError)
 
     /**
      * Reads what the file holds besides its pages, and has the pages drawn as they are with it: always when they were

@@ -464,7 +464,7 @@ internal object PdfForms {
     }
 
     /** Scripts whose letters change with their neighbours, or run from right to left. */
-    private fun shaped(text: String): Boolean = text.any { c ->
+    fun shaped(text: String): Boolean = text.any { c ->
         when (Character.UnicodeBlock.of(c)) {
             null -> false
             else -> Character.getDirectionality(c).let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } ||

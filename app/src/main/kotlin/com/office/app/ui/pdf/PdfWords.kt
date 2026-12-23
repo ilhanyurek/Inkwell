@@ -2,6 +2,7 @@ package com.office.app.ui.pdf
 
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.text.Normalizer
@@ -23,7 +24,8 @@ internal object PdfWords {
     /** The words of page [index]. */
     fun of(doc: PDDocument, index: Int): List<PdfWord> {
         val page = doc.getPage(index)
-        val lines = lines(doc, page, index).let { if (outOfOrder(it)) sorted(it) else it }
+        val width = if (page.rotation % 180 != 0) page.cropBox.height else page.cropBox.width
+        val lines = lines(doc, page, index).let { if (outOfOrder(it, width)) sorted(it) else it }
         val out = ArrayList<PdfWord>()
         lines.forEachIndexed { n, line -> line.inReadingOrder().mapTo(out) { it.on(n) } }
         return out
@@ -36,7 +38,7 @@ internal object PdfWords {
         /** How far the baseline of [o] is from this one, down the page for upright text. */
         fun below(o: Piece): Float = (o.y - y) * dx - (o.x - x) * dy
         val upright get() = dx > 0.98f
-        val rtl get() = text.any { Character.getDirectionality(it).let { d -> d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } }
+        val rtl get() = text.any(::isRtl)
     }
 
     private class Line(val pieces: List<Piece>) {
@@ -74,7 +76,7 @@ internal object PdfWords {
             PdfTools.fromUser(page, x + page.cropBox.lowerLeftX, y + page.cropBox.lowerLeftY).let { PagePoint(it.x * shownWidth, it.y * shownHeight) }
 
         fun piece(glyphs: List<TextPosition>): Piece? {
-            val text = glyphs.joinToString("") { it.unicode.orEmpty() }.let(::readable).ifEmpty { return null }
+            val text = readable(glyphs.joinToString("") { seen(it.unicode.orEmpty(), it.font) }).ifEmpty { return null }
             val m = glyphs.first().textMatrix
             val along = hypot(m.scaleX, m.shearY).takeIf { it > 0f } ?: return null
             val ux = m.scaleX / along
@@ -129,10 +131,24 @@ internal object PdfWords {
         return lines
     }
 
-    /** Ligatures and the joined shapes of Arabic letters as plain letters, and right-to-left words the way they are spelled. */
-    private fun readable(s: String): String {
+    fun isRtl(c: Char): Boolean = Character.getDirectionality(c).let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+
+    /** The name of the fonts [PdfTextWriter] makes, whose glyphs are whole words. */
+    const val DRAWN = "InkwellWords"
+
+    /**
+     * The letters one glyph stands for as they are seen, from left to right. For glyphs of two or three letters the file
+     * has them the way they are spelled, but not for the words of a [DRAWN] font.
+     */
+    fun seen(s: String, font: PDFont? = null): String = if (s.any(::isRtl) && font?.name != DRAWN) readable(s) else s
+
+    /**
+     * What is [seen] from left to right as it is spelled: right-to-left words turned round, ligatures and the joined
+     * shapes of Arabic letters as plain letters.
+     */
+    fun readable(s: String): String {
         val plain = if (s.any { it in '\uFB00'..'\uFDFF' || it in '\uFE70'..'\uFEFE' }) Normalizer.normalize(s, Normalizer.Form.NFKC) else s
-        if (plain.none { Character.getDirectionality(it).let { d -> d == Character.DIRECTIONALITY_RIGHT_TO_LEFT || d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } }) return plain
+        if (plain.none(::isRtl)) return plain
         // Letters lie from left to right; numbers inside the word keep that order.
         val bidi = java.text.Bidi(plain, java.text.Bidi.DIRECTION_RIGHT_TO_LEFT)
         val runs = (0 until bidi.runCount).map { i -> plain.substring(bidi.getRunStart(i), bidi.getRunLimit(i)) to (bidi.getRunLevel(i) % 2 == 1) }
@@ -144,25 +160,25 @@ internal object PdfWords {
 
     /**
      * The file has the text in reading order, column by column, unless a line jumps back up the page without starting
-     * another column: a heading written last, or what was filled into a form.
+     * another column: a heading written last, what was filled into a form, or a table written column by column. [width]
+     * is that of the page.
      */
-    private fun outOfOrder(lines: List<Line>): Boolean {
+    private fun outOfOrder(lines: List<Line>, width: Float): Boolean {
         val upright = lines.filter { it.first.upright }
-        var jumps = false
-        var from = 0
-        for (i in 1 until upright.size) {
+        val starts = listOf(0) + (1 until upright.size).filter { i ->
             val a = upright[i - 1]
             val b = upright[i]
-            if (a.first.below(b.first) > -1.5f * max(a.height, b.height)) continue
-            val column = upright.subList(from, i)
-            val left = column.minOf { it.left }
-            val right = column.maxOf { it.right }
-            val beside = b.left > (left + right) / 2 || b.right < (left + right) / 2
-            if (beside && column.size >= 3 && i + 2 < upright.size) return false
-            jumps = true
-            from = i
+            a.first.below(b.first) <= -1.5f * max(a.height, b.height)
         }
-        return jumps
+        val columns = starts.mapIndexed { i, from -> upright.subList(from, starts.getOrElse(i + 1) { upright.size }) }
+        return columns.size > 1 && columns.zipWithNext().none { (a, b) ->
+            val middle = (a.minOf { it.left } + a.maxOf { it.right }) / 2
+            val beside = b.first().left > middle || b.first().right < middle
+            // Short lines at the same heights are the cells of rows.
+            val rows = (a + b).all { (it.right - it.left) * width < 22 * it.height } &&
+                b.count { l -> a.any { abs(it.first.below(l.first)) < 0.3f * l.height } } * 5 >= b.size * 4
+            beside && a.size >= 3 && b.size >= 3 && !rows
+        }
     }
 
     /** From top to bottom, and in the direction of the script along each row. Text that is not upright comes last. */
@@ -203,7 +219,7 @@ internal class RunningText(private val words: List<PdfWord>) {
             val to = min(range.last + 1 - starts[i], w.text.length)
             if (from >= to) continue
             // Letters are not equally wide, but this is close enough to see which are meant.
-            val rtl = Character.getDirectionality(w.text.first()).let { it == Character.DIRECTIONALITY_RIGHT_TO_LEFT || it == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC }
+            val rtl = PdfWords.isRtl(w.text.first())
             val a = from / w.text.length.toFloat()
             val b = to / w.text.length.toFloat()
             val left = w.left + (w.right - w.left) * if (rtl) 1 - b else a

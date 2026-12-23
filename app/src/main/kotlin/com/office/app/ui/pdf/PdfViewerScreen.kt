@@ -24,13 +24,19 @@ import androidx.compose.material.icons.filled.TextIncrease
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextIndent
 import com.office.app.ui.design.PillChip
 import android.graphics.Bitmap
 import android.net.Uri
@@ -68,6 +74,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -116,6 +123,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.BlendMode
@@ -173,9 +182,15 @@ import kotlin.math.roundToInt
 
 private enum class Tool { VIEW, ANNOTATE, EDIT_TEXT, REDACT }
 
-/** A paragraph being edited on the page: its new text and look, and the page colour behind it. */
-private data class BlockEdit(val block: PdfTextBlock, val text: TextFieldValue, val style: PdfTextStyle, val background: Int) {
+/**
+ * A paragraph being edited on the page: its new text and look, and the page colour behind it. [origins] tells for each
+ * letter which one of the page it was or looks like.
+ */
+private class BlockEdit(val block: PdfTextBlock, val text: TextFieldValue, val style: PdfTextStyle, val background: Int, val origins: IntArray = block.origins()) {
     val changed: Boolean get() = text.text != block.text || style != block.style
+
+    fun typed(value: TextFieldValue) = BlockEdit(block, value, style, background, PdfTextBlock.follow(text.text, value.text, origins))
+    fun styled(to: PdfTextStyle) = BlockEdit(block, text, to, background, origins)
 }
 
 /** Where a signature or [stamp] is about to be placed: page, centre and width as a fraction of the page width. */
@@ -335,7 +350,7 @@ fun PdfViewerScreen(
         val e = editing ?: return
         editing = null
         if (!e.changed) return
-        vm.replaceBlock(e.block, e.text.text, e.style, e.background) { toast(context, failedMsg); if (editing == null) editing = e }
+        vm.replaceBlock(e.block, e.text.text, e.origins, e.style, e.background) { toast(context, failedMsg); if (editing == null) editing = e }
     }
     // Also when the screen is turned or the app is left, which may be for good.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { applyEdit(); vm.flushDraft() }
@@ -550,7 +565,7 @@ fun PdfViewerScreen(
             when {
                 edit != null -> EditTextBar(
                     style = edit.style,
-                    onStyle = { editing = edit.copy(style = it) },
+                    onStyle = { editing = edit.styled(it) },
                     onCancel = { editing = null },
                     onDone = ::applyEdit,
                 )
@@ -711,7 +726,7 @@ fun PdfViewerScreen(
                                         applyEdit()
                                         editing = BlockEdit(block, TextFieldValue(block.text, TextRange(cursor)), block.style, background)
                                     },
-                                    onEditText = { v -> editing = editing?.copy(text = v) },
+                                    onEditText = { v -> editing = editing?.typed(v) },
                                     onEditOutside = ::applyEdit,
                                     onNoText = { toast(context, noTextMsg) },
                                     onDoubleTap = { pt ->
@@ -1040,11 +1055,12 @@ private fun PdfPage(
                             val pt = PagePoint(p.x / size.width, p.y / size.height)
                             val list = blocks
                             val slack = 0.006f
-                            val hit = list?.firstOrNull { b ->
+                            // The smallest one, where one paragraph reaches into another.
+                            val hit = list?.filter { b ->
                                 pt.x in (b.left - slack)..(b.right + slack) && pt.y in (b.top - slack)..(b.bottom + slack)
-                            }
+                            }?.minByOrNull { (it.right - it.left) * (it.bottom - it.top) }
                             when {
-                                hit != null -> onEditBlock(hit, pageColor(bitmap, hit), cursorAt(hit, pt))
+                                hit != null -> onEditBlock(hit, pageColor(bitmap, hit), cursorAt(hit, pt, size, pw / size.width.toFloat()))
                                 editing != null -> onEditOutside()
                                 list != null && list.isEmpty() -> onNoText()
                             }
@@ -1701,17 +1717,16 @@ private fun pageColor(bitmap: Bitmap?, block: PdfTextBlock): Int {
     return (median(16) shl 16) or (median(8) shl 8) or median(0)
 }
 
-/** Roughly where in [block]'s text a tap at [pt] landed, snapped to the end of that word. */
-private fun cursorAt(block: PdfTextBlock, pt: PagePoint): Int {
-    val text = block.text
-    if (text.isEmpty()) return 0
-    val lines = block.lineCount.coerceAtLeast(1)
-    val fy = ((pt.y - block.top) / (block.bottom - block.top).coerceAtLeast(1e-4f)).coerceIn(0f, 0.999f)
-    val fx = ((pt.x - block.left) / (block.right - block.left).coerceAtLeast(1e-4f)).coerceIn(0f, 1f)
-    val perLine = text.length / lines.toFloat()
-    var at = ((fy * lines).toInt() * perLine + fx * perLine).toInt().coerceIn(0, text.length)
-    while (at < text.length && !text[at].isWhitespace()) at++
-    return at
+/** Where in [block]'s text a tap at [pt] landed, on a page of [size] pixels with [points] to the pixel. */
+private fun cursorAt(block: PdfTextBlock, pt: PagePoint, size: androidx.compose.ui.unit.IntSize, points: Float): Int {
+    val x = (pt.x - block.corner.x) * size.width * points
+    val y = (pt.y - block.corner.y) * size.height * points
+    return when (block.turn) {
+        90 -> block.cursorAt(y, -x)
+        180 -> block.cursorAt(-x, -y)
+        270 -> block.cursorAt(-y, x)
+        else -> block.cursorAt(x, y)
+    }
 }
 
 private fun pdfFamily(family: Int) = when (family) {
@@ -1732,11 +1747,34 @@ private fun BlockEditor(edit: BlockEdit, pageWidthPt: Float, onText: (TextFieldV
         val pxPerPt = wPx / pageWidthPt
         val b = edit.block
         val style = edit.style
-        // A single line may grow to the right margin that mirrors its left one, as it will in the file.
-        val widthFrac = if (b.lineCount > 1) b.right - b.left else maxOf(b.right - b.left, 1f - 2 * b.left)
-        val spacingPt = if (b.lineCount > 1) b.lineSpacing else style.sizePt * 1.2f
+        val spacingPt = if (b.lineCount > 1) b.lineSpacing * style.sizePt / b.style.sizePt else style.sizePt * 1.2f
         val bg = Color(0xFF000000 or edit.background.toLong())
         val ink = Color(0xFF000000 or style.rgb.toLong())
+        // A single line may grow away from the side it is aligned to, as it will in the file.
+        val start = when (style.align) { 1 -> (b.x1 - b.x0 - b.room) / 2; 2 -> b.x1 - b.x0 - b.room; else -> 0f }
+        // What is bold or coloured in the paragraph is seen so while the rest is changed.
+        val looks = VisualTransformation { typed ->
+            val shown = buildAnnotatedString {
+                append(typed)
+                var from = 0
+                val all = b.looks(edit.origins, style)
+                for (i in 1..all.size) if (i == all.size || all[i] != all[from]) {
+                    val look = all[from]
+                    if (look != style && i <= typed.length) addStyle(
+                        SpanStyle(
+                            color = Color(0xFF000000 or look.rgb.toLong()),
+                            fontSize = with(density) { (look.sizePt * pxPerPt).toSp() },
+                            fontFamily = pdfFamily(look.family),
+                            fontWeight = if (look.bold) FontWeight.Bold else FontWeight.Normal,
+                            fontStyle = if (look.italic) FontStyle.Italic else FontStyle.Normal,
+                        ),
+                        from, i,
+                    )
+                    from = i
+                }
+            }
+            TransformedText(shown, OffsetMapping.Identity)
+        }
         BasicTextField(
             value = edit.text,
             onValueChange = onText,
@@ -1747,12 +1785,22 @@ private fun BlockEditor(edit: BlockEdit, pageWidthPt: Float, onText: (TextFieldV
                 fontFamily = pdfFamily(style.family),
                 fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
                 fontStyle = if (style.italic) FontStyle.Italic else FontStyle.Normal,
-                textAlign = when (style.align) { 1 -> TextAlign.Center; 2 -> TextAlign.End; else -> TextAlign.Start },
+                textAlign = when (style.align) { 1 -> TextAlign.Center; 2 -> TextAlign.Right; 3 -> TextAlign.Justify; else -> TextAlign.Left },
+                textIndent = with(density) { TextIndent((max(b.indent, 0f) * pxPerPt).toSp(), (max(-b.indent, 0f) * pxPerPt).toSp()) },
             ),
+            visualTransformation = looks,
             cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier
-                .offset { androidx.compose.ui.unit.IntOffset((b.left * wPx).toInt() - 3, (b.top * hPx).toInt() - 3) }
-                .width(with(density) { (widthFrac * wPx + 6).toDp() })
+                // Text that runs another way than the page may be longer than the page is wide.
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    rotationZ = b.turn.toFloat()
+                    translationX = b.corner.x * wPx
+                    translationY = b.corner.y * hPx
+                }
+                .offset { androidx.compose.ui.unit.IntOffset((start * pxPerPt).toInt() - 3, -3) }
+                .width(with(density) { (b.room * pxPerPt + 6).toDp() })
                 .background(bg)
                 .border(1.5.dp, MaterialTheme.colorScheme.primary)
                 .padding(1.5.dp)

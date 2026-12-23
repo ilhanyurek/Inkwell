@@ -17,7 +17,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -253,6 +255,52 @@ class PdfViewerTest {
         val p = page(2)
         val y = p.top + p.height * 556f / 600f
         assertTrue("the word at $y can be seen", y > 0 && y < 860f * 3)
+    }
+
+    private fun changed() = until { rule.onAllNodesWithContentDescription(app.getString(R.string.action_save)).fetchSemanticsNodes().isNotEmpty() }
+    private fun text() = PDDocument.load(file).use { PDFTextStripper().getText(it) }
+
+    @Test
+    fun paragraphsAreChangedWhereTheyAre() {
+        open()
+        rule.onNodeWithTag("pdf_tool_edit_text").performScrollTo()
+        click("pdf_tool_edit_text")
+        wait("pdf_block_0_0")
+        touch(0, 118f, 47f)
+        wait("pdf_block_editor")
+        rule.onNodeWithTag("pdf_block_editor").performTextInput(" 2026")
+        // Going on with another paragraph writes the first one; so does saving.
+        touch(0, 42f, 97f)
+        until { rule.onAllNodesWithTag("pdf_block_editor").fetchSemanticsNodes().any { "See the last page" in it.config.toString() } }
+        changed()
+        rule.onNodeWithTag("pdf_block_editor").performTextInput("Please s")
+        save()
+        val after = text()
+        assertTrue(after, "Yearly report 2026" in after && "Please sSee the last page" in after)
+        assertEquals("the old text is gone: $after", 1, after.split("Yearly report").size - 1)
+    }
+
+    @Test
+    fun textOnItsSideIsChangedOnItsSide() {
+        open()
+        rule.onNodeWithTag("pdf_tool_edit_text").performScrollTo()
+        click("pdf_tool_edit_text")
+        rule.onNodeWithTag("pdf_page_0").performTouchInput { down(center); repeat(10) { moveBy(Offset(0f, -130f)) }; advanceEventTime(300); move(); up() }
+        until { there("pdf_block_1_0") }
+        // On this page, 400 points high as it is shown, the text runs downwards at the right.
+        val box = rule.onNodeWithTag("pdf_block_1_0").fetchSemanticsNode().boundsInRoot
+        assertTrue("$box", box.height > box.width * 3)
+        rule.onNodeWithTag("pdf_page_1").performTouchInput { click(box.center - seen(1)) }
+        wait("pdf_block_editor")
+        rule.onNodeWithTag("pdf_block_editor").performTextReplacement("The budget shrinks")
+        val editor = rule.onNodeWithTag("pdf_block_editor").fetchSemanticsNode().boundsInRoot
+        assertTrue("the editor $editor lies over the text $box", editor.height > editor.width * 3 && editor.overlaps(box) && kotlin.math.abs(editor.right - box.right) < 12f && kotlin.math.abs(editor.top - box.top) < 12f)
+        click("pdf_block_done")
+        changed()
+        save()
+        val blocks = PDDocument.load(file).use { com.office.app.ui.pdf.PdfText.blocks(it, 1) }
+        assertEquals(listOf("The budget shrinks" to 90), blocks.map { it.text to it.turn })
+        assertEquals(40f, blocks[0].x0, 0.5f)
     }
 
     @Test

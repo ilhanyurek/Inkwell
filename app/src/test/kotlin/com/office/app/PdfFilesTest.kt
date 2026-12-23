@@ -1,9 +1,12 @@
 package com.office.app
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.office.app.tools.PdfOps
 import com.office.app.ui.pdf.MarkupKind
 import com.office.app.ui.pdf.PageBox
+import com.office.app.ui.pdf.PagePoint
 import com.office.app.ui.pdf.PdfLock
 import com.office.app.ui.pdf.PdfMarks
 import com.office.app.ui.pdf.PdfTools
@@ -32,6 +35,7 @@ import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOut
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDAcroForm
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDNonTerminalField
 import com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField
+import com.tom_roush.pdfbox.rendering.PDFRenderer
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -228,6 +232,24 @@ class PdfFilesTest {
     }
 
     // --- protection -----------------------------------------------------------------------------------------
+
+    @Test
+    fun signaturesStandUprightWhicheverWayAPageIsTurned() = runBlocking {
+        // Four quarters in four shades, to tell which side is up.
+        val picture = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply {
+            for (x in 0 until 80) for (y in 0 until 40) setPixel(x, y, if (y < 20) (if (x < 40) Color.BLACK else Color.rgb(70, 70, 70)) else if (x < 40) Color.rgb(140, 140, 140) else Color.rgb(210, 210, 210))
+        }
+        for (rotation in listOf(0, 90, 180, 270)) {
+            val f = file("signed_$rotation.pdf")
+            PDDocument().use { doc -> doc.addPage(PDPage(PDRectangle(300f, 400f)).also { it.rotation = rotation }); doc.save(f) }
+            PdfTools.stampImage(f, 0, PagePoint(0.2f, 0.2f), PagePoint(0.6f, 0.4f), picture)
+            val shown = PDDocument.load(f).use { PDFRenderer(it).renderImage(0, 1f) }
+            fun shade(x: Float, y: Float) = Color.green(shown.getPixel((x * shown.width).toInt(), (y * shown.height).toInt()))
+            assertEquals("turned by $rotation", listOf(0, 70, 140, 210), listOf(shade(0.3f, 0.25f), shade(0.5f, 0.25f), shade(0.3f, 0.35f), shade(0.5f, 0.35f)).map { (it + 5) / 10 * 10 })
+            assertEquals("nothing beside it", 255, shade(0.15f, 0.3f))
+            assertEquals("nothing below it", 255, shade(0.4f, 0.45f))
+        }
+    }
 
     @Test
     fun aProtectedFileKeepsBothPasswordsAndWhatTheyAllow() {

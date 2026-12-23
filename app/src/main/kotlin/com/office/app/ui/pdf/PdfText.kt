@@ -1,64 +1,33 @@
 package com.office.app.ui.pdf
 
-import com.tom_roush.pdfbox.contentstream.PDFStreamEngine
-import com.tom_roush.pdfbox.contentstream.operator.DrawObject
-import com.tom_roush.pdfbox.contentstream.operator.Operator
-import com.tom_roush.pdfbox.contentstream.operator.state.Concatenate
-import com.tom_roush.pdfbox.contentstream.operator.state.Restore
-import com.tom_roush.pdfbox.contentstream.operator.state.Save
-import com.tom_roush.pdfbox.contentstream.operator.state.SetGraphicsStateParameters
-import com.tom_roush.pdfbox.contentstream.operator.state.SetMatrix
-import com.tom_roush.pdfbox.contentstream.operator.text.BeginText
-import com.tom_roush.pdfbox.contentstream.operator.text.EndText
-import com.tom_roush.pdfbox.contentstream.operator.text.MoveText
-import com.tom_roush.pdfbox.contentstream.operator.text.MoveTextSetLeading
-import com.tom_roush.pdfbox.contentstream.operator.text.NextLine
-import com.tom_roush.pdfbox.contentstream.operator.text.SetCharSpacing
-import com.tom_roush.pdfbox.contentstream.operator.text.SetFontAndSize
-import com.tom_roush.pdfbox.contentstream.operator.text.SetTextHorizontalScaling
-import com.tom_roush.pdfbox.contentstream.operator.text.SetTextLeading
-import com.tom_roush.pdfbox.contentstream.operator.text.SetTextRenderingMode
-import com.tom_roush.pdfbox.contentstream.operator.text.SetTextRise
-import com.tom_roush.pdfbox.contentstream.operator.text.SetWordSpacing
-import com.tom_roush.pdfbox.contentstream.operator.text.ShowText
-import com.tom_roush.pdfbox.contentstream.operator.text.ShowTextAdjusted
-import com.tom_roush.pdfbox.contentstream.operator.text.ShowTextLine
-import com.tom_roush.pdfbox.contentstream.operator.text.ShowTextLineAndSpace
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingColor
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingColorN
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingColorSpace
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingDeviceCMYKColor
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingDeviceGrayColor
 import com.tom_roush.pdfbox.contentstream.operator.color.SetNonStrokingDeviceRGBColor
-import com.tom_roush.pdfbox.cos.COSArray
-import com.tom_roush.pdfbox.cos.COSBase
-import com.tom_roush.pdfbox.cos.COSFloat
-import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.cos.COSNumber
-import com.tom_roush.pdfbox.cos.COSString
-import com.tom_roush.pdfbox.pdfparser.PDFStreamParser
-import com.tom_roush.pdfbox.pdfwriter.ContentStreamWriter
+import com.tom_roush.pdfbox.contentstream.operator.text.SetTextRenderingMode
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
-import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
-import com.tom_roush.pdfbox.pdmodel.common.PDStream
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDTrueTypeFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
-import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
-import com.tom_roush.pdfbox.pdmodel.font.PDType3CharProc
 import com.tom_roush.pdfbox.pdmodel.font.PDType3Font
-import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import com.tom_roush.pdfbox.util.Matrix
-import com.tom_roush.pdfbox.util.Vector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.File
+import java.text.Normalizer
+import java.util.IdentityHashMap
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** How a paragraph's text is drawn. */
 data class PdfTextStyle(
@@ -67,19 +36,24 @@ data class PdfTextStyle(
     val italic: Boolean,
     /** RGB without alpha. */
     val rgb: Int,
-    /** 0 left, 1 centre, 2 right. */
+    /** 0 left, 1 centre, 2 right, 3 both sides. */
     val align: Int,
     /** 0 sans serif, 1 serif, 2 monospace. */
     val family: Int,
 )
 
+/** Letters of a paragraph that follow each other and look alike. */
+data class PdfTextRun(val length: Int, val style: PdfTextStyle)
+
 /**
  * A paragraph of text on a page, found from the positions of its glyphs. Coordinates without a prefix are PDF
- * user space (points, y up); [left]..[bottom] is the same box normalised like [PagePoint] for drawing on screen.
+ * user space (points, y up) with the page turned by [angle] so that the text is upright; [left]..[bottom] is the same
+ * box normalised like [PagePoint] for drawing on screen.
  */
 data class PdfTextBlock(
     val page: Int,
     val index: Int,
+    /** The lines as running text; a line that was ended on purpose ends with a line break. */
     val text: String,
     val x0: Float,
     val y0: Float,
@@ -88,15 +62,138 @@ data class PdfTextBlock(
     val firstBaseline: Float,
     val lineSpacing: Float,
     val lineCount: Int,
+    /** How most of the text looks. */
     val style: PdfTextStyle,
     val fontName: String,
     val left: Float,
     val top: Float,
     val right: Float,
     val bottom: Float,
+    /** Which way the text runs in the file, in degrees against the clock. */
+    val angle: Int = 0,
+    /** How far the text is turned with the clock on the page as it is shown, and where its own top left corner is. */
+    val turn: Int = 0,
+    val corner: PagePoint = PagePoint(left, top),
+    /** How wide the text may become, in points. */
+    val room: Float = x1 - x0,
+    /** How much further right the first line starts than the others, in points. */
+    val indent: Float = 0f,
+    val runs: List<PdfTextRun> = emptyList(),
+    /** For each letter how far right its middle is from the box's own left side, and its line below the top; in points. */
+    val spots: List<PagePoint> = emptyList(),
 ) {
     operator fun contains(p: PagePoint) = p.x in left..right && p.y in top..bottom
+
+    /**
+     * Where in the text a tap [along] and [down] from the box's own top left corner landed, in points: the nearer end of
+     * the word there, since fingers seldom hit the place between two letters.
+     */
+    fun cursorAt(along: Float, down: Float): Int {
+        val baseline = spots.minByOrNull { abs(it.y - style.sizePt * 0.35f - down) }?.y ?: return text.length
+        val near = spots.indices.filter { abs(spots[it].y - baseline) < style.sizePt * 0.3f }.minByOrNull { abs(spots[it].x - along) } ?: return text.length
+        val after = if (PdfWords.isRtl(text[near])) along < spots[near].x else along > spots[near].x
+        val at = if (after && text[near] != '\n') near + 1 else near
+        if (isWide(text[near])) return at
+        val from = text.substring(0, at).indexOfLast { it.isWhitespace() } + 1
+        val to = text.indexOfAny(charArrayOf(' ', '\n'), at).let { if (it < 0) text.length else it }
+        return if (at - from < to - at) from else to
+    }
+
+    /** For each letter of the text the place of itself, to be kept up to date by [follow]. */
+    fun origins(): IntArray = IntArray(text.length) { it }
+
+    /**
+     * How each letter looks that came from the letters at [origins], after the changes made to the whole paragraph
+     * that lead from its own style to [to].
+     */
+    fun looks(origins: IntArray, to: PdfTextStyle): List<PdfTextStyle> {
+        val old = runs.flatMap { r -> List(r.length) { r.style } }
+        return origins.map { changed(old.getOrElse(it) { style }, to) }
+    }
+
+    private fun changed(look: PdfTextStyle, to: PdfTextStyle) = PdfTextStyle(
+        sizePt = if (style.sizePt > 0f) look.sizePt * to.sizePt / style.sizePt else to.sizePt,
+        bold = if (to.bold == style.bold) look.bold else to.bold,
+        italic = if (to.italic == style.italic) look.italic else to.italic,
+        rgb = if (to.rgb == style.rgb) look.rgb else to.rgb,
+        align = to.align,
+        family = if (to.family == style.family) look.family else to.family,
+    )
+
+    companion object {
+        /**
+         * For each letter of [after] the letter of the first text it comes from, when [origins] says that for [before].
+         * New letters look like the ones they replace, or like the one in front of them.
+         */
+        fun follow(before: String, after: String, origins: IntArray): IntArray {
+            if (before == after) return origins
+            val most = min(before.length, after.length)
+            var head = 0
+            while (head < most && before[head] == after[head]) head++
+            var tail = 0
+            while (tail < most - head && before[before.length - 1 - tail] == after[after.length - 1 - tail]) tail++
+            val beside = if (before.length - tail > head) head else if (head > 0) head - 1 else 0
+            return IntArray(after.length) { i ->
+                val at = if (i < head) i else if (i >= after.length - tail) before.length - (after.length - i) else beside
+                origins.getOrElse(at) { 0 }
+            }
+        }
+    }
 }
+
+/** Chinese, Japanese and the like, whose words are not set apart by spaces. */
+private fun isWide(c: Char): Boolean = c.code in 0x2E80..0x9FFF || c.code in 0xF900..0xFAFF || c.code in 0xFF00..0xFFEF
+
+/** The page turned so that text running at [angle] degrees is upright. */
+internal class TextFrame(val angle: Int) {
+    private val cos = when (angle) { 0 -> 1f; 180 -> -1f; else -> 0f }
+    private val sin = when (angle) { 90 -> 1f; 270 -> -1f; else -> 0f }
+
+    fun x(px: Float, py: Float) = px * cos + py * sin
+    fun y(px: Float, py: Float) = -px * sin + py * cos
+
+    /** A point of the turned page in the coordinates of the page. */
+    fun back(x: Float, y: Float): Pair<Float, Float> = (x * cos - y * sin) to (x * sin + y * cos)
+
+    /** Leads from text that starts at the origin to the place [x], [y]; [slant] leans it to the right. */
+    fun matrix(x: Float, y: Float, slant: Float = 0f): Matrix =
+        back(x, y).let { (e, f) -> Matrix(cos, sin, slant * cos - sin, slant * sin + cos, e, f) }
+
+    companion object {
+        /** The direction of text drawn with [m], or null when it is mirrored or runs at another angle than the page. */
+        fun angleOf(m: Matrix): Int? {
+            if (m.scaleX * m.scaleY - m.shearX * m.shearY <= 0f) return null
+            val degrees = Math.toDegrees(atan2(m.shearY, m.scaleX).toDouble())
+            val quarters = (degrees / 90).roundToInt()
+            return if (abs(degrees - quarters * 90) > 2) null else (quarters + 4) % 4 * 90
+        }
+    }
+}
+
+/** One glyph on the page, in the coordinates of a [TextFrame]. */
+internal class TextGlyph(
+    val text: String,
+    val angle: Int,
+    val x: Float,
+    val baseline: Float,
+    val width: Float,
+    val size: Float,
+    val font: PDFont?,
+    val look: PdfTextStyle,
+    /** Drawn with an outline around it to look bold, and how far it leans to look italic. */
+    val heavy: Boolean = false,
+    val slant: Float = 0f,
+)
+
+/** A paragraph with the glyphs that make it up. */
+internal class TextParagraph(
+    val block: PdfTextBlock,
+    val glyphs: List<TextGlyph>,
+    /** The glyph behind each letter of the text; null for a space that is only a gap. */
+    val letters: List<TextGlyph?>,
+    /** How far each letter is raised above the line it is in. */
+    val rises: List<Float>,
+)
 
 /**
  * Edits the text of a PDF in place: finds paragraphs, removes their glyphs from the page's content (so the
@@ -107,45 +204,120 @@ object PdfText {
     /** The app's own typeface (regular or bold), used when no system font can show the new text. */
     @Volatile var bundledFont: ((bold: Boolean) -> java.io.InputStream)? = null
 
-    private class Glyph(
-        val text: String,
-        val x: Float,
-        val baseline: Float,
-        val width: Float,
-        val size: Float,
-        val font: PDFont?,
-        val rgb: Int,
-    )
-
-    private class Line(val glyphs: MutableList<Glyph>) {
-        val baseline get() = glyphs.first().baseline
-        val size get() = glyphs.maxOf { it.size }
-        val x0 get() = glyphs.minOf { it.x }
-        val x1 get() = glyphs.maxOf { it.x + it.width }
-        fun text(): String {
-            val sb = StringBuilder()
-            var prev: Glyph? = null
-            for (g in glyphs.sortedBy { it.x }) {
-                if (prev != null && g.text != " " && !sb.endsWith(" ")) {
-                    val gap = g.x - (prev.x + prev.width)
-                    if (gap > g.size * 0.18f) sb.append(' ')
-                }
-                sb.append(g.text)
-                prev = g
-            }
-            return sb.toString().replace(Regex(" {2,}"), " ").trim()
-        }
-    }
-
     suspend fun blocks(file: File, pageIndex: Int): List<PdfTextBlock> = withContext(Dispatchers.IO) {
         PdfTools.load(file).use { doc -> blocks(doc, pageIndex) }
     }
 
-    /** The paragraphs of one page, top to bottom. */
-    fun blocks(doc: PDDocument, pageIndex: Int): List<PdfTextBlock> {
+    /** The paragraphs of one page, top to bottom; those that are not upright on the page come last. */
+    fun blocks(doc: PDDocument, pageIndex: Int): List<PdfTextBlock> = find(doc, pageIndex).map { it.block }
+
+    /**
+     * Replaces [block]'s text by [newText] drawn with [style]. [origins] tells which letter each new one comes from, so
+     * that what was bold or coloured in the paragraph stays so. [background] is the page colour around the block, used
+     * only where old glyphs cannot be taken out (they are then covered).
+     */
+    suspend fun replace(file: File, block: PdfTextBlock, newText: String, style: PdfTextStyle, background: Int, origins: IntArray? = null) =
+        PdfTools.edit(file) { doc -> replace(doc, block, newText, style, background, origins) }
+
+    fun replace(doc: PDDocument, block: PdfTextBlock, newText: String, style: PdfTextStyle, background: Int, origins: IntArray? = null) {
+        val all = find(doc, block.page)
+        val paragraph = all.getOrNull(block.index)?.takeIf { it.block.text == block.text }
+            ?: all.firstOrNull { it.block.text == block.text && it.block.angle == block.angle && abs(it.block.x0 - block.x0) < 1f && abs(it.block.y0 - block.y0) < 1f }
+        val from = origins?.takeIf { it.size == newText.length } ?: PdfTextBlock.follow(block.text, newText, block.origins())
+        PdfTextWriter(doc, block, paragraph).replace(newText, from, style, background)
+    }
+
+    // --- finding paragraphs ---------------------------------------------------------------------
+
+    private class Line(val glyphs: MutableList<TextGlyph>) {
+        /** The pieces of text that lie side by side in the row the line is in, itself among them. */
+        var row = listOf(this)
+        /** The sign or number of a list stands in front of it. */
+        var item = false
+        private val seen by lazy { glyphs.filter { it.text.isNotBlank() }.ifEmpty { glyphs } }
+        /** Where most of the glyphs stand; a few may be raised a little. */
+        val baseline by lazy { seen.groupBy { (it.baseline * 10).roundToInt() }.maxByOrNull { it.value.size }!!.value.first().baseline }
+        val size by lazy { seen.maxOf { it.size } }
+        val x0 by lazy { seen.minOf { it.x } }
+        val x1 by lazy { seen.maxOf { it.x + it.width } }
+        val bold by lazy { seen.all { it.look.bold } }
+        val startsBold get() = seen.first().look.bold
+        val endsBold get() = seen.last().look.bold
+
+        private val read: Pair<String, List<TextGlyph?>> by lazy { read() }
+        val text get() = read.first
+        val letters get() = read.second
+        val rtl by lazy { text.count(PdfWords::isRtl) * 2 > text.count { it.isLetter() } }
+        val numeric by lazy { text.any { it.isDigit() } && text.none { it.isLetter() } }
+
+        /** How wide the first word is, or the first sign of a script that is written without spaces. */
+        val firstWord: Float get() {
+            if (isWide(text.first())) return size
+            val end = letters.indexOfFirst { it == null || it.text.isBlank() }
+            return (if (end < 0) x1 else letters.take(end).filterNotNull().maxOfOrNull { it.x + it.width } ?: x1) - x0
+        }
+
+        private fun read(): Pair<String, List<TextGlyph?>> {
+            val sb = StringBuilder()
+            val from = ArrayList<TextGlyph?>()
+            var last: TextGlyph? = null
+            for (g in glyphs.sortedBy { it.x }) {
+                val p = last
+                // The same letter twice in nearly the same place is there to look bold.
+                if (p != null && g.text == p.text && abs(g.x - p.x) < g.width * 0.3f) continue
+                if (p != null && g.text.isNotBlank() && !sb.endsWith(" ") && g.x - (p.x + p.width) > g.size * 0.18f) {
+                    sb.append(' ')
+                    from += null
+                }
+                for (c in PdfWords.seen(plain(g.text), g.font)) {
+                    if (!c.isWhitespace() && !c.isISOControl()) {
+                        sb.append(c)
+                        from += g
+                    } else if (sb.isNotEmpty() && !sb.endsWith(" ")) {
+                        sb.append(' ')
+                        from += g
+                    }
+                }
+                last = g
+            }
+            while (sb.endsWith(" ")) {
+                sb.setLength(sb.length - 1)
+                from.removeAt(from.lastIndex)
+            }
+            val text = sb.toString()
+            // Glyphs lie from left to right, whichever way the script runs.
+            if (text.none(PdfWords::isRtl)) return text to from
+            val spelled = PdfWords.readable(text)
+            return spelled to if (spelled.length == from.size) from.asReversed().toList() else List(spelled.length) { seen.first() }
+        }
+    }
+
+    /** Ligatures as single letters, and hyphens and spaces of all kinds as the plain ones. */
+    private fun plain(s: String): String = when {
+        s.any { it in '\uFB00'..'\uFB06' } -> Normalizer.normalize(s, Normalizer.Form.NFKC)
+        s == "\u00AD" || s == "\u2010" || s == "\u2011" -> "-"
+        else -> s
+    }
+
+    private val BULLET = Regex("^[\\u2022\\u25AA\\u25AB\\u25A0\\u25A1\\u25CB\\u25CF\\u25E6\\u2023\\u2043\\u2219\\u27A2\\u2713\\u2714\\uE000-\\uF8FF]")
+    private val MARKER = Regex("^([-\u2013\u2014*\u00B7]|\\(?[0-9]{1,3}[.)]|\\(?[A-Za-z][.)])(\\s|$)")
+
+    internal fun find(doc: PDDocument, pageIndex: Int): List<TextParagraph> {
         val page = doc.getPage(pageIndex)
+        val rotation = ((page.rotation % 360) + 360) % 360
+        val found = ArrayList<TextParagraph>()
+        glyphs(doc, page, pageIndex).groupBy { it.angle }.toSortedMap(compareBy { (rotation - it + 360) % 360 }).forEach { (angle, glyphs) ->
+            val frame = TextFrame(angle)
+            val lines = lines(glyphs)
+            for (group in paragraphs(lines)) found += paragraph(page, pageIndex, found.size, frame, (rotation - angle + 360) % 360, group, lines)
+        }
+        return found
+    }
+
+    private fun glyphs(doc: PDDocument, page: PDPage, pageIndex: Int): List<TextGlyph> {
         val crop = page.cropBox
-        val glyphs = ArrayList<Glyph>()
+        val out = ArrayList<TextGlyph>()
+        val fonts = IdentityHashMap<PDFont, Triple<Boolean, Boolean, Int>>()
         val stripper = object : PDFTextStripper() {
             init {
                 // The text stripper does not follow colours by itself.
@@ -155,54 +327,101 @@ object PdfText {
                 addOperator(SetNonStrokingDeviceGrayColor())
                 addOperator(SetNonStrokingDeviceRGBColor())
                 addOperator(SetNonStrokingDeviceCMYKColor())
+                addOperator(SetTextRenderingMode())
             }
 
             override fun processTextPosition(text: TextPosition) {
                 val m = text.textMatrix
-                val rgb = runCatching { graphicsState.nonStrokingColor.toRGB() }.getOrDefault(0)
-                val size = text.fontSizeInPt.takeIf { it > 0f } ?: abs(m.scalingFactorY).coerceAtLeast(1f)
-                glyphs += Glyph(
-                    text.unicode,
-                    m.translateX + crop.lowerLeftX,
-                    m.translateY + crop.lowerLeftY,
-                    text.widthDirAdj.coerceAtLeast(0f),
-                    size,
-                    text.font,
-                    rgb and 0xFFFFFF,
+                val angle = TextFrame.angleOf(m) ?: return
+                val font = text.font
+                if (font.isVertical) return
+                val (bold, italic, family) = fonts.getOrPut(font) { Triple(isBold(font), isItalic(font), family(font.name.orEmpty())) }
+                val rgb = runCatching { graphicsState.nonStrokingColor.toRGB() }.getOrDefault(0) and 0xFFFFFF
+                // With everything that enlarges the text; the letters of Type 3 fonts have a scale of their own.
+                val own = if (font is PDType3Font) abs(font.fontMatrix.scaleY) * 1000f else 1f
+                val size = (((abs(m.scalingFactorY) * own * 20).roundToInt()) / 20f).takeIf { it > 0f } ?: 1f
+                val slant = (if (angle % 180 == 0) m.shearX / m.scaleY else -m.scaleY / m.shearX).takeIf { abs(it) > 0.1f } ?: 0f
+                val outlined = graphicsState.textState.renderingMode == RenderingMode.FILL_STROKE
+                val x = m.translateX + crop.lowerLeftX
+                val y = m.translateY + crop.lowerLeftY
+                val frame = TextFrame(angle)
+                out += TextGlyph(
+                    text.unicode, angle, frame.x(x, y), frame.y(x, y), text.widthDirAdj.coerceAtLeast(0f), size, font,
+                    PdfTextStyle(size, bold || outlined, italic || slant != 0f, rgb, 0, family), outlined, slant,
                 )
             }
         }
-        stripper.sortByPosition = true
         stripper.startPage = pageIndex + 1
         stripper.endPage = pageIndex + 1
         runCatching { stripper.getText(doc) }
-        if (glyphs.isEmpty()) return emptyList()
+        return out
+    }
 
-        // Lines: glyphs on the same baseline, split where a wide gap separates columns.
-        val sorted = glyphs.sortedWith(compareByDescending<Glyph> { it.baseline }.thenBy { it.x })
-        val rows = ArrayList<MutableList<Glyph>>()
-        for (g in sorted) {
+    /** Glyphs on the same baseline, split where a wide gap separates columns. */
+    private fun lines(glyphs: List<TextGlyph>): List<Line> {
+        val rows = ArrayList<MutableList<TextGlyph>>()
+        for (g in glyphs.sortedWith(compareByDescending<TextGlyph> { it.baseline }.thenBy { it.x })) {
             val row = rows.lastOrNull()
-            if (row != null && abs(row.first().baseline - g.baseline) <= maxOf(row.first().size, g.size) * 0.3f) row += g else rows += mutableListOf(g)
+            if (row != null && abs(row.first().baseline - g.baseline) <= max(row.first().size, g.size) * 0.3f) row += g else rows += mutableListOf(g)
         }
-        val lines = ArrayList<Line>()
-        for (row in rows) {
+        raised(rows)
+        return rows.flatMap { row ->
             row.sortBy { it.x }
-            var current = Line(mutableListOf(row.first()))
-            for (g in row.drop(1)) {
-                val last = current.glyphs.last()
-                val gap = g.x - (last.x + last.width)
-                if (gap > maxOf(last.size, g.size) * 3f) {
-                    lines += current
-                    current = Line(mutableListOf(g))
-                } else current.glyphs += g
+            val pieces = ArrayList<Line>()
+            var current = Line(ArrayList())
+            var end = Float.NaN
+            for (g in row) {
+                // Spaces do not fill a gap; they only make it.
+                if (!end.isNaN() && g.text.isNotBlank()) {
+                    val gap = g.x - end
+                    val size = max(current.glyphs.last().size, g.size)
+                    // The sign in front of a list item stands by itself when the text is set off from it.
+                    val sign = gap > size * 0.45f && current.glyphs.size <= 8 && isSign(Line(current.glyphs).text)
+                    if (gap > size * 3f || sign) {
+                        pieces += current
+                        current = Line(ArrayList()).apply { item = sign }
+                    }
+                }
+                current.glyphs += g
+                if (g.text.isNotBlank()) end = max(if (end.isNaN() || current.glyphs.size == 1) g.x else end, g.x + g.width)
             }
-            lines += current
+            pieces += current
+            val texts = pieces.filter { it.text.isNotBlank() }
+            texts.filterNot { isSign(it.text) }.let { row -> row.forEach { it.row = row } }
+            texts
         }
-        lines.removeAll { it.text().isBlank() }
+    }
 
-        // Paragraphs: a line joins the paragraph just above it (same column) when it is close below it, of a
-        // similar size and weight, and overlaps it sideways.
+    /** Moves small raised or lowered signs, such as those of footnotes, to the line whose text they stand beside. */
+    private fun raised(rows: MutableList<MutableList<TextGlyph>>) {
+        for (i in rows.indices.reversed()) {
+            val small = rows[i]
+            if (small.size > 60) continue
+            val near = listOfNotNull(rows.getOrNull(i + 1), rows.getOrNull(i - 1)).filter { it.isNotEmpty() }
+            val moved = small.filter { g ->
+                val row = near.firstOrNull { r ->
+                    r.any { o ->
+                        val up = g.baseline - o.baseline
+                        g.size <= o.size * 0.8f && up < o.size * 0.65f && up > -o.size * 0.35f && o.text.isNotBlank() &&
+                            g.x > o.x - o.size * 0.3f && g.x - (o.x + o.width) < o.size * 0.6f
+                    }
+                }
+                if (row != null) row += g
+                row != null
+            }
+            small.removeAll(moved.toSet())
+        }
+        rows.removeAll { it.isEmpty() }
+    }
+
+    /** Whether [text] is just the sign or number in front of a list item. */
+    private fun isSign(text: String) = text.length <= 5 && (BULLET.matches(text) || MARKER.matches(text))
+
+    /**
+     * Lines that belong together: a line joins the paragraph just above it (same column) when it is close below it,
+     * of a similar size, and overlaps it sideways. Bold headings, list items and the cells of tables stay apart.
+     */
+    private fun paragraphs(lines: List<Line>): List<List<Line>> {
         val groups = ArrayList<MutableList<Line>>()
         for (line in lines) {
             val target = groups.lastOrNull { g ->
@@ -210,71 +429,161 @@ object PdfText {
                 val drop = prev.baseline - line.baseline
                 drop >= prev.size * 0.6f && drop <= prev.size * 1.8f &&
                     abs(line.size - prev.size) <= prev.size * 0.2f &&
-                    minOf(prev.x1, line.x1) - maxOf(prev.x0, line.x0) > 0f &&
-                    isBold(dominantFont(prev)) == isBold(dominantFont(line))
+                    min(prev.x1, line.x1) - max(prev.x0, line.x0) > 0f
             }
-            if (target != null) target += line else groups += mutableListOf(line)
+            if (target == null || apart(target, line)) groups += mutableListOf(line) else target += line
         }
+        return groups.filterNot { g -> g.size == 1 && BULLET.matches(g[0].text) }
+    }
 
-        return groups.mapIndexed { index, g ->
-            val x0 = g.minOf { it.x0 }
-            val x1 = g.maxOf { it.x1 }
-            val size = g.map { it.size }.groupingBy { (it * 2).toInt() }.eachCount().maxByOrNull { it.value }?.key?.div(2f) ?: g.first().size
-            val top = g.first().baseline + size * 0.95f
-            val bottom = g.last().baseline - size * 0.3f
-            val spacing = if (g.size > 1) (g.first().baseline - g.last().baseline) / (g.size - 1) else size * 1.2f
-            val font = dominantFont(g.first())
-            val name = font?.name.orEmpty()
-            val rgb = g.flatMap { it.glyphs }.groupingBy { it.rgb }.eachCount().maxByOrNull { it.value }?.key ?: 0
-            val text = buildString {
-                g.forEachIndexed { i, line ->
-                    val t = line.text()
-                    if (i > 0) {
-                        if (endsWith("-") && t.firstOrNull()?.isLowerCase() == true) deleteCharAt(length - 1) else append(' ')
-                    }
-                    append(t)
-                }
-            }
-            val tl = PdfTools.fromUser(page, x0, top)
-            val br = PdfTools.fromUser(page, x1, bottom)
-            PdfTextBlock(
-                page = pageIndex,
-                index = index,
-                text = text,
-                x0 = x0, y0 = bottom, x1 = x1, y1 = top,
-                firstBaseline = g.first().baseline,
-                lineSpacing = spacing,
-                lineCount = g.size,
-                style = PdfTextStyle(
-                    sizePt = size,
-                    bold = isBold(font),
-                    italic = isItalic(font),
-                    rgb = rgb,
-                    align = alignment(g, page),
-                    family = family(name),
-                ),
-                fontName = name,
-                left = minOf(tl.x, br.x).coerceIn(0f, 1f),
-                top = minOf(tl.y, br.y).coerceIn(0f, 1f),
-                right = maxOf(tl.x, br.x).coerceIn(0f, 1f),
-                bottom = maxOf(tl.y, br.y).coerceIn(0f, 1f),
-            )
+    private fun apart(group: List<Line>, line: Line): Boolean {
+        val prev = group.last()
+        if (group.all { it.bold } && !line.startsBold || line.bold && !prev.endsBold) return true
+        if (line.item || isSign(line.text) || BULLET.containsMatchIn(line.text)) return true
+        if (MARKER.containsMatchIn(line.text) && (MARKER.containsMatchIn(group.first().text) || prev.x1 < group.maxOf { it.x1 } - prev.size)) return true
+        if (prev.numeric && line.numeric) return true
+        // Rows of a table: short texts side by side that did not have to be broken where they end.
+        if (prev.row.size < 2 || line.row.size < 2 || (prev.row + line.row).any { it.x1 - it.x0 > 16 * prev.size }) return false
+        return prev.baseline - line.baseline > prev.size * 1.35f || prev.row.zipWithNext().any { (cell, next) ->
+            val below = line.row.firstOrNull { it.x0 < cell.x1 && it.x1 > cell.x0 }
+            cell.numeric || below == null || below.numeric || cell.x1 + below.firstWord + 2 * prev.size < next.x0
         }
     }
 
-    private fun dominantFont(line: Line): PDFont? =
-        line.glyphs.groupingBy { it.font }.eachCount().maxByOrNull { it.value }?.key
+    private fun paragraph(page: PDPage, pageIndex: Int, index: Int, frame: TextFrame, turn: Int, lines: List<Line>, all: List<Line>): TextParagraph {
+        val x0 = lines.minOf { it.x0 }
+        val x1 = lines.maxOf { it.x1 }
+        val glyphs = lines.flatMap { it.glyphs }
+        val main = glyphs.filter { it.text.isNotBlank() }.ifEmpty { glyphs }.groupBy { it.look }.maxByOrNull { it.value.size }!!.value.first()
+        val size = main.size
+        val top = lines.first().baseline + size * 0.95f
+        val bottom = lines.last().baseline - size * 0.3f
+        val spacing = if (lines.size > 1) (lines.first().baseline - lines.last().baseline) / (lines.size - 1) else size * 1.2f
+        val crop = page.cropBox
+        val a = frame.x(crop.lowerLeftX, crop.lowerLeftY)
+        val b = frame.x(crop.upperRightX, crop.upperRightY)
+        val align = alignment(lines, min(a, b), max(a, b))
+        val rest = lines.drop(1).minOfOrNull { it.x0 } ?: x0
+        val indent = if ((align == 0 || align == 3) && abs(lines.first().x0 - rest) > size * 0.3f) lines.first().x0 - rest else 0f
 
-    private fun isBold(font: PDFont?): Boolean {
-        font ?: return false
+        val text = StringBuilder()
+        val letters = ArrayList<TextGlyph?>()
+        val rises = ArrayList<Float>()
+        val spots = ArrayList<PagePoint>()
+        lines.forEachIndexed { i, line ->
+            if (i > 0) {
+                val before = lines[i - 1]
+                val space = size * 0.25f
+                val taken = when (align) {
+                    1 -> before.x1 - before.x0
+                    2 -> x1 - before.x0
+                    else -> before.x1 - x0
+                } + space + line.firstWord
+                when {
+                    text.endsWith("-") && line.text.firstOrNull()?.isLowerCase() == true -> { text.setLength(text.length - 1); letters.removeAt(letters.lastIndex) }
+                    // The next word would have fitted, so the line was ended on purpose.
+                    taken < x1 - x0 - size * 0.3f -> { text.append('\n'); letters += null }
+                    text.isNotEmpty() && isWide(text.last()) && isWide(line.text.first()) -> Unit
+                    else -> { text.append(' '); letters += null }
+                }
+                while (rises.size > letters.size) { rises.removeAt(rises.lastIndex); spots.removeAt(spots.lastIndex) }
+                while (rises.size < letters.size) { rises += 0f; spots += PagePoint(before.x1 - x0, top - before.baseline) }
+            }
+            text.append(line.text)
+            letters += line.letters
+            var middle = 0f
+            line.letters.mapTo(spots) { g ->
+                if (g != null) middle = g.x + g.width / 2 - x0
+                PagePoint(middle, top - line.baseline)
+            }
+            line.letters.mapTo(rises) { g -> if (g == null) 0f else (g.baseline - line.baseline).takeIf { abs(it) > g.size * 0.04f } ?: 0f }
+        }
+
+        val style = main.look.copy(align = align)
+        val runs = ArrayList<PdfTextRun>()
+        var look = style
+        for (g in letters) {
+            if (g != null) look = g.look.copy(align = align)
+            val last = runs.lastOrNull()
+            if (last?.style == look) runs[runs.lastIndex] = last.copy(length = last.length + 1) else runs += PdfTextRun(1, look)
+        }
+
+        fun shown(x: Float, y: Float) = frame.back(x, y).let { (px, py) -> PdfTools.fromUser(page, px, py) }
+        val tl = shown(x0, top)
+        val br = shown(x1, bottom)
+        val block = PdfTextBlock(
+            page = pageIndex,
+            index = index,
+            text = text.toString(),
+            x0 = x0, y0 = bottom, x1 = x1, y1 = top,
+            firstBaseline = lines.first().baseline,
+            lineSpacing = spacing,
+            lineCount = lines.size,
+            style = style,
+            fontName = main.font?.name.orEmpty(),
+            left = min(tl.x, br.x).coerceIn(0f, 1f),
+            top = min(tl.y, br.y).coerceIn(0f, 1f),
+            right = max(tl.x, br.x).coerceIn(0f, 1f),
+            bottom = max(tl.y, br.y).coerceIn(0f, 1f),
+            angle = frame.angle,
+            turn = turn,
+            corner = tl,
+            room = if (lines.size > 1) x1 - x0 else room(lines[0], align, min(a, b), max(a, b), all),
+            indent = indent,
+            runs = runs,
+            spots = spots,
+        )
+        return TextParagraph(block, glyphs, letters, rises)
+    }
+
+    /** How wide a single line may become: up to a margin like the one on its other side, or the text beside it. */
+    private fun room(line: Line, align: Int, from: Float, to: Float, all: List<Line>): Float {
+        val beside = all.filter { it !== line && abs(it.baseline - line.baseline) < line.size }
+        val right = beside.filter { it.x0 >= line.x1 }.minOfOrNull { it.x0 - line.size * 0.5f } ?: to
+        val left = beside.filter { it.x1 <= line.x0 }.maxOfOrNull { it.x1 + line.size * 0.5f } ?: from
+        val center = (line.x0 + line.x1) / 2
+        val room = when (align) {
+            1 -> 2 * min(center - left, right - center) - 2 * line.size
+            2 -> line.x1 - max(left, from + (to - line.x1))
+            else -> min(right, to - (line.x0 - from)) - line.x0
+        }
+        return max(line.x1 - line.x0, room)
+    }
+
+    /** [from] and [to] are the sides of the page. */
+    private fun alignment(lines: List<Line>, from: Float, to: Float): Int {
+        val size = lines.first().size
+        val lefts = lines.map { it.x0 }
+        val rights = lines.map { it.x1 }
+        val centers = lines.map { (it.x0 + it.x1) / 2 }
+        val rtl = lines.count { it.rtl } * 2 > lines.size
+        fun spread(v: List<Float>) = v.max() - v.min()
+        if (lines.size == 1) {
+            val centred = abs(centers[0] - (from + to) / 2) < (to - from) * 0.03f && lefts[0] - from > (to - from) * 0.15f
+            return if (centred) 1 else if (rtl) 2 else 0
+        }
+        // The first line may be indented, and the last one is often short.
+        val leftAligned = spread(if (lines.size > 2) lefts.drop(1) else lefts) < size * 0.5f
+        val body = if (lines.size > 2) rights.dropLast(1) else rights
+        val rightAligned = spread(body) < size * 0.5f
+        return when {
+            rtl && rightAligned -> 2
+            leftAligned && lines.size > 2 && spread(body) < size * 0.15f -> 3
+            leftAligned -> 0
+            spread(centers) < size * 0.4f -> 1
+            spread(rights) < size * 0.5f -> 2
+            else -> 0
+        }
+    }
+
+    private fun isBold(font: PDFont): Boolean {
         val n = font.name.orEmpty().lowercase()
         val d = font.fontDescriptor
         return listOf("bold", "black", "heavy", "semibold", "demi").any { it in n } ||
             d?.isForceBold == true || (d?.fontWeight ?: 0f) >= 600f
     }
 
-    private fun isItalic(font: PDFont?): Boolean {
-        font ?: return false
+    private fun isItalic(font: PDFont): Boolean {
         val n = font.name.orEmpty().lowercase()
         return "italic" in n || "oblique" in n || font.fontDescriptor?.isItalic == true
     }
@@ -287,204 +596,6 @@ object PdfText {
                 "sans" !in n -> 1
             else -> 0
         }
-    }
-
-    private fun alignment(lines: List<Line>, page: PDPage): Int {
-        val lefts = lines.map { it.x0 }
-        val rights = lines.map { it.x1 }
-        val size = lines.first().size
-        fun spread(v: List<Float>) = v.max() - v.min()
-        if (lines.size == 1) {
-            val box = page.cropBox
-            val center = (lines[0].x0 + lines[0].x1) / 2
-            val pageCenter = box.lowerLeftX + box.width / 2
-            return if (abs(center - pageCenter) < box.width * 0.03f && lines[0].x0 - box.lowerLeftX > box.width * 0.15f) 1 else 0
-        }
-        // The last line of a paragraph is often short; leave it out when judging the right edge.
-        val body = if (lines.size > 2) rights.dropLast(1) else rights
-        val leftAligned = spread(lefts.drop(1).ifEmpty { lefts }) < size * 0.5f
-        val rightAligned = spread(body) < size * 0.5f
-        val centers = lines.map { (it.x0 + it.x1) / 2 }
-        return when {
-            leftAligned -> 0
-            rightAligned -> 2
-            spread(centers) < size * 0.6f -> 1
-            else -> 0
-        }
-    }
-
-    // --- replacing a paragraph ------------------------------------------------------------------
-
-    /**
-     * Replaces [block]'s text by [newText] drawn with [style]. [background] is the page colour around the block,
-     * used only where old glyphs cannot be taken out (they are then covered).
-     */
-    suspend fun replace(file: File, block: PdfTextBlock, newText: String, style: PdfTextStyle, background: Int) =
-        withContext(Dispatchers.IO) {
-            PdfTools.load(file).use { doc ->
-                if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
-                replace(doc, block, newText, style, background)
-                val tmp = File(file.parentFile, file.name + ".tmp")
-                doc.save(tmp)
-                if (!tmp.renameTo(file)) {
-                    tmp.copyTo(file, overwrite = true)
-                    tmp.delete()
-                }
-            }
-        }
-
-    fun replace(doc: PDDocument, block: PdfTextBlock, newText: String, style: PdfTextStyle, background: Int) {
-        val page = doc.getPage(block.page)
-        val pad = block.style.sizePt * 0.15f
-        val box = floatArrayOf(block.x0 - pad, block.y0 - pad, block.x1 + pad, block.y1 + pad)
-        val remover = GlyphRemover(box)
-        remover.processPage(page)
-        val originalFont = remover.firstFont
-
-        if (remover.removals.isNotEmpty()) rewrite(doc, page, remover.removals)
-
-        val text = newText.trimEnd()
-        PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
-            if (remover.needsCover) {
-                cs.setNonStrokingColor(((background shr 16) and 0xFF) / 255f, ((background shr 8) and 0xFF) / 255f, (background and 0xFF) / 255f)
-                cs.addRect(block.x0 - pad, block.y0 - pad, block.x1 - block.x0 + pad * 2, block.y1 - block.y0 + pad * 2)
-                cs.fill()
-            }
-            if (text.isEmpty()) return@use
-            val chosen = pickFont(doc, originalFont, text, style, block.fontName)
-            val size = style.sizePt
-            val maxWidth = if (block.lineCount > 1) block.x1 - block.x0 else {
-                val crop = page.cropBox
-                // A single line may grow up to the right margin mirroring its left one.
-                maxOf(block.x1 - block.x0, crop.upperRightX - (block.x0 - crop.lowerLeftX) - block.x0)
-            }
-            val shown = if (chosen.ascii) text.lines().joinToString("\n") { PdfTools.asciiFallback(it) } else text
-            val lines = wrap(shown, chosen.font, size, maxWidth)
-            val spacing = if (block.lineCount > 1) block.lineSpacing else size * 1.2f
-            val r = ((style.rgb shr 16) and 0xFF) / 255f
-            val g = ((style.rgb shr 8) and 0xFF) / 255f
-            val b = (style.rgb and 0xFF) / 255f
-            cs.beginText()
-            cs.setFont(chosen.font, size)
-            cs.setNonStrokingColor(r, g, b)
-            if (chosen.fakeBold) {
-                cs.setRenderingMode(RenderingMode.FILL_STROKE)
-                cs.setStrokingColor(r, g, b)
-                cs.setLineWidth(size * 0.035f)
-            }
-            lines.forEachIndexed { i, line ->
-                val w = width(chosen.font, line, size)
-                val x = when (style.align) {
-                    1 -> (block.x0 + block.x1) / 2 - w / 2
-                    2 -> block.x1 - w
-                    else -> block.x0
-                }
-                val y = block.firstBaseline - i * spacing
-                val shear = if (chosen.fakeItalic) 0.2f else 0f
-                cs.setTextMatrix(Matrix(1f, 0f, shear, 1f, x, y))
-                cs.showText(line)
-            }
-            cs.endText()
-        }
-    }
-
-    private fun width(font: PDFont, s: String, size: Float): Float =
-        runCatching { font.getStringWidth(s) / 1000f * size }.getOrDefault(s.length * size * 0.5f)
-
-    /** Breaks [text] into lines no wider than [maxWidth]; the user's own line breaks are kept. */
-    private fun wrap(text: String, font: PDFont, size: Float, maxWidth: Float): List<String> {
-        val out = ArrayList<String>()
-        for (para in text.split('\n')) {
-            var line = ""
-            for (word in para.split(' ').filter { it.isNotEmpty() }) {
-                val candidate = if (line.isEmpty()) word else "$line $word"
-                if (line.isNotEmpty() && width(font, candidate, size) > maxWidth) {
-                    out += line
-                    line = word
-                } else line = candidate
-            }
-            out += line
-        }
-        return out
-    }
-
-    private class ChosenFont(val font: PDFont, val fakeBold: Boolean, val fakeItalic: Boolean, val ascii: Boolean = false)
-
-    /** The page's own font when it can show every character, else the closest system font. */
-    private fun pickFont(doc: PDDocument, original: PDFont?, text: String, style: PdfTextStyle, originalName: String): ChosenFont {
-        val sameStyle = style.bold == isBold(original) && style.italic == isItalic(original)
-        if (original != null && sameStyle && canShow(original, text)) return ChosenFont(original, false, false)
-        // Standard fonts (Helvetica, Times, Courier) for text they can encode.
-        val std = standard(style)
-        if (canShow(std, text)) return ChosenFont(std, false, false)
-        val dir = File("/system/fonts")
-        fun load(vararg names: String): PDFont? {
-            for (n in names) {
-                val f = File(dir, n)
-                if (f.exists()) runCatching { return PDType0Font.load(doc, f) }
-            }
-            return null
-        }
-        val bi = style.bold && style.italic
-        val font: Pair<PDFont?, Pair<Boolean, Boolean>> = when (style.family) {
-            1 -> when {
-                bi -> load("NotoSerif-BoldItalic.ttf") to (false to false)
-                style.bold -> load("NotoSerif-Bold.ttf") to (false to false)
-                style.italic -> load("NotoSerif-Italic.ttf") to (false to false)
-                else -> load("NotoSerif-Regular.ttf") to (false to false)
-            }
-            2 -> load("DroidSansMono.ttf", "CutiveMono.ttf") to (style.bold to style.italic)
-            else -> when {
-                bi -> (load("Roboto-BoldItalic.ttf", "SourceSansPro-BoldItalic.ttf")?.let { it to (false to false) })
-                    ?: (load("Roboto-Bold.ttf", "SourceSansPro-Bold.ttf")?.let { it to (false to true) })
-                    ?: (load("Roboto-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf") to (true to true))
-                style.bold -> (load("Roboto-Bold.ttf", "SourceSansPro-Bold.ttf", "NotoSans-Bold.ttf")?.let { it to (false to false) })
-                    ?: (load("Roboto-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf") to (true to false))
-                style.italic -> (load("Roboto-Italic.ttf", "SourceSansPro-Italic.ttf", "NotoSans-Italic.ttf")?.let { it to (false to false) })
-                    ?: (load("Roboto-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf") to (false to true))
-                else -> load("Roboto-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf") to (false to false)
-            }
-        }
-        val f = font.first
-        if (f != null && canShow(f, text)) return ChosenFont(f, font.second.first, font.second.second)
-        val any = PdfTools.loadFont(doc)
-        if (canShow(any, text)) return ChosenFont(any, style.bold, style.italic)
-        bundledFont?.let { open ->
-            val own = runCatching { open(style.bold).use { PDType0Font.load(doc, it) } }.getOrNull()
-            if (own != null && canShow(own, text)) return ChosenFont(own, false, style.italic)
-        }
-        return ChosenFont(standard(style), false, false, ascii = true)
-    }
-
-    private fun standard(style: PdfTextStyle): PDFont = when (style.family) {
-        1 -> when {
-            style.bold && style.italic -> PDType1Font.TIMES_BOLD_ITALIC
-            style.bold -> PDType1Font.TIMES_BOLD
-            style.italic -> PDType1Font.TIMES_ITALIC
-            else -> PDType1Font.TIMES_ROMAN
-        }
-        2 -> when {
-            style.bold && style.italic -> PDType1Font.COURIER_BOLD_OBLIQUE
-            style.bold -> PDType1Font.COURIER_BOLD
-            style.italic -> PDType1Font.COURIER_OBLIQUE
-            else -> PDType1Font.COURIER
-        }
-        else -> when {
-            style.bold && style.italic -> PDType1Font.HELVETICA_BOLD_OBLIQUE
-            style.bold -> PDType1Font.HELVETICA_BOLD
-            style.italic -> PDType1Font.HELVETICA_OBLIQUE
-            else -> PDType1Font.HELVETICA
-        }
-    }
-
-    /** True when [font] has a real glyph for every character of [text]. */
-    private fun canShow(font: PDFont, text: String): Boolean {
-        if (font is PDType3Font) return false
-        val chars = text.replace("\n", "")
-        val bytes = runCatching { font.encode(chars) }.getOrNull() ?: return false
-        if (font is PDType1Font && !font.isEmbedded) return true // standard 14: the viewer has every glyph
-        if (!font.isEmbedded) return false
-        return hasGlyphs(font, bytes)
     }
 
     /** True when none of the characters in [bytes] leads to the empty glyph of [font], which has to be in the file. */
@@ -500,208 +611,5 @@ object PdfText {
             if (gid == 0) return false
         }
         return true
-    }
-
-    // --- taking glyphs out of the content stream --------------------------------------------------
-
-    /** Glyphs to remove from one string of a text operator, with the width each one advanced the text by. */
-    private class Removal(val element: Int, val start: Int, val end: Int, val adjust: Float)
-
-    /**
-     * Walks the page like a renderer and records which glyphs fall inside [box] (x0, y0, x1, y1 in user space):
-     * by top-level operator, string element and bytes.
-     */
-    private class GlyphRemover(private val box: FloatArray) : PDFStreamEngine() {
-        val removals = HashMap<Int, MutableList<Removal>>()
-        var needsCover = false
-        var firstFont: PDFont? = null
-        private var depth = 0
-        private var opIndex = -1
-        private var inArray = false
-        private var element = -1
-        private var bytes: ByteArray? = null
-        private var cursor = 0
-
-        init {
-            listOf(
-                BeginText(), EndText(), MoveText(), MoveTextSetLeading(), NextLine(), SetCharSpacing(), SetFontAndSize(),
-                SetTextHorizontalScaling(), SetTextLeading(), SetTextRenderingMode(), SetTextRise(), SetWordSpacing(),
-                ShowText(), ShowTextAdjusted(), ShowTextLine(), ShowTextLineAndSpace(), SetMatrix(), Concatenate(),
-                Save(), Restore(), SetGraphicsStateParameters(), DrawObject(),
-            ).forEach { addOperator(it) }
-        }
-
-        /** Operators like T*, ' and " run other operators themselves; only the ones in the stream count. */
-        private var nested = 0
-
-        override fun processOperator(operator: Operator, operands: MutableList<COSBase>) {
-            if (depth == 0 && nested == 0) opIndex++
-            nested++
-            try { super.processOperator(operator, operands) } finally { nested-- }
-        }
-
-        override fun showForm(form: PDFormXObject) {
-            depth++
-            try { super.showForm(form) } finally { depth-- }
-        }
-
-        override fun processType3Stream(charProc: PDType3CharProc, textRenderingMatrix: Matrix) {
-            depth++
-            try { super.processType3Stream(charProc, textRenderingMatrix) } finally { depth-- }
-        }
-
-        override fun showTextStrings(array: COSArray) {
-            if (depth > 0) return super.showTextStrings(array)
-            inArray = true
-            element = -1
-            try { super.showTextStrings(array) } finally { inArray = false }
-        }
-
-        override fun showText(string: ByteArray) {
-            if (depth == 0) {
-                element = if (inArray) element + 1 else -1
-                bytes = string
-                cursor = 0
-            }
-            super.showText(string)
-        }
-
-        override fun showGlyph(textRenderingMatrix: Matrix, font: PDFont, code: Int, displacement: Vector) {
-            val unicode = runCatching { font.toUnicode(code) }.getOrNull()
-            if (depth == 0) {
-                val b = bytes
-                val start = cursor
-                if (b != null) cursor += codeLength(font, b, cursor)
-                val x = textRenderingMatrix.translateX
-                val y = textRenderingMatrix.translateY
-                if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) {
-                    if (firstFont == null && !unicode.isNullOrBlank()) firstFont = font
-                    val ts = graphicsState.textState
-                    val fontSize = ts.fontSize.takeIf { it != 0f } ?: 1f
-                    val wordSpace = if (code == 32 && cursor - start == 1) ts.wordSpacing else 0f
-                    val adjust = displacement.x * 1000f + (ts.characterSpacing + wordSpace) * 1000f / fontSize
-                    if (b != null && cursor > start) {
-                        removals.getOrPut(opIndex) { ArrayList() } += Removal(element, start, cursor, adjust)
-                    } else needsCover = true
-                    // Invisible text (OCR over a scanned image) sits over pixels that would still show.
-                    if (ts.renderingMode == RenderingMode.NEITHER) needsCover = true
-                }
-            } else {
-                val x = textRenderingMatrix.translateX
-                val y = textRenderingMatrix.translateY
-                if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) {
-                    needsCover = true
-                    if (firstFont == null && !unicode.isNullOrBlank()) firstFont = font
-                }
-            }
-            super.showGlyph(textRenderingMatrix, font, code, displacement)
-        }
-
-        private fun codeLength(font: PDFont, b: ByteArray, at: Int): Int {
-            if (at >= b.size) return 0
-            val input = ByteArrayInputStream(b, at, b.size - at)
-            val before = input.available()
-            runCatching { font.readCode(input) }.onFailure { return 1 }
-            return (before - input.available()).coerceAtLeast(1)
-        }
-    }
-
-    /** Writes the page's content again with the recorded glyphs replaced by equal spacing. */
-    private fun rewrite(doc: PDDocument, page: PDPage, removals: Map<Int, List<Removal>>) {
-        val parser = PDFStreamParser(page)
-        parser.parse()
-        val tokens = parser.tokens
-        val out = ArrayList<Any>(tokens.size + 16)
-        var opIndex = -1
-        var operandStart = 0
-        for (token in tokens) {
-            if (token !is Operator) {
-                out.add(token)
-                continue
-            }
-            opIndex++
-            val operands = out.subList(operandStart, out.size)
-            val list = removals[opIndex]
-            if (list != null) {
-                when (token.name) {
-                    "Tj" -> {
-                        val s = operands.lastOrNull() as? COSString
-                        if (s != null) {
-                            operands[operands.size - 1] = adjusted(COSArray().apply { add(s) }, list, single = true)
-                            out.add(Operator.getOperator("TJ"))
-                        } else out.add(token)
-                    }
-                    "TJ" -> {
-                        val a = operands.lastOrNull() as? COSArray
-                        if (a != null) operands[operands.size - 1] = adjusted(a, list, single = false)
-                        out.add(token)
-                    }
-                    "'" -> {
-                        val s = operands.lastOrNull() as? COSString
-                        if (s != null) {
-                            val arr = adjusted(COSArray().apply { add(s) }, list, single = true)
-                            operands.clear()
-                            out.add(Operator.getOperator("T*"))
-                            out.add(arr)
-                            out.add(Operator.getOperator("TJ"))
-                        } else out.add(token)
-                    }
-                    "\"" -> {
-                        if (operands.size >= 3 && operands.last() is COSString) {
-                            val aw = operands[operands.size - 3]
-                            val ac = operands[operands.size - 2]
-                            val s = operands.last() as COSString
-                            val arr = adjusted(COSArray().apply { add(s) }, list, single = true)
-                            operands.clear()
-                            out.add(aw); out.add(Operator.getOperator("Tw"))
-                            out.add(ac); out.add(Operator.getOperator("Tc"))
-                            out.add(Operator.getOperator("T*"))
-                            out.add(arr)
-                            out.add(Operator.getOperator("TJ"))
-                        } else out.add(token)
-                    }
-                    else -> out.add(token)
-                }
-            } else {
-                out.add(token)
-            }
-            operandStart = out.size
-        }
-        val stream = PDStream(doc)
-        stream.createOutputStream(COSName.FLATE_DECODE).use { os -> ContentStreamWriter(os).writeTokens(out) }
-        page.setContents(stream)
-    }
-
-    /** [array] with the removed byte ranges of its strings turned into spacing. [single] means a lone Tj string. */
-    private fun adjusted(array: COSArray, list: List<Removal>, single: Boolean): COSArray {
-        val result = COSArray()
-        var stringIndex = -1
-        for (i in 0 until array.size()) {
-            val item = array.getObject(i)
-            if (item !is COSString) {
-                if (item is COSNumber) result.add(item) else result.add(array.get(i))
-                continue
-            }
-            stringIndex++
-            val mine = list.filter { if (single) it.element == -1 else it.element == stringIndex }.sortedBy { it.start }
-            if (mine.isEmpty()) {
-                result.add(item)
-                continue
-            }
-            val b = item.bytes
-            var pos = 0
-            var pending = 0f
-            for (r in mine) {
-                if (r.start > pos) {
-                    if (pending != 0f) { result.add(COSFloat(-pending)); pending = 0f }
-                    result.add(COSString(b.copyOfRange(pos, r.start)))
-                }
-                pending += r.adjust
-                pos = maxOf(pos, r.end)
-            }
-            if (pending != 0f) result.add(COSFloat(-pending))
-            if (pos < b.size) result.add(COSString(b.copyOfRange(pos, b.size)))
-        }
-        return result
     }
 }
