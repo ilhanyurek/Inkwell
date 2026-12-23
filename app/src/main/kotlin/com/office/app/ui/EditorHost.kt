@@ -102,8 +102,11 @@ fun EditorHost(
                 file.info = i
                 if (i.kind != null) {
                     reporter?.let { it.tabs.setKind(it.id, i.kind) }
-                    container.recents.record(i)
-                    com.office.app.data.LastFileShortcut.update(container.appContext, i)
+                    // Of a file in an archive there is only a passing copy; the archive itself is in the list.
+                    if (!container.files.isUnpacked(uri)) {
+                        container.recents.record(i)
+                        com.office.app.data.LastFileShortcut.update(container.appContext, i)
+                    }
                     // Shared by another app for a short time: keep a copy for the recent list.
                     if (!again) container.appScope.launch { runCatching { container.files.keepCopy(i) } }
                     if (i.fromCopy && container.copyNoticed.add(uri)) toast(context, context.getString(R.string.file_from_copy, i.name))

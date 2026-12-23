@@ -68,7 +68,7 @@ class TabReporter(val tabs: OpenTabs, val id: String) {
 val LocalTabReporter = compositionLocalOf<TabReporter?> { null }
 
 /** What an editor shown among the open files can do besides its own work. */
-class WorkspaceActions(val tabs: OpenTabs, val onHome: () -> Unit, val onOverview: () -> Unit)
+class WorkspaceActions(val tabs: OpenTabs, val onBack: () -> Unit, val onOverview: () -> Unit)
 
 val LocalWorkspace = staticCompositionLocalOf<WorkspaceActions?> { null }
 
@@ -110,12 +110,13 @@ fun ProvideTab(container: AppContainer, tab: Tab, content: @Composable () -> Uni
 fun tabTitle(tabs: OpenTabs, tab: Tab): String =
     tabs.title(tab.id) ?: tab.file?.lastPathSegment?.substringAfterLast('/') ?: stringResource(R.string.untitled)
 
+/** Leaving an editor: among the open files the file stays open, otherwise [onCloseFile] closes it. */
+@Composable
+fun leaving(onCloseFile: () -> Unit): () -> Unit = LocalWorkspace.current?.onBack ?: onCloseFile
+
 /** The editor's back chevron: among the open files it goes Home and the file stays open. */
 @Composable
-fun EditorBack(onCloseFile: () -> Unit) {
-    val ws = LocalWorkspace.current
-    BackChevron(onBack = ws?.onHome ?: onCloseFile)
-}
+fun EditorBack(onCloseFile: () -> Unit) = BackChevron(onBack = leaving(onCloseFile))
 
 /** The number of open files in an outlined box, as in browsers; opens the list of open files. */
 @Composable

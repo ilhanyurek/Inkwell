@@ -688,7 +688,6 @@
     <string name="archive_empty">هذا الأرشيف فارغ.</string>
     <string name="archive_unsupported">لا يستطيع Inkwell فتح هذا النوع من الملفات. احفظ نسخة لفتحها في تطبيق آخر.</string>
     <string name="archive_save_copy">حفظ نسخة</string>
-    <string name="archive_read_failed">تعذرت قراءة هذا الملف. قد يكون محميًا بكلمة مرور.</string>
     <string name="legacy_banner_slides">تنسيق PowerPoint قديم (.ppt). عند الحفظ تُنشأ نسخة .pptx.</string>
     <string name="settings_security">الأمان</string>
     <string name="app_lock">قفل التطبيق</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">كل ما لم يُحفظ في \"%1$s\" سيُحذف نهائيًا.</string>
     <string name="private_add_failed">تعذّر نسخ بعض الملفات. ما لم يُنسخ لا يزال في مكانه القديم.</string>
     <string name="folder_none_supported">لا يستطيع Inkwell فتح أي من الملفات هنا. أوقف عامل التصفية لرؤيتها.</string>
+    <string name="archive_copy_banner">هذه نسخة من ملف داخل أرشيف. عند الحفظ يُنشأ ملف جديد، ويبقى الأرشيف كما هو.</string>
+    <string name="archive_password_title">هذا الملف يحتاج إلى كلمة مرور</string>
+    <string name="archive_read_failed">تعذر استخراج هذا الملف. قد يكون تالفًا أو مضغوطًا بطريقة لا يعرفها Inkwell.</string>
+    <string name="archive_no_space">لا توجد مساحة خالية كافية على الجهاز لاستخراج هذا الملف.</string>
+    <string name="book_protected">هذا الكتاب محمي من النسخ. لا يمكن قراءته إلا في تطبيق المتجر الذي اشتُري منه.</string>
+    <string name="book_back">العودة إلى حيث كنت</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

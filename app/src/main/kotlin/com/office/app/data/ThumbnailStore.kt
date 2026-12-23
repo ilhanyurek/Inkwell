@@ -99,14 +99,13 @@ class ThumbnailStore(context: Context, private val files: FileRepository) {
             }
             FileKind.SPREADSHEET, FileKind.CSV -> sheet(file)
             FileKind.EBOOK -> {
-                // The cover picture, when the book names one.
-                val book = com.office.core.epub.Epub.read(bytes(file))
-                book.coverPath?.let(book::resource)?.let { data ->
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
-                    var sample = 1
-                    while (bounds.outWidth / (sample * 2) >= WIDTH) sample *= 2
-                    BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = sample })
+                // The cover picture, when the book has one; its text is not needed for that.
+                val book = File.createTempFile("book", ".tmp", dir)
+                try {
+                    files.openInput(file.uri).use { input -> book.outputStream().use { input.copyTo(it) } }
+                    com.office.core.epub.Epub.cover(book)?.let { com.office.app.ui.common.Pictures.decode(it, WIDTH * 3 / 2) }
+                } finally {
+                    book.delete()
                 }
             }
             FileKind.ARCHIVE -> null

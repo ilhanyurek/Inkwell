@@ -46,13 +46,14 @@ fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Un
     val home by rememberUpdatedState(onHome)
     val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = container.settings.last)
     val keepOpen = settings.keepFilesOpen
-    // With several files open, Back leaves them open and goes Home; otherwise it closes the file. Edit, search
-    // and tool modes of the editor, and its own unsaved-changes question, come first.
-    BackHandler { if (keepOpen) home() else if (tabs.close(selected.id)) onAllClosed() }
+    // With several files open, Back leaves them open and goes Home, or to the archive the file is from; otherwise it closes
+    // the file. Edit, search and tool modes of the editor, and its own unsaved-changes question, come first.
+    val back = { if (!tabs.back()) home() }
+    BackHandler { if (keepOpen) back() else if (tabs.close(selected.id)) onAllClosed() }
     val openFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) tabs.open(uri)
     }
-    val actions = remember(tabs) { WorkspaceActions(tabs, onHome = { home() }, onOverview = { overview = true }) }
+    val actions = remember(tabs) { WorkspaceActions(tabs, onBack = back, onOverview = { overview = true }) }
     // Keeps each file's scroll positions and other saved UI state while another one is shown.
     val saveable = rememberSaveableStateHolder()
     val wide = keepOpen && LocalConfiguration.current.screenWidthDp >= WorkspacePaneMinWidthDp
@@ -71,7 +72,7 @@ fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Un
                             startTool = selected.tool,
                             onClose = { if (tabs.close(selected.id)) onAllClosed() },
                             onOpenOther = { opened ->
-                                tabs.open(opened)
+                                tabs.open(opened, from = selected.id.takeIf { tabs.kindOf(selected) == FileKind.ARCHIVE })
                                 // A new presentation is created as a file first; its placeholder is done.
                                 if (selected.uri == null && selected.newKind == FileKind.PRESENTATION) tabs.close(selected.id)
                             },

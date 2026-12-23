@@ -243,7 +243,9 @@ class FileRepository(private val context: Context) {
 
     /** Like [shareable], for files that first have to be made: other apps cannot read a Google document, so they get the copy. */
     suspend fun toHandOver(uri: Uri): Uri = withContext(Dispatchers.IO) {
-        if (!isConverted(uri)) return@withContext uri
+        // Files in the app's own folders are nothing other apps could be given an address of.
+        val own = (isBelow(uri, context.filesDir) || isBelow(uri, context.cacheDir)) && !isBelow(uri, exportsDir())
+        if (!isConverted(uri) && !own) return@withContext uri
         val out = exportFile(query(uri).name)
         openInput(uri).use { input -> out.outputStream().use { input.copyTo(it) } }
         Uri.fromFile(out)
@@ -353,7 +355,7 @@ class FileRepository(private val context: Context) {
     /** Deletes copies and exports of earlier days; called once at start, before anything is opened. */
     suspend fun tidyCache() = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        for ((folder, days) in listOf("open" to 1, "online" to 1, "tools" to 1, "exports" to 7)) {
+        for ((folder, days) in listOf("open" to 1, "online" to 1, "tools" to 1, UNPACKED to 1, "exports" to 7)) {
             val top = File(context.cacheDir, folder)
             // A folder is only deleted once it is empty.
             top.walkBottomUp().filter { it != top && now - it.lastModified() > days * 86_400_000L }.forEach { it.delete() }
@@ -378,11 +380,23 @@ class FileRepository(private val context: Context) {
      * Whether Android lets Inkwell write to [uri] now. A file opened from another app may allow it only until it is
      * closed, and a file of an opened folder has the permission of its folder.
      */
-    fun canWrite(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_FILE || uri.authority == ownAuthority ||
+    fun canWrite(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_FILE && !isUnpacked(uri) || uri.authority == ownAuthority ||
         !isConverted(uri) && context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_WRITE_URI_PERMISSION) == PackageManager.PERMISSION_GRANTED
 
-    /** Whether changes to [uri] can only be saved as a new file: its access ended, or it is a copy of a Google document. */
-    fun needsNewPlace(uri: Uri): Boolean = grantEnded(uri) || isConverted(uri)
+    /** Whether changes to [uri] can only be saved as a new file: its access ended, or it is a copy of a Google document or out of an archive. */
+    fun needsNewPlace(uri: Uri): Boolean = grantEnded(uri) || isConverted(uri) || isUnpacked(uri)
+
+    /** Whether [uri] is a copy of a file in an archive. It is only there for a while: the system may empty the cache at any time. */
+    fun isUnpacked(uri: Uri): Boolean = isBelow(uri, File(context.cacheDir, UNPACKED))
+
+    /** Where the file [path] of the archive [archive] is unpacked to; files of the same name in other folders have places of their own. */
+    fun unpacked(archive: Uri, path: String): File {
+        val dir = File(context.cacheDir, "$UNPACKED/${archive.toString().hashCode().toUInt()}/${path.hashCode().toUInt()}").apply { mkdirs() }
+        return File(dir, safeFileName(path.substringAfterLast('/')))
+    }
+
+    private fun isBelow(uri: Uri, dir: File): Boolean =
+        uri.scheme == ContentResolver.SCHEME_FILE && uri.path?.let { File(it).canonicalPath.startsWith(dir.canonicalPath + File.separator) } == true
 
     private val ownAuthority = "${context.packageName}.files"
 
@@ -390,6 +404,9 @@ class FileRepository(private val context: Context) {
         /** How much of a file is looked at to find out its type, and how much of it when that is not enough. */
         const val HEAD = 64 * 1024
         const val MAX_CHECKED = 100 * 1024 * 1024
+
+        /** The folder of files taken out of archives. */
+        const val UNPACKED = "archives"
 
         /** Providers of the phone's own storage: when they say a file is not there, it is not. */
         val LOCAL_AUTHORITIES = setOf(

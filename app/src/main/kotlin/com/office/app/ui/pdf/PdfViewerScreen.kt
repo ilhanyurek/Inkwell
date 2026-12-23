@@ -154,6 +154,7 @@ import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.drive.DriveMenuItem
 import com.office.app.data.FileInfo
 import com.office.app.export.printPdf
+import com.office.app.ui.common.LinkDialog
 import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
@@ -1338,40 +1339,6 @@ private fun PageActions(vm: PdfViewerViewModel, index: Int) {
             )
         }
     }
-}
-
-/** Shows where a link leads before it is followed. */
-@Composable
-private fun LinkDialog(address: String, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val copied = stringResource(R.string.copied)
-    val noApp = stringResource(R.string.link_no_app)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.link_open_title)) },
-        text = {
-            androidx.compose.foundation.text.selection.SelectionContainer {
-                Text(address, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("link_address"))
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onDismiss()
-                    val view = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(address)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    runCatching { context.startActivity(view) }.onFailure { toast(context, noApp) }
-                },
-                modifier = Modifier.testTag("link_open"),
-            ) { Text(stringResource(R.string.tool_open_result)) }
-        },
-        dismissButton = {
-            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(address.removePrefix("mailto:").removePrefix("tel:"))); toast(context, copied); onDismiss() }) {
-                Text(stringResource(R.string.sheet_copy))
-            }
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    )
 }
 
 /** Undo and redo, the way into annotating and editing text, and zoom. */

@@ -26,6 +26,12 @@ class ZipPackage(val entries: Map<String, ByteArray>) {
 
     fun bytes(path: String): ByteArray? = find(path)?.let { entries[it] }
 
+    /** The name under which [path] is in the package, which may be written with other capitals. */
+    fun nameOf(path: String): String? = find(path)
+
+    /** The part [path] for reading; of a package on the phone only as much is read as is needed. */
+    fun stream(path: String): InputStream? = find(path)?.let { name -> (entries as? ZipOnDisk)?.open(name) ?: entries[name]?.inputStream() }
+
     fun xml(path: String): XmlElement? = bytes(path)?.let { XmlParser.parse(it) }
 
     /**

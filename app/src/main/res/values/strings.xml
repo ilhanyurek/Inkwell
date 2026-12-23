@@ -716,7 +716,7 @@
     <string name="archive_empty">This archive is empty.</string>
     <string name="archive_unsupported">Inkwell can\'t open this kind of file. Save a copy to open it in another app.</string>
     <string name="archive_save_copy">Save a copy</string>
-    <string name="archive_read_failed">This file could not be read. It may be protected with a password.</string>
+    <string name="archive_read_failed">This file could not be unpacked. It may be damaged or packed in a way Inkwell does not know.</string>
     <string name="settings_security">Security</string>
     <string name="app_lock">App lock</string>
     <string name="app_lock_desc">Ask for a PIN when Inkwell opens</string>
@@ -944,4 +944,9 @@
     <string name="draft_discard_body">What has not been saved in \"%1$s\" will be gone for good.</string>
     <string name="private_add_failed">Not everything could be copied. What is missing is still in its old place.</string>
     <string name="folder_none_supported">Inkwell can’t open any of the files here. Turn off the filter to see them.</string>
+    <string name="archive_copy_banner">Copy of a file in an archive. Saving makes a new file; the archive stays as it is.</string>
+    <string name="archive_password_title">This file needs a password</string>
+    <string name="archive_no_space">There is not enough free space on the device to unpack this file.</string>
+    <string name="book_protected">This book is copy-protected. It can only be read in the app of the shop it comes from.</string>
+    <string name="book_back">Back to where you were</string>
 </resources>

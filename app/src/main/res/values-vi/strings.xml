@@ -688,7 +688,6 @@
     <string name="archive_empty">Tệp nén này trống.</string>
     <string name="archive_unsupported">Inkwell không mở được loại tệp này. Hãy lưu một bản sao để mở bằng ứng dụng khác.</string>
     <string name="archive_save_copy">Lưu bản sao</string>
-    <string name="archive_read_failed">Không đọc được tệp này. Có thể tệp được bảo vệ bằng mật khẩu.</string>
     <string name="legacy_banner_slides">Định dạng PowerPoint cũ (.ppt). Khi lưu sẽ tạo bản sao .pptx.</string>
     <string name="settings_security">Bảo mật</string>
     <string name="app_lock">Khóa ứng dụng</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Những gì chưa lưu trong \"%1$s\" sẽ mất vĩnh viễn.</string>
     <string name="private_add_failed">Không thể sao chép tất cả. Những tệp còn thiếu vẫn ở chỗ cũ.</string>
     <string name="folder_none_supported">Inkwell không mở được tệp nào ở đây. Hãy tắt bộ lọc để xem chúng.</string>
+    <string name="archive_copy_banner">Đây là bản sao của một tệp trong tệp nén. Khi lưu, một tệp mới được tạo; tệp nén giữ nguyên.</string>
+    <string name="archive_password_title">Tệp này cần mật khẩu</string>
+    <string name="archive_read_failed">Không giải nén được tệp này. Có thể tệp bị hỏng hoặc được nén theo cách Inkwell không biết.</string>
+    <string name="archive_no_space">Thiết bị không đủ dung lượng trống để giải nén tệp này.</string>
+    <string name="book_protected">Sách này được bảo vệ chống sao chép. Chỉ đọc được trong ứng dụng của cửa hàng đã bán sách.</string>
+    <string name="book_back">Quay lại chỗ vừa đọc</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

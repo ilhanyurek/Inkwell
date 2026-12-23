@@ -688,7 +688,6 @@
     <string name="archive_empty">Arsip ini kosong.</string>
     <string name="archive_unsupported">Inkwell tidak dapat membuka jenis file ini. Simpan salinannya untuk membukanya di aplikasi lain.</string>
     <string name="archive_save_copy">Simpan salinan</string>
-    <string name="archive_read_failed">File ini tidak dapat dibaca. Mungkin dilindungi kata sandi.</string>
     <string name="legacy_banner_slides">Format PowerPoint lama (.ppt). Menyimpan akan membuat salinan .pptx.</string>
     <string name="settings_security">Keamanan</string>
     <string name="app_lock">Kunci aplikasi</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Yang belum disimpan di \"%1$s\" akan hilang selamanya.</string>
     <string name="private_add_failed">Tidak semuanya dapat disalin. Yang belum tersalin masih ada di tempat lamanya.</string>
     <string name="folder_none_supported">Inkwell tidak dapat membuka satu pun file di sini. Matikan filter untuk melihatnya.</string>
+    <string name="archive_copy_banner">Salinan dari file di dalam arsip. Menyimpan akan membuat file baru; arsipnya tidak berubah.</string>
+    <string name="archive_password_title">File ini memerlukan kata sandi</string>
+    <string name="archive_read_failed">File ini tidak dapat diekstrak. Mungkin rusak atau dikemas dengan cara yang tidak dikenal Inkwell.</string>
+    <string name="archive_no_space">Ruang kosong di perangkat tidak cukup untuk mengekstrak file ini.</string>
+    <string name="book_protected">Buku ini dilindungi dari penyalinan. Buku ini hanya dapat dibaca di aplikasi toko asalnya.</string>
+    <string name="book_back">Kembali ke tempat tadi</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

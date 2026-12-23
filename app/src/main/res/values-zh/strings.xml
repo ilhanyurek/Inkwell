@@ -688,7 +688,6 @@
     <string name="archive_empty">此压缩包为空。</string>
     <string name="archive_unsupported">Inkwell 无法打开此类文件。请保存副本后在其他应用中打开。</string>
     <string name="archive_save_copy">保存副本</string>
-    <string name="archive_read_failed">无法读取此文件。它可能受密码保护。</string>
     <string name="legacy_banner_slides">旧版 PowerPoint 格式（.ppt）。保存时会创建 .pptx 副本。</string>
     <string name="settings_security">安全</string>
     <string name="app_lock">应用锁</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">“%1$s”中未保存的内容将被永久删除。</string>
     <string name="private_add_failed">部分文件无法复制。未复制的文件仍在原来的位置。</string>
     <string name="folder_none_supported">Inkwell 无法打开此处的任何文件。关闭筛选即可查看它们。</string>
+    <string name="archive_copy_banner">这是压缩包中某个文件的副本。保存时会创建新文件，压缩包保持不变。</string>
+    <string name="archive_password_title">此文件需要密码</string>
+    <string name="archive_read_failed">无法解压此文件。它可能已损坏，或采用了 Inkwell 不支持的压缩方式。</string>
+    <string name="archive_no_space">设备上的可用空间不足，无法解压此文件。</string>
+    <string name="book_protected">此书受版权保护，只能在其购买商店的应用中阅读。</string>
+    <string name="book_back">返回刚才的位置</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

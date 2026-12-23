@@ -172,7 +172,7 @@ class SheetEditorViewModel(
         writeDraft = { f -> f.writeBytes(serialize(kind)) },
         saveToFile = {
             val target = uri
-            if (target == null || isLegacy) false
+            if (target == null || isLegacy || container.files.needsNewPlace(target)) false
             else {
                 val version = withContext(Dispatchers.Main) { changes }
                 container.files.writeBytes(target, serialize(kind))

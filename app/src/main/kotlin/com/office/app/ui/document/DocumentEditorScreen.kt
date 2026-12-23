@@ -356,6 +356,7 @@ fun DocumentEditorScreen(
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
             if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner))
             else if (info?.converted == true && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
+            else if (vm.uri?.let(container.files::isUnpacked) == true) InfoBanner(stringResource(R.string.archive_copy_banner))
             else if (vm.lossyImport) LossyBanner()
             if (showFind) FindBar(vm, onClose = { showFind = false })
 

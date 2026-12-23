@@ -163,7 +163,7 @@ class DocumentEditorViewModel(
         writeDraft = { f -> f.writeBytes(serialize()) },
         saveToFile = {
             val target = uri
-            if (target == null || lossyImport || isLegacy) false
+            if (target == null || lossyImport || isLegacy || container.files.needsNewPlace(target)) false
             else {
                 val version = withContext(Dispatchers.Main) { changes }
                 container.files.writeBytes(target, serialize(extension = extensionOf(fileName)))

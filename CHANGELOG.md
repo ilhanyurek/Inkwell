@@ -20,6 +20,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Google Drive: open files from your Drive and save files to it, from Home, the Files tab, every editor, the notes and the PDF tools. Files you opened from Drive are saved straight back there, and Google Docs, Sheets and Slides open as Word, Excel and PowerPoint copies. It works through the Drive app on the phone, so Inkwell needs no account and still has no access to the internet
 - Spreadsheets: 220 functions instead of 50, in English and Turkish, with whole columns, names, arrays and references to other sheets
 - Unsaved changes to a presentation are kept as a draft, as in documents and spreadsheets
+- Zip archives with a password can be opened, also those made with strong (AES) encryption
 
 ### Changed
 - Settings are now behind the gear on Home. Their place in the bottom bar went to Notes
@@ -73,6 +74,12 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - The grid on the Files tab also has your folders, private files, sorting and the menu of each file, and Inkwell remembers the view and the order you chose
 - A draft is thrown away only after you confirm it
 - Inkwell says so when a file could not be copied to your private files, and a file you move there takes its bookmarks and unsaved changes along
+- Books: lists keep their bullets and numbers, tables are tables, and italic, centred and small text follow the style of the book. Links and notes lead to their place, and one tap takes you back
+- Books full of pictures no longer fill the memory, books in Arabic, Persian, Hebrew and Urdu read from right to left, and text can be marked and copied
+- A book that is copy-protected by its shop says so
+- Archives: two files of the same name no longer replace each other, names in old archives have the right letters, pictures open in another app, and Back returns to the folder you were in
+- A document you open out of an archive asks where to save it, because the archive itself stays as it is
+- "Open with" and "Share" also work for private files and for files out of an archive
 - The home-screen widget always shows the latest files, and files from other apps open from it and from the launcher as they do from the recent list
 - A new file that could not be written, for example because the storage is full, no longer stays behind empty
 - Android's backup holds your settings and notes, but no private files, drafts or signatures. They only go along when you move straight to a new phone

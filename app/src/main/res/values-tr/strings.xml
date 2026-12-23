@@ -715,7 +715,7 @@
     <string name="archive_empty">Bu arşiv boş.</string>
     <string name="archive_unsupported">Inkwell bu tür dosyaları açamıyor. Başka bir uygulamada açmak için bir kopyasını kaydedin.</string>
     <string name="archive_save_copy">Kopyasını kaydet</string>
-    <string name="archive_read_failed">Bu dosya okunamadı. Parolayla korunuyor olabilir.</string>
+    <string name="archive_read_failed">Bu dosya arşivden çıkarılamadı. Bozuk olabilir ya da Inkwell\'in bilmediği bir yöntemle sıkıştırılmış olabilir.</string>
     <string name="settings_security">Güvenlik</string>
     <string name="app_lock">Uygulama kilidi</string>
     <string name="app_lock_desc">Inkwell açılırken PIN sorulsun</string>
@@ -943,4 +943,9 @@
     <string name="draft_discard_body">\"%1$s\" içinde kaydedilmemiş ne varsa kalıcı olarak silinecek.</string>
     <string name="private_add_failed">Her şey kopyalanamadı. Eksik olanlar hâlâ eski yerinde.</string>
     <string name="folder_none_supported">Inkwell buradaki dosyaların hiçbirini açamıyor. Görmek için filtreyi kapatın.</string>
+    <string name="archive_copy_banner">Bu, arşivdeki bir dosyanın kopyası. Kaydedince yeni bir dosya oluşur; arşiv olduğu gibi kalır.</string>
+    <string name="archive_password_title">Bu dosya parola istiyor</string>
+    <string name="archive_no_space">Bu dosyayı arşivden çıkarmak için cihazda yeterli boş yer yok.</string>
+    <string name="book_protected">Bu kitap kopya korumalı. Yalnızca satın alındığı mağazanın uygulamasında okunabilir.</string>
+    <string name="book_back">Kaldığınız yere dön</string>
 </resources>

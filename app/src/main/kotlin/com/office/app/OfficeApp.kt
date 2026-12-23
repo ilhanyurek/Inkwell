@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import android.app.Application
+import android.os.Build
 import com.office.app.data.FileRepository
 import com.office.app.data.RecentFilesStore
 import com.office.app.data.SettingsStore
@@ -19,6 +20,9 @@ class OfficeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Android 14 and later refuse a whole package for a part whose name begins with "/" or has ".." in it. Such documents
+        // exist, and no file is ever written to a place taken from a name in a package.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) dalvik.system.ZipPathValidator.clearCallback()
         PDFBoxResourceLoader.init(applicationContext)
         com.office.app.ui.pdf.PdfText.bundledFont = { bold ->
             resources.openRawResource(if (bold) R.font.figtree_bold else R.font.figtree_regular)

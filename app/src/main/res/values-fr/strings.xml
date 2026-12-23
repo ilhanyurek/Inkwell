@@ -687,7 +687,6 @@
     <string name="archive_empty">Cette archive est vide.</string>
     <string name="archive_unsupported">Inkwell ne peut pas ouvrir ce type de fichier. Enregistrez une copie pour l\'ouvrir dans une autre application.</string>
     <string name="archive_save_copy">Enregistrer une copie</string>
-    <string name="archive_read_failed">Impossible de lire ce fichier. Il est peut-être protégé par un mot de passe.</string>
     <string name="legacy_banner_slides">Ancien format PowerPoint (.ppt). L\'enregistrement crée une copie .pptx.</string>
     <string name="settings_security">Sécurité</string>
     <string name="app_lock">Verrouillage de l\'app</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Ce qui n\'a pas été enregistré dans \"%1$s\" sera définitivement perdu.</string>
     <string name="private_add_failed">Tout n\'a pas pu être copié. Ce qui manque est toujours à son ancienne place.</string>
     <string name="folder_none_supported">Inkwell ne peut ouvrir aucun des fichiers présents ici. Désactivez le filtre pour les voir.</string>
+    <string name="archive_copy_banner">Copie d\'un fichier d\'une archive. L\'enregistrement crée un nouveau fichier ; l\'archive reste telle quelle.</string>
+    <string name="archive_password_title">Ce fichier demande un mot de passe</string>
+    <string name="archive_read_failed">Impossible d\'extraire ce fichier. Il est peut-être endommagé ou compressé d\'une façon qu\'Inkwell ne connaît pas.</string>
+    <string name="archive_no_space">L\'espace libre sur l\'appareil ne suffit pas pour extraire ce fichier.</string>
+    <string name="book_protected">Ce livre est protégé contre la copie. Il ne peut être lu que dans l\'application de la boutique d\'où il vient.</string>
+    <string name="book_back">Revenir où vous étiez</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

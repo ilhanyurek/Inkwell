@@ -687,7 +687,6 @@
     <string name="archive_empty">Este archivo comprimido está vacío.</string>
     <string name="archive_unsupported">Inkwell no puede abrir este tipo de archivo. Guarda una copia para abrirlo en otra app.</string>
     <string name="archive_save_copy">Guardar una copia</string>
-    <string name="archive_read_failed">No se pudo leer este archivo. Puede que esté protegido con contraseña.</string>
     <string name="legacy_banner_slides">Formato antiguo de PowerPoint (.ppt). Al guardar se crea una copia .pptx.</string>
     <string name="settings_security">Seguridad</string>
     <string name="app_lock">Bloqueo de la app</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Lo que no se haya guardado en \"%1$s\" se eliminará para siempre.</string>
     <string name="private_add_failed">No se pudo copiar todo. Lo que falta sigue en su sitio original.</string>
     <string name="folder_none_supported">Inkwell no puede abrir ninguno de los archivos de aquí. Desactiva el filtro para verlos.</string>
+    <string name="archive_copy_banner">Copia de un archivo comprimido. Al guardar se crea un archivo nuevo; el original comprimido queda como está.</string>
+    <string name="archive_password_title">Este archivo necesita una contraseña</string>
+    <string name="archive_read_failed">No se pudo extraer este archivo. Puede que esté dañado o comprimido de una forma que Inkwell no conoce.</string>
+    <string name="archive_no_space">No hay suficiente espacio libre en el dispositivo para extraer este archivo.</string>
+    <string name="book_protected">Este libro tiene protección anticopia. Solo se puede leer en la aplicación de la tienda de la que procede.</string>
+    <string name="book_back">Volver a donde estabas</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

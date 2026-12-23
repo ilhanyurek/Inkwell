@@ -688,7 +688,6 @@
     <string name="archive_empty">ఈ ఆర్కైవ్ ఖాళీగా ఉంది.</string>
     <string name="archive_unsupported">Inkwell ఈ రకమైన ఫైల్‌ను తెరవలేదు. వేరే యాప్‌లో తెరవడానికి ఒక కాపీని సేవ్ చేయండి.</string>
     <string name="archive_save_copy">కాపీని సేవ్ చేయండి</string>
-    <string name="archive_read_failed">ఈ ఫైల్‌ను చదవడం సాధ్యం కాలేదు. ఇది పాస్‌వర్డ్‌తో రక్షించబడి ఉండవచ్చు.</string>
     <string name="legacy_banner_slides">పాత PowerPoint ఫార్మాట్ (.ppt). సేవ్ చేస్తే .pptx కాపీ తయారవుతుంది.</string>
     <string name="settings_security">భద్రత</string>
     <string name="app_lock">యాప్ లాక్</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">\"%1$s\"లో సేవ్ చేయనిదంతా శాశ్వతంగా పోతుంది.</string>
     <string name="private_add_failed">అన్నింటినీ కాపీ చేయడం కుదరలేదు. మిగిలినవి ఇంకా పాత స్థానంలోనే ఉన్నాయి.</string>
     <string name="folder_none_supported">ఇక్కడి ఫైళ్లలో దేనినీ Inkwell తెరవలేదు. వాటిని చూడటానికి ఫిల్టర్‌ను ఆఫ్ చేయండి.</string>
+    <string name="archive_copy_banner">ఇది ఆర్కైవ్‌లోని ఒక ఫైల్ కాపీ. సేవ్ చేస్తే కొత్త ఫైల్ తయారవుతుంది; ఆర్కైవ్ అలాగే ఉంటుంది.</string>
+    <string name="archive_password_title">ఈ ఫైల్‌కు పాస్‌వర్డ్ కావాలి</string>
+    <string name="archive_read_failed">ఈ ఫైల్‌ను బయటకు తీయడం సాధ్యం కాలేదు. ఇది పాడైపోయి ఉండవచ్చు లేదా Inkwell కు తెలియని విధంగా కుదించి ఉండవచ్చు.</string>
+    <string name="archive_no_space">ఈ ఫైల్‌ను బయటకు తీయడానికి పరికరంలో తగినంత ఖాళీ స్థలం లేదు.</string>
+    <string name="book_protected">ఈ పుస్తకానికి కాపీ రక్షణ ఉంది. ఇది కొన్న స్టోర్ యాప్‌లో మాత్రమే చదవగలరు.</string>
+    <string name="book_back">మీరు ఉన్న చోటికి తిరిగి వెళ్లండి</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

@@ -688,7 +688,6 @@
     <string name="archive_empty">हे आर्काइव्ह रिकामे आहे.</string>
     <string name="archive_unsupported">Inkwell या प्रकारची फाइल उघडू शकत नाही. दुसऱ्या ॲपमध्ये उघडण्यासाठी तिची प्रत सेव्ह करा.</string>
     <string name="archive_save_copy">प्रत सेव्ह करा</string>
-    <string name="archive_read_failed">ही फाइल वाचता आली नाही. ती पासवर्डने संरक्षित असू शकते.</string>
     <string name="legacy_banner_slides">जुना PowerPoint फॉरमॅट (.ppt). सेव्ह केल्यावर .pptx प्रत तयार होते.</string>
     <string name="settings_security">सुरक्षा</string>
     <string name="app_lock">ॲप लॉक</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">\"%1$s\" मध्ये जे जतन केलेले नाही ते कायमचे हटवले जाईल.</string>
     <string name="private_add_failed">सर्व काही कॉपी करता आले नाही. जे राहिले ते अजूनही जुन्या जागी आहे.</string>
     <string name="folder_none_supported">Inkwell येथील कोणतीही फाइल उघडू शकत नाही. त्या पाहण्यासाठी फिल्टर बंद करा.</string>
+    <string name="archive_copy_banner">ही संग्रहातील एका फाइलची प्रत आहे. सेव्ह केल्यावर नवी फाइल तयार होते; संग्रह तसाच राहतो.</string>
+    <string name="archive_password_title">या फाइलसाठी पासवर्ड हवा आहे</string>
+    <string name="archive_read_failed">ही फाइल संग्रहातून काढता आली नाही. ती खराब असू शकते किंवा Inkwell ला माहीत नसलेल्या पद्धतीने संकुचित केलेली असू शकते.</string>
+    <string name="archive_no_space">ही फाइल काढण्यासाठी डिव्हाइसवर पुरेशी मोकळी जागा नाही.</string>
+    <string name="book_protected">हे पुस्तक कॉपी-संरक्षित आहे. ते फक्त ज्या दुकानातून घेतले त्याच्या अ‍ॅपमध्ये वाचता येते.</string>
+    <string name="book_back">तुम्ही होता तिथे परत जा</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

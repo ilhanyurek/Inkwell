@@ -57,6 +57,9 @@ class OpenTabs(
     var pendingClose by mutableStateOf<String?>(null)
     private var counter = 0
 
+    /** The archive that a file was opened out of, until the user has been elsewhere: Back leads there again. */
+    private val origins = HashMap<String, String>()
+
     /** Files read back from disk at start that have not been shown since. */
     private val restored = HashSet<String>()
 
@@ -101,23 +104,33 @@ class OpenTabs(
     fun kindOf(tab: Tab): FileKind = tab.newKind ?: kinds[tab.id] ?: FileKind.detect(titles[tab.id] ?: tab.file?.lastPathSegment, null) ?: FileKind.DOCUMENT
 
     fun select(id: String) {
+        origins.clear()
         if (tabs.any { it.id == id } && selectedId != id) {
             selectedId = id
             persist()
         }
     }
 
-    /** Opens [uri], or selects its tab when it is already open. */
-    fun open(uri: Uri, tool: String? = null) {
+    /** Opens [uri], or selects its tab when it is already open. [from] is the tab of the archive it was taken out of. */
+    fun open(uri: Uri, tool: String? = null, from: String? = null) {
+        origins.clear()
         val existing = tabs.firstOrNull { it.file == uri }
         if (existing != null) {
             if (tool != null && existing.tool != tool) tabs[tabs.indexOf(existing)] = existing.copy(tool = tool)
             selectedId = existing.id
-            if (singleFile) tabs.filter { it.id != existing.id && !isDirty(it.id) }.forEach { close(it.id) }
+            if (singleFile) tabs.filter { it.id != existing.id && it.id != from && !isDirty(it.id) }.forEach { close(it.id) }
             persist()
-            return
+        } else {
+            add(Tab(nextId(), uri, tool = tool), from)
         }
-        add(Tab(nextId(), uri, tool = tool))
+        if (from != null) origins[selectedId!!] = from
+    }
+
+    /** Back from the file shown to the archive it was opened out of; the file stays open. False when there is none. */
+    fun back(): Boolean {
+        val from = origins[selectedId]?.takeIf { id -> tabs.any { it.id == id } } ?: return false
+        select(from)
+        return true
     }
 
     /** The editor has taken up the tool its file was opened for. The next time the file is shown without it. */
@@ -145,15 +158,15 @@ class OpenTabs(
         persist()
     }
 
-    private fun add(tab: Tab) {
-        if (singleFile) tabs.filter { !isDirty(it.id) }.forEach { close(it.id) }
+    private fun add(tab: Tab, from: String? = null) {
+        if (singleFile) tabs.filter { it.id != from && !isDirty(it.id) }.forEach { close(it.id) }
         val at = tabs.indexOfFirst { it.id == selectedId }.let { if (it < 0) tabs.size else it + 1 }
         tabs.add(at, tab)
         selectedId = tab.id
         persist()
     }
 
-    /** Closes [id] and selects its neighbour. Returns true when no tab is left. */
+    /** Closes [id] and selects its neighbour, or the archive it came from. Returns true when no tab is left. */
     fun close(id: String): Boolean {
         val i = tabs.indexOfFirst { it.id == id }
         if (i < 0) return tabs.isEmpty()
@@ -163,7 +176,8 @@ class OpenTabs(
         kinds.remove(id)
         stores.remove(id)?.clear()
         if (pendingClose == id) pendingClose = null
-        if (selectedId == id) selectedId = tabs.getOrNull(i.coerceAtMost(tabs.lastIndex))?.id
+        val from = origins.remove(id)
+        if (selectedId == id) selectedId = tabs.firstOrNull { it.id == from }?.id ?: tabs.getOrNull(i.coerceAtMost(tabs.lastIndex))?.id
         persist()
         return tabs.isEmpty()
     }

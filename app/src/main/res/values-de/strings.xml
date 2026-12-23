@@ -687,7 +687,6 @@
     <string name="archive_empty">Dieses Archiv ist leer.</string>
     <string name="archive_unsupported">Inkwell kann diese Dateiart nicht öffnen. Speichern Sie eine Kopie, um sie in einer anderen App zu öffnen.</string>
     <string name="archive_save_copy">Kopie speichern</string>
-    <string name="archive_read_failed">Diese Datei konnte nicht gelesen werden. Sie ist möglicherweise mit einem Passwort geschützt.</string>
     <string name="legacy_banner_slides">Altes PowerPoint-Format (.ppt). Beim Speichern entsteht eine .pptx-Kopie.</string>
     <string name="settings_security">Sicherheit</string>
     <string name="app_lock">App-Sperre</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Was in \"%1$s\" nicht gespeichert wurde, wird endgültig gelöscht.</string>
     <string name="private_add_failed">Nicht alles konnte kopiert werden. Was fehlt, liegt noch am alten Ort.</string>
     <string name="folder_none_supported">Inkwell kann keine der Dateien hier öffnen. Schalten Sie den Filter aus, um sie zu sehen.</string>
+    <string name="archive_copy_banner">Kopie einer Datei aus einem Archiv. Beim Speichern entsteht eine neue Datei; das Archiv bleibt, wie es ist.</string>
+    <string name="archive_password_title">Diese Datei braucht ein Passwort</string>
+    <string name="archive_read_failed">Diese Datei konnte nicht entpackt werden. Sie ist möglicherweise beschädigt oder auf eine Art gepackt, die Inkwell nicht kennt.</string>
+    <string name="archive_no_space">Auf dem Gerät ist nicht genug freier Speicher, um diese Datei zu entpacken.</string>
+    <string name="book_protected">Dieses Buch ist kopiergeschützt. Es lässt sich nur in der App des Shops lesen, aus dem es stammt.</string>
+    <string name="book_back">Zurück zur vorigen Stelle</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

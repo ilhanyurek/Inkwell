@@ -687,7 +687,6 @@
     <string name="archive_empty">Este arquivo compactado está vazio.</string>
     <string name="archive_unsupported">O Inkwell não abre este tipo de arquivo. Salve uma cópia para abri-lo em outro app.</string>
     <string name="archive_save_copy">Salvar uma cópia</string>
-    <string name="archive_read_failed">Não foi possível ler este arquivo. Ele pode estar protegido por senha.</string>
     <string name="legacy_banner_slides">Formato antigo do PowerPoint (.ppt). Ao salvar, é criada uma cópia .pptx.</string>
     <string name="settings_security">Segurança</string>
     <string name="app_lock">Bloqueio do app</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">O que não foi salvo em \"%1$s\" será apagado para sempre.</string>
     <string name="private_add_failed">Nem tudo pôde ser copiado. O que falta continua no lugar original.</string>
     <string name="folder_none_supported">O Inkwell não consegue abrir nenhum dos arquivos daqui. Desative o filtro para vê-los.</string>
+    <string name="archive_copy_banner">Cópia de um arquivo que está em um pacote compactado. Ao salvar, um novo arquivo é criado; o pacote continua como está.</string>
+    <string name="archive_password_title">Este arquivo precisa de uma senha</string>
+    <string name="archive_read_failed">Não foi possível extrair este arquivo. Ele pode estar danificado ou compactado de um jeito que o Inkwell não conhece.</string>
+    <string name="archive_no_space">Não há espaço livre suficiente no dispositivo para extrair este arquivo.</string>
+    <string name="book_protected">Este livro é protegido contra cópia. Ele só pode ser lido no aplicativo da loja de onde veio.</string>
+    <string name="book_back">Voltar para onde você estava</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

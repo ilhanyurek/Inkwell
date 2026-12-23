@@ -125,6 +125,7 @@ import com.office.app.scan.OcrUnavailableException
 import com.office.app.tools.PdfOps
 import com.office.app.ui.common.formatSize
 import com.office.app.ui.common.shareUri
+import com.office.app.ui.common.PasswordCard
 import com.office.app.ui.common.toast
 import com.office.app.ui.design.ButtonShape
 import com.office.app.ui.design.CardRadius
@@ -508,11 +509,14 @@ fun ToolScreen(
                     )
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tool_error")) }
                     locked?.let { l ->
-                        LockedCard(l) { password ->
-                            locked = null
-                            copies.unlock(l.picked, password)
-                            if (goOn) run() else passwords++
-                        }
+                        PasswordCard(
+                            stringResource(R.string.pdf_password_title), l.picked.name, attempt = l, wrong = l.wrong, action = stringResource(R.string.pdf_unlock),
+                            onPassword = { password ->
+                                locked = null
+                                copies.unlock(l.picked, password)
+                                if (goOn) run() else passwords++
+                            },
+                        )
                     }
                     if (inputs.isNotEmpty() && locked == null) {
                         if (tool.input == ToolInput.PDFS && inputs.size < 2) Text(stringResource(R.string.pdf_merge_need_two), style = MaterialTheme.typography.bodyMedium)
@@ -556,41 +560,6 @@ private fun Done(icon: ImageVector, message: String, padding: PaddingValues, act
         Text(message, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.testTag("tool_result"))
         Spacer(Modifier.height(20.dp))
         actions()
-    }
-}
-
-/** Asks for the password of one of the files. */
-@Composable
-private fun LockedCard(l: LockedFile, onPassword: (String) -> Unit) {
-    var password by remember(l) { mutableStateOf("") }
-    val focus = remember { FocusRequester() }
-    val done = { if (password.isNotEmpty()) onPassword(password) }
-    LaunchedEffect(l) { focus.requestFocus() }
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Lock, null, tint = MaterialTheme.colorScheme.primary)
-                Column(Modifier.padding(start = 12.dp)) {
-                    Text(stringResource(R.string.pdf_password_title), style = MaterialTheme.typography.titleSmall)
-                    Text(l.picked.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("tool_locked_file"))
-                }
-            }
-            val wrong = l.wrong && password.isEmpty()
-            OutlinedTextField(
-                password, { password = it },
-                label = { Text(stringResource(R.string.pdf_password_label)) },
-                singleLine = true,
-                isError = wrong,
-                supportingText = if (wrong) ({ Text(stringResource(R.string.pdf_password_wrong)) }) else null,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { done() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("tool_file_password"),
-            )
-            Button(shape = ButtonShape, onClick = done, enabled = password.isNotEmpty(), modifier = Modifier.align(Alignment.End).testTag("tool_file_unlock")) {
-                Text(stringResource(R.string.pdf_unlock))
-            }
-        }
     }
 }
 

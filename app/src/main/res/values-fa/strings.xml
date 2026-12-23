@@ -688,7 +688,6 @@
     <string name="archive_empty">این بایگانی خالی است.</string>
     <string name="archive_unsupported">Inkwell نمی‌تواند این نوع فایل را باز کند. یک نسخه ذخیره کنید تا در برنامهٔ دیگری بازش کنید.</string>
     <string name="archive_save_copy">ذخیرهٔ یک نسخه</string>
-    <string name="archive_read_failed">این فایل خوانده نشد. ممکن است با گذرواژه محافظت شده باشد.</string>
     <string name="legacy_banner_slides">قالب قدیمی PowerPoint ‏(.ppt). با ذخیره، یک نسخه .pptx ساخته می‌شود.</string>
     <string name="settings_security">امنیت</string>
     <string name="app_lock">قفل برنامه</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">هر چه در \"%1$s\" ذخیره نشده باشد برای همیشه پاک می‌شود.</string>
     <string name="private_add_failed">همه چیز کپی نشد. موارد باقی‌مانده هنوز در جای قبلی خود هستند.</string>
     <string name="folder_none_supported">Inkwell نمی‌تواند هیچ‌یک از فایل‌های اینجا را باز کند. برای دیدن آن‌ها فیلتر را خاموش کنید.</string>
+    <string name="archive_copy_banner">این نسخه‌ای از یک فایل درون بایگانی است. با ذخیره، فایل تازه‌ای ساخته می‌شود و بایگانی همان‌طور می‌ماند.</string>
+    <string name="archive_password_title">این فایل گذرواژه می‌خواهد</string>
+    <string name="archive_read_failed">این فایل از بایگانی بیرون آورده نشد. ممکن است خراب باشد یا به روشی فشرده شده باشد که Inkwell نمی‌شناسد.</string>
+    <string name="archive_no_space">فضای خالی کافی در دستگاه برای بیرون آوردن این فایل نیست.</string>
+    <string name="book_protected">این کتاب در برابر کپی محافظت شده است. فقط در برنامه فروشگاهی که از آن خریده شده خوانده می‌شود.</string>
+    <string name="book_back">بازگشت به جایی که بودید</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

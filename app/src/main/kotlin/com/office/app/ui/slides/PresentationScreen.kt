@@ -233,6 +233,7 @@ fun PresentationScreen(container: AppContainer, uri: Uri, info: FileInfo, onClos
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
             if (vm.isLegacy) InfoBanner(stringResource(R.string.legacy_banner_slides))
             else if (info.converted && vm.uri == uri) InfoBanner(stringResource(R.string.drive_copy_banner))
+            else if (container.files.isUnpacked(vm.uri)) InfoBanner(stringResource(R.string.archive_copy_banner))
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f).fillMaxWidth(),

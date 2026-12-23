@@ -688,7 +688,6 @@
     <string name="archive_empty">यह आर्काइव खाली है।</string>
     <string name="archive_unsupported">Inkwell इस तरह की फ़ाइल नहीं खोल सकता। किसी दूसरे ऐप में खोलने के लिए इसकी कॉपी सेव करें।</string>
     <string name="archive_save_copy">कॉपी सेव करें</string>
-    <string name="archive_read_failed">यह फ़ाइल पढ़ी नहीं जा सकी। हो सकता है यह पासवर्ड से सुरक्षित हो।</string>
     <string name="legacy_banner_slides">पुराना PowerPoint फ़ॉर्मैट (.ppt)। सेव करने पर .pptx कॉपी बनती है।</string>
     <string name="settings_security">सुरक्षा</string>
     <string name="app_lock">ऐप लॉक</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">\"%1$s\" में जो सहेजा नहीं गया है वह हमेशा के लिए मिट जाएगा।</string>
     <string name="private_add_failed">सब कुछ कॉपी नहीं हो सका। जो छूट गया है वह अब भी अपनी पुरानी जगह पर है।</string>
     <string name="folder_none_supported">Inkwell यहाँ की कोई भी फ़ाइल नहीं खोल सकता। इन्हें देखने के लिए फ़िल्टर बंद करें।</string>
+    <string name="archive_copy_banner">यह आर्काइव की एक फ़ाइल की कॉपी है। सेव करने पर नई फ़ाइल बनती है; आर्काइव वैसा ही रहता है।</string>
+    <string name="archive_password_title">इस फ़ाइल के लिए पासवर्ड चाहिए</string>
+    <string name="archive_read_failed">यह फ़ाइल आर्काइव से निकाली नहीं जा सकी। हो सकता है यह ख़राब हो या ऐसे तरीके से कंप्रेस की गई हो जिसे Inkwell नहीं जानता।</string>
+    <string name="archive_no_space">इस फ़ाइल को निकालने के लिए डिवाइस में पर्याप्त खाली जगह नहीं है।</string>
+    <string name="book_protected">यह किताब कॉपी से सुरक्षित है। इसे केवल उसी स्टोर के ऐप में पढ़ा जा सकता है जहाँ से यह ली गई है।</string>
+    <string name="book_back">जहाँ आप थे, वहाँ वापस जाएँ</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

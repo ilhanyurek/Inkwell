@@ -688,7 +688,6 @@
     <string name="archive_empty">یہ آرکائیو خالی ہے۔</string>
     <string name="archive_unsupported">Inkwell اس قسم کی فائل نہیں کھول سکتا۔ کسی اور ایپ میں کھولنے کے لیے اس کی کاپی محفوظ کریں۔</string>
     <string name="archive_save_copy">کاپی محفوظ کریں</string>
-    <string name="archive_read_failed">یہ فائل پڑھی نہیں جا سکی۔ ہو سکتا ہے یہ پاس ورڈ سے محفوظ ہو۔</string>
     <string name="legacy_banner_slides">پرانا PowerPoint فارمیٹ (.ppt)۔ محفوظ کرنے پر .pptx کاپی بنتی ہے۔</string>
     <string name="settings_security">سیکیورٹی</string>
     <string name="app_lock">ایپ لاک</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">\"%1$s\" میں جو محفوظ نہیں ہوا وہ ہمیشہ کے لیے مٹ جائے گا۔</string>
     <string name="private_add_failed">سب کچھ کاپی نہیں ہو سکا۔ جو رہ گیا وہ اب بھی اپنی پرانی جگہ پر ہے۔</string>
     <string name="folder_none_supported">Inkwell یہاں کی کوئی فائل نہیں کھول سکتا۔ انہیں دیکھنے کے لیے فلٹر بند کریں۔</string>
+    <string name="archive_copy_banner">یہ آرکائیو کی ایک فائل کی کاپی ہے۔ محفوظ کرنے پر نئی فائل بنتی ہے؛ آرکائیو ویسا ہی رہتا ہے۔</string>
+    <string name="archive_password_title">اس فائل کے لیے پاس ورڈ درکار ہے</string>
+    <string name="archive_read_failed">یہ فائل آرکائیو سے نکالی نہیں جا سکی۔ ہو سکتا ہے یہ خراب ہو یا ایسے طریقے سے کمپریس کی گئی ہو جسے Inkwell نہیں جانتا۔</string>
+    <string name="archive_no_space">اس فائل کو نکالنے کے لیے آلے میں کافی خالی جگہ نہیں ہے۔</string>
+    <string name="book_protected">یہ کتاب نقل سے محفوظ ہے۔ اسے صرف اسی اسٹور کی ایپ میں پڑھا جا سکتا ہے جہاں سے یہ لی گئی ہے۔</string>
+    <string name="book_back">جہاں آپ تھے وہاں واپس جائیں</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

@@ -1,7 +1,6 @@
 package com.office.app.ui.common
 
 import com.office.app.ui.design.ButtonShape
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -217,7 +216,7 @@ fun shareUri(context: Context, uri: Uri, mime: String, chooserTitle: String) {
         clipData = ClipData.newRawUri("", shared)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
+    runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }.onFailure { toast(context, context.getString(R.string.error_no_app)) }
 }
 
 fun openWithOtherApp(context: Context, uri: Uri, mime: String) {
@@ -227,7 +226,8 @@ fun openWithOtherApp(context: Context, uri: Uri, mime: String) {
     }
     try {
         context.startActivity(Intent.createChooser(intent, null))
-    } catch (_: ActivityNotFoundException) {
+    } catch (_: RuntimeException) {
+        // No app for it, or an address that Android does not let out.
         Toast.makeText(context, R.string.error_no_app, Toast.LENGTH_SHORT).show()
     }
 }

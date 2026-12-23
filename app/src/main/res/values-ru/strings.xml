@@ -688,7 +688,6 @@
     <string name="archive_empty">Этот архив пуст.</string>
     <string name="archive_unsupported">Inkwell не умеет открывать такие файлы. Сохраните копию, чтобы открыть её в другом приложении.</string>
     <string name="archive_save_copy">Сохранить копию</string>
-    <string name="archive_read_failed">Не удалось прочитать файл. Возможно, он защищён паролем.</string>
     <string name="legacy_banner_slides">Старый формат PowerPoint (.ppt). При сохранении создаётся копия .pptx.</string>
     <string name="settings_security">Безопасность</string>
     <string name="app_lock">Блокировка приложения</string>
@@ -905,6 +904,12 @@
     <string name="draft_discard_body">Всё, что не сохранено в \"%1$s\", будет удалено навсегда.</string>
     <string name="private_add_failed">Не всё удалось скопировать. Недостающие файлы остались на прежнем месте.</string>
     <string name="folder_none_supported">Inkwell не может открыть ни один из файлов в этой папке. Отключите фильтр, чтобы увидеть их.</string>
+    <string name="archive_copy_banner">Это копия файла из архива. При сохранении создаётся новый файл, а архив не меняется.</string>
+    <string name="archive_password_title">Для этого файла нужен пароль</string>
+    <string name="archive_read_failed">Не удалось распаковать файл. Возможно, он повреждён или сжат способом, который Inkwell не знает.</string>
+    <string name="archive_no_space">На устройстве недостаточно свободного места, чтобы распаковать этот файл.</string>
+    <string name="book_protected">Эта книга защищена от копирования. Читать её можно только в приложении магазина, где она куплена.</string>
+    <string name="book_back">Вернуться туда, где вы были</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

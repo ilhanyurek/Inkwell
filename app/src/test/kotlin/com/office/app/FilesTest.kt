@@ -349,4 +349,20 @@ class FilesTest {
         assertFalse(File(dir, "new.pdf").exists())
         assertEquals("old", File(dir, "old.pdf").readText())
     }
+
+    @Test
+    fun whatOtherAppsAreGivenIsACopyTheyCanRead() = runBlocking {
+        val private = Uri.fromFile(File(c.privateFiles.dir, "Diary 1.txt").apply { writeText("dear diary") })
+        val unpacked = Uri.fromFile(c.files.unpacked(Uri.parse("content://x/a.zip"), "2026/Diary 1.txt").apply { writeText("from the archive") })
+        for ((uri, text) in listOf(private to "dear diary", unpacked to "from the archive")) {
+            val out = com.office.app.ui.common.shareableUri(app, c.files.toHandOver(uri))
+            assertEquals("content", out.scheme)
+            assertEquals(text, app.contentResolver.openInputStream(out)!!.use { it.readBytes().decodeToString() })
+            assertEquals("Diary 1.txt", out.lastPathSegment)
+        }
+        // A file that others can read is handed over as it is.
+        val open = Uri.parse("content://x/open.txt")
+        assertEquals(open, c.files.toHandOver(open))
+        c.privateFiles.dir.listFiles()!!.forEach { it.delete() }
+    }
 }
