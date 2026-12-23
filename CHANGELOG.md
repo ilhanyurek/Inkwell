@@ -47,6 +47,14 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - A new document that you saved comes back after the app is closed, and opening it from the list does not open it a second time
 - Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet
 - Find scrolls to the place it found
+- PDF forms show what is filled in, can be ticked and filled in by touching the page, and take Turkish, Arabic, Hindi and all other letters
+- Stamps and notes that other apps left in a PDF are seen on its pages, in prints and in pictures of them
+- A PDF with a password keeps it when you save, share or split it, and a draft of it is kept as well
+- Links and the contents list of a PDF lead to the right place on the page; web addresses are shown before they open
+- Zooming a PDF keeps the place between your fingers, goes up to 800% and stays sharp. One finger moves an enlarged page in every direction
+- Searching a PDF marks what it found and goes to it, also in words that are split between two lines
+- Pages taken out of a PDF leave nothing behind in the file: bookmarks, links and form fields follow the pages, and what was hidden is gone from the whole file
+- A paragraph you are editing on a PDF page is no longer lost when you go back, save, share or print
 - Several files shared to Inkwell at once are all opened
 - Pinned files stay in the recent list however many files you open after them
 - The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher

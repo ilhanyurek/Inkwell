@@ -2,6 +2,9 @@ package com.office.app.ui.pdf
 
 import android.net.Uri
 import com.office.app.data.FileRepository
+import com.office.app.ui.ink.PdfPages
+import com.tom_roush.pdfbox.cos.COSDictionary
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -58,6 +61,8 @@ data class AnnotationInfo(
     val ink: MarkInk? = null,
     /** The file asks to leave the annotation as it is. */
     val locked: Boolean = false,
+    /** Its look is part of the shown page, so nothing is drawn over it. */
+    val inPage: Boolean = false,
 ) {
     operator fun contains(p: PagePoint) = p.x in left..right && p.y in top..bottom
 
@@ -65,32 +70,15 @@ data class AnnotationInfo(
     val key: String get() = "$page:$index"
 }
 
-/** A word on a page with its box normalised like [PagePoint]; [line] groups words on the same text line. */
-data class PdfWord(val text: String, val left: Float, val top: Float, val right: Float, val bottom: Float, val line: Int) {
-    operator fun contains(p: PagePoint) = p.x in left..right && p.y in top..bottom
-    val centerX get() = (left + right) / 2
-    val centerY get() = (top + bottom) / 2
-}
-
 /** One entry of the document outline (bookmarks). */
-data class OutlineItem(val title: String, val level: Int, val page: Int)
-
-enum class FieldType { TEXT, CHECKBOX, CHOICE, RADIO }
+data class OutlineItem(val title: String, val level: Int, val page: Int, /** How far down the page, when it is not its top. */ val y: Float? = null)
 
 enum class RedactMode { BLUR, BLACK }
 
-/** An interactive form field and its current value ("true"/"false" for check boxes). */
-data class FormField(
-    val name: String,
-    val label: String,
-    val type: FieldType,
-    val value: String,
-    val options: List<String> = emptyList(),
-    val readOnly: Boolean = false,
-)
-
 /** PDF operations backed by PDFBox. All functions run on the IO dispatcher. */
 object PdfTools {
+
+    private val USAGE_RIGHTS = listOf("UR", "UR3").map(COSName::getPDFName)
 
     suspend fun merge(files: FileRepository, inputs: List<Uri>, output: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
@@ -112,51 +100,68 @@ object PdfTools {
         }
     }
 
-    /** Opens [file] (optionally with a password), applies [block] and saves back to [file]. */
-    internal suspend fun edit(file: File, password: String?, block: (PDDocument) -> Unit) = withContext(Dispatchers.IO) {
-        val doc = if (password != null) PDDocument.load(file, password) else PDDocument.load(file)
-        doc.use {
+    /** How much of a file is kept in memory; the rest of a larger one waits in a file beside it. */
+    private const val IN_MEMORY = 48L * 1024 * 1024
+
+    /** Opens a PDF of any size. */
+    internal fun load(file: File, password: String = ""): PDDocument =
+        PDDocument.load(file, password, MemoryUsageSetting.setupMixed(IN_MEMORY).setTempDir(file.absoluteFile.parentFile))
+
+    /** Applies [block] to [file] and saves it in place. */
+    internal suspend fun edit(file: File, block: (PDDocument) -> Unit) = withContext(Dispatchers.IO) {
+        load(file).use {
             if (it.isEncrypted) it.isAllSecurityToBeRemoved = true
             block(it)
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            it.save(tmp)
-            if (!tmp.renameTo(file)) {
-                tmp.copyTo(file, overwrite = true)
-                tmp.delete()
-            }
+            // Signed for what only certain apps may do with the file, which no longer fits once it is changed.
+            (it.documentCatalog.cosObject.getDictionaryObject(COSName.PERMS) as? COSDictionary)?.let { p -> USAGE_RIGHTS.forEach(p::removeItem) }
+            saveInPlace(it, file)
+        }
+    }
+
+    /** Writes [doc] to [file] in one step, so that a failure leaves the file as it was. */
+    internal fun saveInPlace(doc: PDDocument, file: File) {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        try {
+            doc.save(tmp)
+            if (!tmp.renameTo(file)) tmp.copyTo(file, overwrite = true)
+        } finally {
+            tmp.delete()
         }
     }
 
     /** Writes a decrypted copy of a password-protected PDF. Throws if the password is wrong. */
     suspend fun decrypt(source: File, password: String, target: File) = withContext(Dispatchers.IO) {
-        PDDocument.load(source, password).use { doc ->
-            doc.isAllSecurityToBeRemoved = true
-            doc.save(target)
-        }
+        PdfLock.open(source, password, target)
     }
 
-    suspend fun rotate(file: File, pageIndex: Int, degrees: Int) = edit(file, null) { doc ->
+    suspend fun rotate(file: File, pageIndex: Int, degrees: Int) = edit(file) { doc ->
         val page = doc.getPage(pageIndex)
         page.rotation = ((page.rotation + degrees) % 360 + 360) % 360
     }
 
     /** Any change to the pages of [file], written back in place. */
-    suspend fun editPages(file: File, block: (PDDocument) -> Unit) = edit(file, null) { doc -> block(doc) }
+    suspend fun editPages(file: File, block: (PDDocument) -> Unit) = edit(file) { doc -> block(doc) }
 
-    suspend fun deletePage(file: File, pageIndex: Int) = edit(file, null) { doc ->
-        if (doc.numberOfPages > 1) doc.removePage(pageIndex)
+    suspend fun deletePage(file: File, pageIndex: Int) = edit(file) { doc ->
+        if (doc.numberOfPages > 1) PdfArrange.remove(doc, listOf(pageIndex))
     }
 
-    /** Copies pages [from]..[to] (0-based, inclusive) into a new PDF written to [output]. */
-    suspend fun extract(files: FileRepository, file: File, from: Int, to: Int, output: Uri) = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { src ->
-            PDDocument().use { dst ->
-                for (i in from..to) {
-                    val imported = dst.importPage(src.getPage(i))
-                    imported.rotation = src.getPage(i).rotation
-                }
-                files.write(output) { dst.save(it) }
+    /** Copies pages [from]..[to] (0-based, inclusive) into a new PDF written to [output], protected with [lock]. */
+    suspend fun extract(files: FileRepository, file: File, from: Int, to: Int, output: Uri, lock: PdfLock? = null) = withContext(Dispatchers.IO) {
+        // Complete before anything is written to where it goes.
+        val part = File(file.parentFile, "pages_${System.nanoTime()}.pdf")
+        val whole = File(file.parentFile, part.name + ".out")
+        try {
+            load(file).use { doc ->
+                if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
+                PdfArrange.keep(doc, (from..to).toList())
+                doc.save(part)
             }
+            lock?.write(part, whole)
+            files.writeFile(output, if (lock != null) whole else part)
+        } finally {
+            part.delete()
+            whole.delete()
         }
     }
 
@@ -167,20 +172,20 @@ object PdfTools {
     internal fun rgbFloats(rgb: Int) = floatArrayOf(((rgb shr 16) and 0xFF) / 255f, ((rgb shr 8) and 0xFF) / 255f, (rgb and 0xFF) / 255f)
 
     /** Adds a highlight annotation between two corners; it can be removed again later. */
-    suspend fun highlight(file: File, pageIndex: Int, a: PagePoint, b: PagePoint, rgb: Int) = edit(file, null) { doc ->
+    suspend fun highlight(file: File, pageIndex: Int, a: PagePoint, b: PagePoint, rgb: Int) = edit(file) { doc ->
         val box = PageBox(minOf(a.x, b.x), minOf(a.y, b.y), maxOf(a.x, b.x), maxOf(a.y, b.y))
         PdfMarks.addMarkup(doc, pageIndex, MarkupKind.HIGHLIGHT, listOf(box), rgb, "")
     }
 
     /** Adds a text box with its top-left at [at]. */
-    suspend fun addText(file: File, pageIndex: Int, at: PagePoint, text: String, sizePt: Float, rgb: Int) = edit(file, null) { doc ->
+    suspend fun addText(file: File, pageIndex: Int, at: PagePoint, text: String, sizePt: Float, rgb: Int) = edit(file) { doc ->
         PdfMarks.addTextBox(doc, pageIndex, at, text, sizePt, rgb, boxed = false)
     }
 
     /** Like [edit] for changes to annotations only; returns the document's annotations afterwards. */
     suspend fun editMarks(file: File, block: (PDDocument) -> Unit): List<AnnotationInfo> {
         var marks: List<AnnotationInfo> = emptyList()
-        edit(file, null) { doc ->
+        edit(file) { doc ->
             block(doc)
             marks = MarkReader.read(doc)
         }
@@ -189,10 +194,10 @@ object PdfTools {
 
     /** Annotations a user may want to see and remove (not form fields, links or popups). */
     suspend fun annotations(file: File): List<AnnotationInfo> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { MarkReader.read(it) }
+        load(file).use { MarkReader.read(it) }
     }
 
-    suspend fun deleteAnnotation(file: File, pageIndex: Int, index: Int) = edit(file, null) { doc ->
+    suspend fun deleteAnnotation(file: File, pageIndex: Int, index: Int) = edit(file) { doc ->
         val page = doc.getPage(pageIndex)
         val list = page.annotations.toMutableList()
         if (index in list.indices) {
@@ -203,99 +208,64 @@ object PdfTools {
         }
     }
 
-    /** Stamps an image (e.g. a signature PNG) into the page between two corners. */
-    suspend fun stampImage(file: File, pageIndex: Int, a: PagePoint, b: PagePoint, image: android.graphics.Bitmap) = edit(file, null) { doc ->
+    /** Stamps an image (e.g. a signature PNG) into the page between two corners, upright as the page is shown. */
+    suspend fun stampImage(file: File, pageIndex: Int, a: PagePoint, b: PagePoint, image: android.graphics.Bitmap) = edit(file) { doc ->
         val page = doc.getPage(pageIndex)
-        val p1 = toUserSpace(page, a)
-        val p2 = toUserSpace(page, b)
+        val left = minOf(a.x, b.x)
+        val bottom = maxOf(a.y, b.y)
+        val (x0, y0) = toUserSpace(page, PagePoint(left, bottom))
+        val (x1, y1) = toUserSpace(page, PagePoint(maxOf(a.x, b.x), bottom))
+        val (x2, y2) = toUserSpace(page, PagePoint(left, minOf(a.y, b.y)))
         val xobject = com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory.createFromImage(doc, image)
         PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
-            cs.drawImage(
-                xobject,
-                minOf(p1.first, p2.first),
-                minOf(p1.second, p2.second),
-                kotlin.math.abs(p1.first - p2.first),
-                kotlin.math.abs(p1.second - p2.second),
-            )
+            cs.drawImage(xobject, com.tom_roush.pdfbox.util.Matrix(x1 - x0, y1 - y0, x2 - x0, y2 - y0, x0, y0))
         }
     }
 
     /** Lists the fillable fields of an AcroForm, or an empty list when the PDF has none. */
-    suspend fun formFields(file: File): List<FormField> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
-            val form = doc.documentCatalog.acroForm ?: return@use emptyList()
-            form.fieldTree.mapNotNull { f ->
-                val label = f.alternateFieldName?.takeIf { it.isNotBlank() } ?: f.partialName ?: f.fullyQualifiedName
-                when (f) {
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField ->
-                        FormField(f.fullyQualifiedName, label, FieldType.TEXT, f.value.orEmpty(), readOnly = f.isReadOnly)
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox ->
-                        FormField(f.fullyQualifiedName, label, FieldType.CHECKBOX, f.isChecked.toString(), readOnly = f.isReadOnly)
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton ->
-                        FormField(f.fullyQualifiedName, label, FieldType.RADIO, f.value.orEmpty(), f.exportValues.orEmpty(), f.isReadOnly)
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice ->
-                        FormField(f.fullyQualifiedName, label, FieldType.CHOICE, f.value.firstOrNull().orEmpty(), f.options.orEmpty(), f.isReadOnly)
-                    else -> null
-                }
-            }.toList()
-        }
-    }
+    suspend fun formFields(file: File): List<FormField> = withContext(Dispatchers.IO) { load(file).use { PdfForms.fields(it) } }
 
     /** Writes field values; with [flatten] the form becomes plain page content that can no longer be edited. */
-    suspend fun fillForm(file: File, values: Map<String, String>, flatten: Boolean) = edit(file, null) { doc ->
-        val form = doc.documentCatalog.acroForm ?: return@edit
-        for ((name, value) in values) {
-            val f = form.getField(name) ?: continue
-            runCatching {
-                when (f) {
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDCheckBox -> if (value == "true") f.check() else f.unCheck()
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDTextField -> f.value = value
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDRadioButton -> if (value.isNotEmpty()) f.value = value
-                    is com.tom_roush.pdfbox.pdmodel.interactive.form.PDChoice -> if (value.isNotEmpty()) f.setValue(value)
-                    else -> f.setValue(value)
-                }
-            }.onFailure {
-                // Some fonts cannot regenerate appearances; let viewers draw them instead.
-                form.needAppearances = true
-            }
-        }
-        if (flatten) runCatching { form.flatten() }
+    suspend fun fillForm(file: File, values: Map<String, String>, flatten: Boolean) = edit(file) { doc ->
+        PdfForms.fill(doc, values)
+        if (flatten) PdfForms.flatten(doc)
     }
 
     /**
-     * Irreversibly redacts regions: each affected page is replaced by an image of itself (rendered
-     * beforehand into [pages]) in which the regions are pixelated or blacked out. The page's text,
-     * fonts, images and annotations are removed, so the hidden content cannot be recovered.
+     * Irreversibly redacts regions: each affected page is replaced by a picture of itself, with everything that lies
+     * on it, in which the regions are pixelated or blacked out. The page's text, fonts, images, annotations and form
+     * fields are removed, and what the file says about them elsewhere, so the hidden content cannot be recovered.
      */
-    suspend fun redact(file: File, pages: Map<Int, android.graphics.Bitmap>, regions: Map<Int, List<Pair<PagePoint, PagePoint>>>, mode: RedactMode) =
-        edit(file, null) { doc ->
-            val form = doc.documentCatalog.acroForm
-            for ((index, source) in pages) {
-                val bmp = source.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-                regions[index].orEmpty().forEach { (a, b) -> obscure(bmp, a, b, mode) }
-                val page = doc.getPage(index)
-                // Size of the page as displayed (rotation applied), in points.
-                val rotated = ((page.rotation % 360) + 360) % 360 in setOf(90, 270)
-                val w = if (rotated) page.cropBox.height else page.cropBox.width
-                val h = if (rotated) page.cropBox.width else page.cropBox.height
-                // Drop form fields whose widgets live on this page, so their values go too.
-                if (form != null) {
-                    val widgets = page.annotations.filter { it.subtype == "Widget" }.map { it.cosObject }.toSet()
-                    if (widgets.isNotEmpty()) {
-                        form.fields = form.fields.filter { f -> f.widgets.none { it.cosObject in widgets } }
+    suspend fun redact(file: File, regions: Map<Int, List<Pair<PagePoint, PagePoint>>>, mode: RedactMode) = withContext(Dispatchers.IO) {
+        val whole = File(file.parentFile, "whole_${System.nanoTime()}.pdf")
+        try {
+            val drawn = PdfLook.forPictures(file, whole, regions.keys.toList())
+            PdfPages(if (drawn) whole else file).use { pages ->
+                edit(file) { doc ->
+                    for ((index, boxes) in regions.toSortedMap()) {
+                        val page = doc.getPage(index)
+                        // Size of the page as displayed (rotation applied), in points.
+                        val turned = page.rotation % 180 != 0
+                        val w = if (turned) page.cropBox.height else page.cropBox.width
+                        val h = if (turned) page.cropBox.width else page.cropBox.height
+                        // 200 dots per inch, as a scanner would.
+                        val picture = pages.picture(index, (w * 200f / 72f).toInt().coerceIn(600, 2400))
+                        boxes.forEach { (a, b) -> obscure(picture, a, b, mode) }
+                        PdfArrange.empty(doc, page)
+                        page.resources = PDResources()
+                        page.rotation = 0
+                        page.mediaBox = PDRectangle(0f, 0f, w, h)
+                        page.cropBox = PDRectangle(0f, 0f, w, h)
+                        val image = com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromImage(doc, picture, 0.9f)
+                        PDPageContentStream(doc, page, PDPageContentStream.AppendMode.OVERWRITE, true).use { cs -> cs.drawImage(image, 0f, 0f, w, h) }
+                        picture.recycle()
                     }
                 }
-                page.annotations = emptyList()
-                page.resources = PDResources()
-                page.rotation = 0
-                page.mediaBox = PDRectangle(0f, 0f, w, h)
-                page.cropBox = PDRectangle(0f, 0f, w, h)
-                val image = com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromImage(doc, bmp, 0.9f)
-                PDPageContentStream(doc, page, PDPageContentStream.AppendMode.OVERWRITE, true).use { cs ->
-                    cs.drawImage(image, 0f, 0f, w, h)
-                }
             }
+        } finally {
+            whole.delete()
         }
+    }
 
     /** Destroys the pixels in a region: a heavy pixelation followed by a blur, or a solid black box. */
     private fun obscure(bmp: android.graphics.Bitmap, a: PagePoint, b: PagePoint, mode: RedactMode) {
@@ -317,50 +287,8 @@ object PdfTools {
         canvas.drawBitmap(blurred, null, rect, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
     }
 
-    /** Text of every page, used for search. */
     /** The words of one page in reading order, with their boxes. */
-    suspend fun words(file: File, pageIndex: Int): List<PdfWord> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
-            val out = ArrayList<PdfWord>()
-            val stripper = object : PDFTextStripper() {
-                var line = 0
-                var lastBaseline = Float.NaN
-                override fun writeString(text: String, positions: MutableList<com.tom_roush.pdfbox.text.TextPosition>) {
-                    val word = ArrayList<com.tom_roush.pdfbox.text.TextPosition>()
-                    fun flush() {
-                        if (word.isEmpty()) return
-                        val first = word.first()
-                        val w = first.pageWidth.takeIf { it > 0f } ?: return
-                        val h = first.pageHeight.takeIf { it > 0f } ?: return
-                        val baseline = first.yDirAdj
-                        val height = word.maxOf { it.heightDir }.coerceAtLeast(1f)
-                        if (!lastBaseline.isNaN() && kotlin.math.abs(baseline - lastBaseline) > height * 0.5f) line++
-                        lastBaseline = baseline
-                        val left = word.minOf { it.xDirAdj }
-                        val right = word.maxOf { it.xDirAdj + it.widthDirAdj }
-                        out += PdfWord(
-                            word.joinToString("") { it.unicode },
-                            (left / w).coerceIn(0f, 1f),
-                            ((baseline - height) / h).coerceIn(0f, 1f),
-                            (right / w).coerceIn(0f, 1f),
-                            ((baseline + height * 0.25f) / h).coerceIn(0f, 1f),
-                            line,
-                        )
-                        word.clear()
-                    }
-                    for (tp in positions) {
-                        if (tp.unicode.isBlank()) flush() else word += tp
-                    }
-                    flush()
-                }
-            }
-            stripper.sortByPosition = true
-            stripper.startPage = pageIndex + 1
-            stripper.endPage = pageIndex + 1
-            runCatching { stripper.getText(doc) }
-            out
-        }
-    }
+    suspend fun words(file: File, pageIndex: Int): List<PdfWord> = withContext(Dispatchers.IO) { load(file).use { PdfWords.of(it, pageIndex) } }
 
     /** Joins words into text, with a line break where the text line changes. */
     fun joinWords(words: List<PdfWord>): String = buildString {
@@ -372,27 +300,9 @@ object PdfTools {
         }
     }
 
-    /** The document's bookmarks, flattened with their nesting level. */
-    suspend fun outline(file: File): List<OutlineItem> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
-            val out = ArrayList<OutlineItem>()
-            fun walk(node: com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineNode, level: Int) {
-                var item = node.firstChild
-                var guard = 0
-                while (item != null && guard++ < 2000) {
-                    val page = runCatching { item.findDestinationPage(doc)?.let { doc.pages.indexOf(it) } }.getOrNull() ?: -1
-                    out += OutlineItem(item.title.orEmpty().trim(), level, page)
-                    if (level < 6) walk(item, level + 1)
-                    item = item.nextSibling
-                }
-            }
-            doc.documentCatalog.documentOutline?.let { walk(it, 0) }
-            out.filter { it.title.isNotEmpty() }
-        }
-    }
-
+    /** The text of every page, line by line. */
     suspend fun pageTexts(file: File): List<String> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
+        load(file).use { doc ->
             val stripper = PDFTextStripper()
             (1..doc.numberOfPages).map { n ->
                 stripper.startPage = n
@@ -401,6 +311,9 @@ object PdfTools {
             }
         }
     }
+
+    /** The document's bookmarks, flattened with their nesting level. */
+    suspend fun outline(file: File): List<OutlineItem> = withContext(Dispatchers.IO) { load(file).use { PdfContents.outline(it) } }
 
     internal fun loadFont(doc: PDDocument): PDFont {
         val candidates = listOf(

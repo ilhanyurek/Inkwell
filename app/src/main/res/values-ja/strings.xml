@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s からファイルを取得できませんでした</string>
     <string name="online_unreachable_why">インターネット接続を確認して、もう一度お試しください。ファイルが移動または削除された可能性もあります。</string>
     <string name="action_try_again">再試行</string>
+    <string name="pdf_form_choices">選択肢を表示</string>
+    <string name="link_open_title">このリンクを開きますか？</string>
+    <string name="link_no_app">このリンクを開けるアプリがありません。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

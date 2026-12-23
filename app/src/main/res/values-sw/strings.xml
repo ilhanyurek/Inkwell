@@ -892,6 +892,9 @@
     <string name="online_unreachable">Faili haikuweza kuletwa kutoka %1$s</string>
     <string name="online_unreachable_why">Angalia muunganisho wa intaneti na ujaribu tena. Huenda pia faili imehamishwa au kufutwa huko.</string>
     <string name="action_try_again">Jaribu tena</string>
+    <string name="pdf_form_choices">Onyesha chaguo</string>
+    <string name="link_open_title">Fungua kiungo hiki?</string>
+    <string name="link_no_app">Hakuna programu inayoweza kufungua kiungo hiki.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

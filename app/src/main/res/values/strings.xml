@@ -931,4 +931,7 @@
     <string name="online_unreachable">The file could not be fetched from %1$s</string>
     <string name="online_unreachable_why">Check the internet connection and try again. The file may also have been moved or deleted there.</string>
     <string name="action_try_again">Try again</string>
+    <string name="pdf_form_choices">Show the choices</string>
+    <string name="link_open_title">Open this link?</string>
+    <string name="link_no_app">No app can open this link.</string>
 </resources>

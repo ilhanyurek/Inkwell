@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s मधून फाइल आणता आली नाही</string>
     <string name="online_unreachable_why">इंटरनेट कनेक्शन तपासा आणि पुन्हा प्रयत्न करा. फाइल तिथे हलवली किंवा हटवली गेली असण्याचीही शक्यता आहे.</string>
     <string name="action_try_again">पुन्हा प्रयत्न करा</string>
+    <string name="pdf_form_choices">पर्याय दाखवा</string>
+    <string name="link_open_title">ही लिंक उघडायची?</string>
+    <string name="link_no_app">कोणतेही अ‍ॅप ही लिंक उघडू शकत नाही.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

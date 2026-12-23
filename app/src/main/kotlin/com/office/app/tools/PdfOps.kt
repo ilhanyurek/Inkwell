@@ -10,6 +10,10 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.office.app.export.PdfExporter
+import com.office.app.ui.pdf.PagePlace
+import com.office.app.ui.pdf.PdfArrange
+import com.office.app.ui.pdf.PdfLook
+import com.office.app.ui.pdf.PdfMarks
 import com.office.app.ui.pdf.PdfTools
 import com.office.app.ui.common.Pictures
 import com.office.app.ui.slides.SlideRenderer
@@ -45,6 +49,7 @@ import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix as PdfMatrix
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -72,7 +77,7 @@ object PdfOps {
     )
 
     private fun load(file: File, password: String?): PDDocument {
-        val doc = if (password.isNullOrEmpty()) PDDocument.load(file) else PDDocument.load(file, password)
+        val doc = PdfTools.load(file, password.orEmpty())
         if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
         return doc
     }
@@ -90,50 +95,60 @@ object PdfOps {
         merger.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly())
     }
 
-    /** Builds a new PDF from [pages] of [file] (in that order, duplicates allowed, -1 = blank page). */
-    suspend fun organize(file: File, pages: List<PageSpec>, output: File, password: String? = null) = withContext(Dispatchers.IO) {
-        load(file, password).use { src ->
-            PDDocument().use { dst ->
-                var lastBox = PDRectangle.A4
-                for (spec in pages) {
-                    val page = if (spec.isBlank) {
-                        PDPage(PDRectangle(lastBox.width, lastBox.height)).also { dst.addPage(it) }
-                    } else {
-                        val s = src.getPage(spec.source)
-                        lastBox = s.mediaBox
-                        dst.importPage(s).also { it.rotation = s.rotation }
-                    }
-                    page.rotation = ((page.rotation + spec.rotation) % 360 + 360) % 360
-                }
-                dst.save(output)
-            }
+    /**
+     * Writes [file] with its pages as in [pages] (in that order, duplicates allowed, -1 = blank page). Forms, bookmarks
+     * and links stay with their pages. [part] makes it a document of its own, without the files attached to the whole.
+     */
+    suspend fun organize(file: File, pages: List<PageSpec>, output: File, password: String? = null, part: Boolean = false) = withContext(Dispatchers.IO) {
+        load(file, password).use { doc ->
+            if (part) PdfArrange.keep(doc, pages.map { it.source }) else PdfArrange.arrange(doc, pages.map { PagePlace(it.source, it.rotation) })
+            doc.save(output)
         }
     }
 
     suspend fun extractPages(file: File, pages: List<Int>, output: File, password: String? = null) =
-        organize(file, pages.map { PageSpec(it) }, output, password)
+        organize(file, pages.map { PageSpec(it) }, output, password, part = true)
 
-    suspend fun deletePages(file: File, pages: Set<Int>, output: File, password: String? = null) {
-        val count = pageCount(file, password)
-        val keep = (0 until count).filter { it !in pages }
-        require(keep.isNotEmpty()) { "At least one page must remain" }
-        organize(file, keep.map { PageSpec(it) }, output, password)
-    }
-
-    suspend fun rotatePages(file: File, pages: Set<Int>?, degrees: Int, output: File, password: String? = null) {
-        val count = pageCount(file, password)
-        organize(file, (0 until count).map { PageSpec(it, if (pages == null || it in pages) degrees else 0) }, output, password)
-    }
-
-    /** Splits into files of [every] pages each; returns the parts written by [part]. */
-    suspend fun split(file: File, every: Int, dir: File, password: String? = null): List<File> {
-        val count = pageCount(file, password)
-        val base = file.nameWithoutExtension
-        return (0 until count step every).mapIndexed { n, start ->
-            val out = File(dir, "$base-${n + 1}.pdf")
-            extractPages(file, (start until minOf(count, start + every)).toList(), out, password)
-            out
+    suspend fun deletePages(file: File, pages: Set<Int>, output: File, password: String? = null) = withContext(Dispatchers.IO) {
+        load(file, password).use { doc ->
+            require((0 until doc.numberOfPages).any { it !in pages }) { "At least one page must remain" }
+            PdfArrange.remove(doc, pages)
+            doc.save(output)
         }
+    }
+
+    suspend fun rotatePages(file: File, pages: Set<Int>?, degrees: Int, output: File, password: String? = null) = withContext(Dispatchers.IO) {
+        load(file, password).use { doc ->
+            PdfMarks.rotate(doc, pages ?: (0 until doc.numberOfPages).toList(), degrees)
+            doc.save(output)
+        }
+    }
+
+    /**
+     * Splits into files of [every] pages each. The document is halved again and again, so that a long one is not read
+     * from start to end for every part.
+     */
+    suspend fun split(file: File, every: Int, dir: File, password: String? = null): List<File> = withContext(Dispatchers.IO) {
+        val base = file.nameWithoutExtension
+        val parts = ArrayList<File>()
+        suspend fun cut(from: File, count: Int, password: String?) {
+            if (count <= every) {
+                parts += File(dir, "$base-${parts.size + 1}.pdf").also { extractPages(from, (0 until count).toList(), it, password) }
+                return
+            }
+            val half = ((count + every - 1) / every / 2) * every
+            for (range in listOf(0 until half, half until count)) {
+                val piece = File.createTempFile("split", ".pdf", dir)
+                try {
+                    extractPages(from, range.toList(), piece, password)
+                    cut(piece, range.count(), null)
+                } finally {
+                    piece.delete()
+                }
+            }
+        }
+        cut(file, pageCount(file, password), password)
+        parts
     }
 
     // --- Optimize -----------------------------------------------------------------------------
@@ -285,18 +300,21 @@ object PdfOps {
 
     // --- Convert from PDF -----------------------------------------------------------------------
 
-    /** Renders pages with the platform renderer; [onPage] receives each page bitmap and must not keep it. */
+    /** Renders pages with the platform renderer, with all that lies on them; [onPage] receives each page bitmap and must not keep it. */
     suspend fun renderPages(file: File, pages: List<Int>?, longSidePx: Int, onPage: (Int, Bitmap) -> Unit) = withContext(Dispatchers.IO) {
-        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-            PdfRenderer(pfd).use { r ->
-                for (i in pages ?: (0 until r.pageCount).toList()) {
-                    r.openPage(i).use { page ->
-                        val s = longSidePx.toFloat() / maxOf(page.width, page.height)
-                        val bmp = Bitmap.createBitmap((page.width * s).toInt().coerceAtLeast(1), (page.height * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                        bmp.eraseColor(android.graphics.Color.WHITE)
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        onPage(i, bmp)
-                        bmp.recycle()
+        PdfLook.drawnIn(file, pages) { drawn ->
+            ParcelFileDescriptor.open(drawn, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                PdfRenderer(pfd).use { r ->
+                    for (i in pages ?: (0 until r.pageCount).toList()) {
+                        ensureActive()
+                        r.openPage(i).use { page ->
+                            val s = longSidePx.toFloat() / maxOf(page.width, page.height)
+                            val bmp = Bitmap.createBitmap((page.width * s).toInt().coerceAtLeast(1), (page.height * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(android.graphics.Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            onPage(i, bmp)
+                            bmp.recycle()
+                        }
                     }
                 }
             }
@@ -322,6 +340,8 @@ object PdfOps {
 
     suspend fun pdfToText(file: File, password: String? = null): String = withContext(Dispatchers.IO) {
         load(file, password).use { doc ->
+            // What a form was filled in with is part of its text.
+            runCatching { PdfLook.everything(doc) }
             val stripper = PDFTextStripper()
             (1..doc.numberOfPages).joinToString("\n\n") { n ->
                 stripper.startPage = n
@@ -335,6 +355,7 @@ object PdfOps {
     suspend fun pdfToWord(file: File, output: File, pageLabel: (Int) -> String, password: String? = null) = withContext(Dispatchers.IO) {
         val paragraphs = ArrayList<Paragraph>()
         load(file, password).use { doc ->
+            runCatching { PdfLook.everything(doc) }
             val stripper = PDFTextStripper().apply { paragraphStart = "\n\u0000"; paragraphEnd = "" }
             for (n in 1..doc.numberOfPages) {
                 stripper.startPage = n
@@ -502,37 +523,7 @@ object PdfOps {
     /** Burns form fields and annotations (highlights, notes, stamps) into the page so they can no longer change. */
     suspend fun flatten(file: File, output: File, password: String? = null) = withContext(Dispatchers.IO) {
         load(file, password).use { doc ->
-            doc.documentCatalog.acroForm?.let { form ->
-                runCatching { form.refreshAppearances() }
-                form.flatten()
-            }
-            for (page in doc.pages) {
-                val keep = ArrayList<com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation>()
-                val burn = ArrayList<com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation>()
-                for (a in page.annotations) {
-                    val ap = a.normalAppearanceStream
-                    if (a.subtype in setOf("Link", "Popup", "Widget") || ap == null || a.isHidden || a.isNoView) keep += a else burn += a
-                }
-                if (burn.isEmpty()) continue
-                PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
-                    for (a in burn) {
-                        val ap = a.normalAppearanceStream
-                        val rect = a.rectangle ?: continue
-                        val bbox = ap.bBox ?: continue
-                        if (bbox.width <= 0f || bbox.height <= 0f) continue
-                        cs.saveGraphicsState()
-                        val opacity = a.cosObject.getFloat(COSName.CA, 1f)
-                        if (opacity < 1f) alpha(cs, opacity)
-                        val sx = rect.width / bbox.width
-                        val sy = rect.height / bbox.height
-                        cs.transform(PdfMatrix(sx, 0f, 0f, sy, rect.lowerLeftX - bbox.lowerLeftX * sx, rect.lowerLeftY - bbox.lowerLeftY * sy))
-                        cs.drawForm(ap)
-                        cs.restoreGraphicsState()
-                    }
-                }
-                // Popups belong to the annotations that were burned in.
-                page.annotations = keep.filter { it.subtype != "Popup" }
-            }
+            PdfLook.flatten(doc)
             doc.save(output)
         }
     }

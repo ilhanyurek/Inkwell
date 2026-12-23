@@ -724,26 +724,9 @@ object PdfMarks {
 
     /** Puts the pages in [order] (old indexes, each once). Links, bookmarks and annotations keep working. */
     fun reorder(doc: PDDocument, order: List<Int>) {
-        val pages = doc.pages.toList()
-        require(order.size == pages.size && order.toSet() == pages.indices.toSet()) { "Not a page order" }
-        if (order == pages.indices.toList()) return
-        // Pages can take their size, turn and resources from the branch of the page tree they sit in; write
-        // them on each page before it moves to another branch.
-        for (p in pages) {
-            p.resources = p.resources
-            p.mediaBox = p.mediaBox
-            p.cropBox = p.cropBox
-            p.rotation = p.rotation
-        }
-        val root = doc.documentCatalog.cosObject.getCOSDictionary(COSName.PAGES)
-        val kids = COSArray()
-        for (i in order) {
-            val d = pages[i].cosObject
-            d.setItem(COSName.PARENT, root)
-            kids.add(d)
-        }
-        root.setItem(COSName.KIDS, kids)
-        root.setInt(COSName.COUNT, kids.size())
+        val all = (0 until doc.numberOfPages).toList()
+        require(order.size == all.size && order.toSet() == all.toSet()) { "Not a page order" }
+        if (order != all) PdfArrange.arrange(doc, order.map { PagePlace(it) })
     }
 
     /** Turns the pages in [indexes] by [degrees] (a multiple of 90). */
@@ -759,8 +742,7 @@ object PdfMarks {
     fun delete(doc: PDDocument, indexes: Collection<Int>) {
         val drop = indexes.filter { it in 0 until doc.numberOfPages }.toSet()
         require(drop.size < doc.numberOfPages) { "A PDF needs at least one page" }
-        val pages = doc.pages.toList()
-        for (i in drop.sortedDescending()) doc.removePage(pages[i])
+        if (drop.isNotEmpty()) PdfArrange.remove(doc, drop)
     }
 }
 

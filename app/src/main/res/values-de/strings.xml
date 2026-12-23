@@ -892,6 +892,9 @@
     <string name="online_unreachable">Die Datei konnte nicht geholt werden: %1$s</string>
     <string name="online_unreachable_why">Prüfen Sie die Internetverbindung und versuchen Sie es noch einmal. Vielleicht wurde die Datei dort auch verschoben oder gelöscht.</string>
     <string name="action_try_again">Erneut versuchen</string>
+    <string name="pdf_form_choices">Auswahl anzeigen</string>
+    <string name="link_open_title">Diesen Link öffnen?</string>
+    <string name="link_no_app">Keine App kann diesen Link öffnen.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

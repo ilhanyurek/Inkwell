@@ -150,7 +150,7 @@ class PdfPen(
         val i = page.pdf!!.page
         val k = page.width / sizes[i].first.coerceAtLeast(1)
         pdf.draw(i, into, Matrix(toPixels).apply { preScale(k, k) })
-        val under = marks[i].orEmpty().filter { !it.writable }
+        val under = marks[i].orEmpty().filter { !it.writable && !it.inPage }
         if (under.isEmpty()) return
         val m = FloatArray(9).also(toPixels::getValues)
         val scale = m[Matrix.MSCALE_X]

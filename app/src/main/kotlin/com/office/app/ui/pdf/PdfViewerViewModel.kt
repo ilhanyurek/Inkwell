@@ -2,6 +2,7 @@ package com.office.app.ui.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -22,6 +23,8 @@ import com.office.app.data.DraftStore
 import com.office.app.data.FileInfo
 import com.office.app.ui.common.startLoading
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,9 +34,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class SearchHit(val page: Int, val snippet: String)
+/** Where a search found something: the [nth] match on [page]. */
+data class SearchHit(val page: Int, val nth: Int, val snippet: String)
 
+/** Steps back that are kept: whole files, so fewer of large ones. */
 private const val MAX_HISTORY = 20
+private const val MIN_HISTORY = 3
+private const val MAX_HISTORY_BYTES = 256L * 1024 * 1024
+
+/** Most matches shown of one page. */
+private const val HITS_PER_PAGE = 20
 
 /** Strokes are written into the file together once the pen has rested this long. */
 private const val INK_PAUSE_MS = 1_200L
@@ -63,6 +73,9 @@ class PdfViewerViewModel(
         private set
     /** Bumped whenever the working copy changes, so pages re-render. */
     var version by mutableIntStateOf(0)
+        private set
+    /** Bumped when pages were added, moved or removed; otherwise the old picture of a page stands in for the new one. */
+    var arrangement by mutableIntStateOf(0)
         private set
     private var stateDirty by mutableStateOf(false)
     /** Changes not yet saved, including strokes still waiting to be written. */
@@ -94,14 +107,20 @@ class PdfViewerViewModel(
     private var savedStateId = 0
 
     private var original: File? = null
-    /** The file we render and edit; saved back to [uri] on demand. */
+    /** The file that is edited, free of protection; saved back to [uri] on demand. */
     private var working: File? = null
-    private var password: String? = null
+    /** The pages as they are to be seen, when forms or stamps have to be drawn into them; otherwise [working] shows them. */
+    private var shown: File? = null
+    private var shownCount = 0
+    /** The protection the file came with. It gets it back whenever it leaves the app. */
+    private var lock: PdfLock? = null
+    private var password = ""
     private var renderer: PdfRenderer? = null
     private var descriptor: ParcelFileDescriptor? = null
     private val renderLock = Mutex()
     /** Edits run one after another, in the order they were asked for. */
     private val editLock = Mutex()
+    private var reader: PdfReader? = null
     private var pageTexts: List<String>? = null
 
     private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).toInt()) {
@@ -114,7 +133,7 @@ class PdfViewerViewModel(
         settings = container.settings,
         key = DraftStore.keyFor(uri),
         describe = { Triple(uri, fileName, com.office.core.FileKind.PDF) },
-        writeDraft = { f -> withContext(Dispatchers.IO) { working?.copyTo(f, overwrite = true) } },
+        writeDraft = { f -> withContext(Dispatchers.IO) { writeOut(f) } },
     )
 
     var recoverableDraft by mutableStateOf<Draft?>(null)
@@ -140,41 +159,58 @@ class PdfViewerViewModel(
 
     init {
         startLoading {
+            val copy = runCatching { container.files.copyToCache(uri, info.name) }.getOrElse { state = State.Failed(it.message); return@startLoading }
+            original = copy
+            val work = File(copy.parentFile, "work_${System.nanoTime().toString(36)}_${copy.name}")
             runCatching {
-                val copy = container.files.copyToCache(uri, info.name)
-                original = copy
-                val work = File(copy.parentFile, "work_" + copy.name)
-                copy.copyTo(work, overwrite = true)
+                withContext(Dispatchers.IO) { copy.copyTo(work, overwrite = true) }
                 working = work
                 openRenderer()
-                recoverableDraft = container.drafts.get(autosaver.key)
-                loadFormFields()
-            }.onFailure { e ->
+            }.recoverCatching { e ->
+                if (e is SecurityException) throw e
+                // What Android's engine gives up on may still be read, and is in order once it is written again.
+                withContext(Dispatchers.IO) { PdfLock.open(copy, "", work, rewrite = true) }
+                openRenderer()
+            }.onSuccess { begin() }.onFailure { e ->
                 state = if (e is SecurityException) State.NeedsPassword else State.Failed(e.message)
             }
         }
     }
 
-    private suspend fun openRenderer() = renderLock.withLock {
+    /** The pages can be seen; now for everything else. */
+    private fun begin() {
+        viewModelScope.launch { editLock.withLock { readContents(changed = false) } }
+        recoverableDraft = container.drafts.get(autosaver.key)
+    }
+
+    private suspend fun openRenderer(moved: Boolean = false) = renderLock.withLock {
         val sizes = withContext(Dispatchers.IO) {
             closeRendererLocked()
-            val file = working ?: error("No file")
-            val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-            val r = try {
-                PdfRenderer(pfd)
-            } catch (e: Exception) {
-                pfd.close()
-                throw e
-            }
-            descriptor = pfd
+            val r = shown?.let { f -> runCatching { rendererOf(f) }.onFailure { shown = null }.getOrNull() } ?: rendererOf(working ?: error("No file"))
             renderer = r
             (0 until r.pageCount).map { i -> r.openPage(i).use { it.width to it.height } }
         }
         // Back on the main thread, so the screen sees all of it at once.
         cache.evictAll()
+        wordCache.clear()
+        blockCache.clear()
+        pageTexts = null
+        reader?.close()
+        reader = null
+        if (moved || sizes != pageSizes) arrangement++
         pageSizes = sizes
         version++
         state = State.Ready
+    }
+
+    private fun rendererOf(file: File): PdfRenderer {
+        val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        return try {
+            PdfRenderer(pfd).also { descriptor = pfd }
+        } catch (e: Exception) {
+            pfd.close()
+            throw e
+        }
     }
 
     private fun closeRendererLocked() {
@@ -186,70 +222,152 @@ class PdfViewerViewModel(
 
     fun unlock(pass: String) {
         val src = original ?: return
+        if (busy) return
         viewModelScope.launch {
             jobs++
             val result = runCatching {
-                val decrypted = File(src.parentFile, "work_" + src.name)
-                PdfTools.decrypt(src, pass, decrypted)
-                working = decrypted
+                val work = File(src.parentFile, "work_${System.nanoTime().toString(36)}_${src.name}")
+                lock = withContext(Dispatchers.IO) { PdfLock.open(src, pass, work) }
+                working = work
                 password = pass
                 openRenderer()
             }
             jobs--
             wrongPassword = result.isFailure
-            if (result.isSuccess) loadFormFields()
+            if (result.isSuccess) begin()
         }
     }
+
+    /** What the screen asks for is handed over on the main thread, wherever it was made. */
+    private suspend fun <T> forScreen(block: suspend CoroutineScope.() -> T): T = withContext(Dispatchers.Main.immediate, block)
 
     suspend fun render(index: Int, widthPx: Int): Bitmap? {
         val key = "$version:$index:$widthPx"
         cache.get(key)?.let { return it }
-        return renderLock.withLock {
+        return picture(index) { page ->
+            val height = (widthPx.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
+            Bitmap.createBitmap(widthPx, height, Bitmap.Config.ARGB_8888) to null
+        }?.also { cache.put(key, it) }
+    }
+
+    /** The part of a page that lies [left] and [top] pixels from its corner and is [width] by [height] pixels large, when all of it is [fullWidth] wide. */
+    suspend fun renderPart(index: Int, fullWidth: Int, left: Int, top: Int, width: Int, height: Int): Bitmap? = picture(index) { page ->
+        val k = fullWidth / page.width.toFloat()
+        Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) to Matrix().apply { setScale(k, k); postTranslate(-left.toFloat(), -top.toFloat()) }
+    }
+
+    private suspend fun picture(index: Int, plan: (PdfRenderer.Page) -> Pair<Bitmap, Matrix?>): Bitmap? = forScreen {
+        renderLock.withLock {
             withContext(Dispatchers.IO) {
                 val r = renderer ?: return@withContext null
                 if (index !in 0 until r.pageCount) return@withContext null
+                // Not even a page too large for the memory may end the app.
                 runCatching {
                     r.openPage(index).use { page ->
-                        val height = (widthPx.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
-                        val bmp = Bitmap.createBitmap(widthPx, height, Bitmap.Config.ARGB_8888)
-                        bmp.eraseColor(Color.WHITE)
-                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        bmp
+                        val (bitmap, toPixels) = plan(page)
+                        bitmap.eraseColor(Color.WHITE)
+                        page.render(bitmap, null, toPixels, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        bitmap
                     }
-                }.getOrNull()?.also { cache.put(key, it) }
+                }.getOrNull()
             }
+        }
+    }
+
+    // --- giving the file away ---------------------------------------------------------------------
+
+    /** Writes the file as it leaves the app: with the protection it came with. */
+    private fun writeOut(target: File) {
+        val file = working ?: error("No file")
+        val before = original
+        when {
+            // Not touched yet, so it goes out as it came.
+            stateId == 0 && lock != null && before != null -> before.copyTo(target, overwrite = true)
+            else -> lock?.write(file, target) ?: file.copyTo(target, overwrite = true)
+        }
+    }
+
+    /** Hands the file to [use] as it leaves the app. */
+    private suspend fun leaving(use: suspend (File) -> Unit) {
+        if (lock == null) return use(working ?: error("No file"))
+        val out = File(working!!.parentFile, "out_${System.nanoTime().toString(36)}.pdf")
+        try {
+            withContext(Dispatchers.IO) { writeOut(out) }
+            use(out)
+        } finally {
+            out.delete()
+        }
+    }
+
+    /** Copies the file to [target] once every queued edit (and waiting stroke) is written. */
+    suspend fun copyTo(target: File) = forScreen {
+        commitInk()
+        editLock.withLock { withContext(Dispatchers.IO) { writeOut(target) } }
+    }
+
+    /**
+     * Writes the pages to [target] the way they are to be printed: with everything that lies on them as part of the
+     * page, as printing leaves it out otherwise.
+     */
+    suspend fun copyForPrint(target: File) = forScreen {
+        commitInk()
+        editLock.withLock {
+            val file = working ?: error("No file")
+            withContext(Dispatchers.IO) { if (!runCatching { PdfLook.forPictures(file, target) }.getOrDefault(false)) file.copyTo(target, overwrite = true) }
         }
     }
 
     // --- search ---------------------------------------------------------------------------------
 
+    /** What was searched for last, marked on the pages while the results are open. */
+    var searched by mutableStateOf<String?>(null)
+        private set
+    private var searchJob: Job? = null
+
     fun search(query: String) {
-        val q = query.trim()
-        if (q.isEmpty()) {
-            searchResults = null
-            return
-        }
-        viewModelScope.launch {
+        val q = query.trim().replace(Regex("\\s+"), " ")
+        searchJob?.cancel()
+        searchResults = null
+        searched = q.takeIf { it.isNotEmpty() }
+        if (q.isEmpty()) return
+        searchJob = viewModelScope.launch {
             jobs++
-            val texts = pageTexts ?: runCatching { PdfTools.pageTexts(working!!) }.getOrDefault(emptyList()).also { pageTexts = it }
-            searchResults = texts.flatMapIndexed { page, text ->
-                val flat = text.replace(Regex("\\s+"), " ")
+            try {
+                val known = pageTexts
+                val texts = ArrayList(known.orEmpty())
                 val hits = ArrayList<SearchHit>()
-                var i = flat.indexOf(q, ignoreCase = true)
-                while (i >= 0 && hits.size < 20) {
-                    val from = (i - 30).coerceAtLeast(0)
-                    val to = (i + q.length + 40).coerceAtMost(flat.length)
-                    hits += SearchHit(page, (if (from > 0) "…" else "") + flat.substring(from, to) + (if (to < flat.length) "…" else ""))
-                    i = flat.indexOf(q, i + q.length, ignoreCase = true)
+                val at = version
+                for (page in pageSizes.indices) {
+                    if (known == null) texts += RunningText(words(page, keep = false)).text
+                    val found = texts.getOrNull(page)?.let { hitsOn(page, it, q) }.orEmpty()
+                    hits += found
+                    // Large documents take a while: what was found so far can be used meanwhile.
+                    if (found.isNotEmpty()) searchResults = hits.toList()
                 }
-                hits
+                if (at == version) pageTexts = texts
+                searchResults = hits.toList()
+            } finally {
+                jobs--
             }
-            jobs--
         }
     }
 
+    private fun hitsOn(page: Int, text: String, q: String): List<SearchHit> = RunningText.find(text, q).take(HITS_PER_PAGE).mapIndexed { n, at ->
+        val from = (at.first - 30).coerceAtLeast(0)
+        val to = (at.last + 41).coerceAtMost(text.length)
+        SearchHit(page, n, (if (from > 0) "…" else "") + text.substring(from, to) + (if (to < text.length) "…" else ""))
+    }
+
+    /** Where [searched] is on a page: the boxes of each match, in the order of the results. */
+    suspend fun matches(page: Int): List<List<PageBox>> {
+        val q = searched ?: return emptyList()
+        return RunningText(words(page)).let { t -> RunningText.find(t.text, q).take(HITS_PER_PAGE).map(t::boxes) }
+    }
+
     fun clearSearch() {
+        searchJob?.cancel()
         searchResults = null
+        searched = null
     }
 
     // --- editing ----------------------------------------------------------------------------------
@@ -288,7 +406,7 @@ class PdfViewerViewModel(
     fun restoreDraft() {
         val draft = recoverableDraft ?: return
         recoverableDraft = null
-        modify({ file -> withContext(Dispatchers.IO) { draft.file.copyTo(file, overwrite = true) } })
+        modify({ file -> withContext(Dispatchers.IO) { PdfLock.open(draft.file, password, file) } }, pages = { it })
     }
 
     fun discardDraft() {
@@ -304,16 +422,6 @@ class PdfViewerViewModel(
         viewModelScope.launch {
             editLock.withLock { }
             container.appScope.launch { autosaver.flush() }
-        }
-    }
-
-    /** Runs [action] on the working file once every queued edit (and waiting stroke) is written. */
-    fun whenSettled(action: (File) -> Unit) {
-        val file = working ?: return
-        commitInk()
-        viewModelScope.launch {
-            editLock.withLock { }
-            action(file)
         }
     }
 
@@ -368,15 +476,17 @@ class PdfViewerViewModel(
         result.onSuccess { marks ->
             if (before != null) {
                 undoStack.addLast(before)
-                while (undoStack.size > MAX_HISTORY) undoStack.removeFirst().file.delete()
+                while (undoStack.size > MAX_HISTORY || undoStack.size > MIN_HISTORY && undoStack.sumOf { it.file.length() } > MAX_HISTORY_BYTES) {
+                    undoStack.removeFirst().file.delete()
+                }
             }
             redoStack.forEach { it.file.delete() }
             redoStack.clear()
             stateId = nextStateId++
-            if (content) { pageTexts = null; dropPen() }
+            if (content) dropPen()
             if (pages != null) storeBookmarks(bookmarks.mapNotNull(pages))
             // Set in the same step as onSettled, so marks never flicker between the old and the new list.
-            if (marks != null) annotations = marks
+            if (marks != null) takeMarks(marks)
         }.onFailure {
             if (before != null) {
                 withContext(Dispatchers.IO) {
@@ -386,12 +496,20 @@ class PdfViewerViewModel(
             }
             onError(it)
         }
-        if (content) {
-            runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
-            reloadExtras()
-        }
+        if (content) readContents(changed = true, moved = pages != null)
         onSettled()
         updateHistoryFlags()
+    }
+
+    /** Has the pages drawn again when marks changed that are part of them, such as the stamps of other apps. */
+    private suspend fun takeMarks(marks: List<AnnotationInfo>) {
+        val redraw = with(PdfLook) { marks.shownInPages() != annotations.shownInPages() }
+        if (redraw) {
+            dropPen()
+            readContents(changed = true)
+        } else {
+            annotations = marks
+        }
     }
 
     fun undo() {
@@ -429,12 +547,10 @@ class PdfViewerViewModel(
                         target.bookmarks?.let(::storeBookmarks)
                     }
                     if (content) {
-                        pageTexts = null
                         dropPen()
-                        runCatching { openRenderer() }.onFailure { state = State.Failed(it.message) }
-                        reloadExtras()
+                        readContents(changed = true, moved = target.bookmarks != null)
                     } else {
-                        annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(annotations)
+                        takeMarks(runCatching { PdfTools.annotations(file) }.getOrDefault(annotations))
                     }
                     updateHistoryFlags()
                 } finally {
@@ -497,17 +613,17 @@ class PdfViewerViewModel(
     private var penWriteMs = 0L
 
     /** Gets the pages ready for the pens, once everything asked for before is in the file. */
-    suspend fun openPen(): PdfPen? {
+    suspend fun openPen(): PdfPen? = forScreen {
         commitInk()
         jobs++
-        return try { editLock.withLock { penFor(working) } } finally { jobs-- }
+        try { editLock.withLock { penFor(working) } } finally { jobs-- }
     }
 
     private suspend fun penFor(file: File?): PdfPen? {
         if (file == null) return null
-        if (!marksRead) reloadExtras()
+        if (!marksRead) readContents(changed = false)
         // What was written the last time can still be undone, unless something else changed the file since.
-        val now = pen?.takeIf { it.base == stateId || it.unsaved } ?: PdfPen(file, pageSizes, annotations, container.ink).also { p ->
+        val now = pen?.takeIf { it.base == stateId || it.unsaved } ?: PdfPen(shown ?: file, pageSizes, annotations, container.ink).also { p ->
             withContext(Dispatchers.IO) { p.open() }
             dropPen()
             p.base = stateId
@@ -671,78 +787,90 @@ class PdfViewerViewModel(
     var outline by mutableStateOf<List<OutlineItem>>(emptyList())
         private set
 
+    /** Places on the pages that lead somewhere. */
+    private var links: List<PageLink> = emptyList()
+
+    fun linkAt(page: Int, p: PagePoint): PageLink? = links.lastOrNull { it.page == page && p in it }
+
+    /** The field under [p] that can be filled in, and which of its boxes that is. */
+    fun fieldAt(page: Int, p: PagePoint): Pair<FormField, FieldPlace>? = formFields.asReversed().firstNotNullOfOrNull { f ->
+        if (f.readOnly) null else f.places.firstOrNull { it.page == page && p.x in it.box.left..it.box.right && p.y in it.box.top..it.box.bottom }?.let { f to it }
+    }
+
     private val wordCache = HashMap<Pair<Int, Int>, List<PdfWord>>()
 
-    /** Words of a page for text selection; cached per document version. */
-    suspend fun words(page: Int): List<PdfWord> {
+    /** Words of a page for text selection; kept until the pages change, unless [keep] is false. */
+    suspend fun words(page: Int, keep: Boolean = true): List<PdfWord> = forScreen {
         val key = version to page
-        wordCache[key]?.let { return it }
-        val file = working ?: return emptyList()
-        return runCatching { PdfTools.words(file, page) }.getOrDefault(emptyList()).also { wordCache[key] = it }
+        wordCache[key]?.let { return@forScreen it }
+        val r = reader ?: PdfReader(shown ?: working ?: return@forScreen emptyList(), container.appScope).also { reader = it }
+        val words = try {
+            r.ask { PdfWords.of(it, page) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            emptyList()
+        }
+        if (keep && key.first == version) wordCache[key] = words
+        words
     }
 
     private val blockCache = HashMap<Pair<Int, Int>, List<PdfTextBlock>>()
 
     /** Paragraphs of a page for editing text in place; cached per document version. */
-    suspend fun textBlocks(page: Int): List<PdfTextBlock> {
+    suspend fun textBlocks(page: Int): List<PdfTextBlock> = forScreen {
         val key = version to page
-        blockCache[key]?.let { return it }
-        val file = working ?: return emptyList()
-        return runCatching { PdfText.blocks(file, page) }.getOrDefault(emptyList()).also { blockCache[key] = it }
+        blockCache[key]?.let { return@forScreen it }
+        val file = working ?: return@forScreen emptyList()
+        runCatching { PdfText.blocks(file, page) }.getOrDefault(emptyList()).also { if (key.first == version) blockCache[key] = it }
     }
 
     /** Replaces a paragraph's text on the page (the old glyphs are removed, not covered). */
     fun replaceBlock(block: PdfTextBlock, text: String, style: PdfTextStyle, background: Int, onError: (Throwable) -> Unit) =
         modify({ PdfText.replace(it, block, text, style, background) }, onError)
 
-    /** Reads form fields, annotations and bookmarks again, in turn with the edits. */
-    fun loadFormFields() {
-        viewModelScope.launch { editLock.withLock { reloadExtras() } }
-    }
-
-    /** Called with the edit lock held, so a slow read never overwrites a newer list. */
-    private suspend fun reloadExtras() {
+    /**
+     * Reads what the file holds besides its pages, and has the pages drawn as they are with it: always when they were
+     * [changed], and otherwise when there is something to draw into them. Called with the edit lock held, so a slow
+     * read never overwrites a newer one.
+     */
+    private suspend fun readContents(changed: Boolean, moved: Boolean = false) {
         val file = working ?: return
-        formFields = runCatching { PdfTools.formFields(file) }.getOrDefault(emptyList())
-        annotations = runCatching { PdfTools.annotations(file) }.getOrDefault(emptyList())
+        val before = shown
+        val target = File(file.parentFile, "shown_${++shownCount}_${file.name}")
+        val contents = withContext(Dispatchers.IO) { runCatching { PdfContents.read(file, target) }.getOrNull() }
+        shown = target.takeIf { contents?.drawn == true }
+        contents?.lock?.let { lock = it }
+        if (changed || shown != null || before != null) runCatching { openRenderer(moved) }.onFailure { state = State.Failed(it.message) }
+        before?.delete()
+        formFields = contents?.fields.orEmpty()
+        annotations = contents?.marks.orEmpty()
         marksRead = true
-        outline = runCatching { PdfTools.outline(file) }.getOrDefault(emptyList())
+        outline = contents?.outline.orEmpty()
+        links = contents?.links.orEmpty()
     }
 
-    /** Renders the pages at 200 dpi, then replaces them with redacted images. */
-    fun redact(regions: Map<Int, List<Pair<PagePoint, PagePoint>>>, mode: RedactMode) {
+    /** Replaces pages by pictures of themselves in which [regions] can no longer be read. */
+    fun redact(regions: Map<Int, List<Pair<PagePoint, PagePoint>>>, mode: RedactMode, onError: (Throwable) -> Unit = {}) {
         if (regions.isEmpty()) return
-        viewModelScope.launch {
-            jobs++
-            val bitmaps = HashMap<Int, android.graphics.Bitmap>()
-            for (page in regions.keys) {
-                val (w, _) = pageSizes.getOrNull(page) ?: continue
-                val px = (w * 200f / 72f).toInt().coerceIn(600, 2400)
-                renderUncached(page, px)?.let { bitmaps[page] = it }
-            }
-            jobs--
-            modify({ PdfTools.redact(it, bitmaps, regions, mode) })
-        }
-    }
-
-    private suspend fun renderUncached(index: Int, widthPx: Int): android.graphics.Bitmap? = renderLock.withLock {
-        withContext(Dispatchers.IO) {
-            val r = renderer ?: return@withContext null
-            runCatching {
-                r.openPage(index).use { page ->
-                    val bmp = android.graphics.Bitmap.createBitmap(widthPx, (widthPx.toFloat() * page.height / page.width).toInt().coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
-                    bmp.eraseColor(android.graphics.Color.WHITE)
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    bmp
-                }
-            }.getOrNull()
-        }
+        modify({ PdfTools.redact(it, regions, mode) }, onError)
     }
 
     fun deleteAnnotation(info: AnnotationInfo) = editWithGhost(null, gone = info) { PdfMarks.erase(it, listOf(cutOf(info))) }
 
     fun fillForm(values: Map<String, String>, flatten: Boolean) =
         modify({ PdfTools.fillForm(it, values, flatten) })
+
+    /** What a tap on a check box or radio button does. False when the field is filled in by typing or from a list. */
+    fun press(field: FormField, place: FieldPlace): Boolean {
+        val value = when (field.type) {
+            FieldType.CHECKBOX -> (field.value != "true").toString()
+            FieldType.RADIO -> (place.state ?: return false).takeIf { it != field.value }.orEmpty()
+            else -> return false
+        }
+        fillForm(mapOf(field.name to value), flatten = false)
+        return true
+    }
 
     fun stampSignature(page: Int, a: PagePoint, b: PagePoint, image: android.graphics.Bitmap) =
         modify({ PdfTools.stampImage(it, page, a, b, image) })
@@ -768,7 +896,7 @@ class PdfViewerViewModel(
         commitInk()
         jobs++
         viewModelScope.launch {
-            val r = editLock.withLock { runCatching { PdfTools.extract(container.files, file, from, to, output) } }
+            val r = editLock.withLock { runCatching { PdfTools.extract(container.files, file, from, to, output, lock) } }
             jobs--
             onDone(r.exceptionOrNull())
         }
@@ -776,7 +904,6 @@ class PdfViewerViewModel(
 
     /** Saves once every queued edit (and waiting stroke) is written. */
     fun save(target: Uri = uri, onDone: (Throwable?) -> Unit) {
-        val file = working ?: return
         commitInk()
         jobs++
         viewModelScope.launch {
@@ -784,8 +911,7 @@ class PdfViewerViewModel(
                 runCatching {
                     // The strokes could not be put into the file, so it must not count as saved.
                     if (pen?.failed == true) throw InkNotWritten()
-                    val bytes = withContext(Dispatchers.IO) { file.readBytes() }
-                    container.files.writeBytes(target, bytes)
+                    leaving { container.files.writeFile(target, it) }
                 }.also {
                     if (it.isSuccess && target == uri) {
                         savedStateId = stateId
@@ -798,9 +924,6 @@ class PdfViewerViewModel(
         }
     }
 
-    /** The file to print or share as-is. */
-    fun workingFile(): File? = working
-
     override fun onCleared() {
         // Copy the working file synchronously: it is deleted with the cache below otherwise.
         val late = pen?.take()
@@ -810,7 +933,10 @@ class PdfViewerViewModel(
         }
         dropPen()
         closeRendererLocked()
+        reader?.close()
+        // The copies of a protected file can be read by anyone who gets at them.
         (undoStack + redoStack).forEach { it.file.delete() }
+        listOfNotNull(original, working, shown).forEach { it.delete() }
         cache.evictAll()
     }
 }

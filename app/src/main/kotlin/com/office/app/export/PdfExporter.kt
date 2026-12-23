@@ -196,7 +196,8 @@ fun printPdf(context: Context, file: File, jobName: String) {
                 callback.onLayoutCancelled()
                 return
             }
-            val info = PrintDocumentInfo.Builder(file.name)
+            // Also the name of the file when it is printed into a PDF.
+            val info = PrintDocumentInfo.Builder(if (jobName.endsWith(".pdf", ignoreCase = true)) jobName else "$jobName.pdf")
                 .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                 .build()
             callback.onLayoutFinished(info, true)

@@ -892,6 +892,9 @@
     <string name="online_unreachable">File tidak bisa diambil dari %1$s</string>
     <string name="online_unreachable_why">Periksa koneksi internet lalu coba lagi. File mungkin juga sudah dipindahkan atau dihapus di sana.</string>
     <string name="action_try_again">Coba lagi</string>
+    <string name="pdf_form_choices">Tampilkan pilihan</string>
+    <string name="link_open_title">Buka tautan ini?</string>
+    <string name="link_no_app">Tidak ada aplikasi yang dapat membuka tautan ini.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

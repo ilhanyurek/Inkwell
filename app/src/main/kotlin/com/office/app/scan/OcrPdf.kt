@@ -3,6 +3,7 @@ package com.office.app.scan
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import com.office.app.ui.pdf.PdfLook
 import com.office.app.ui.pdf.PdfText
 import com.office.app.ui.pdf.PdfTools
 import com.office.core.scan.ImageFilters
@@ -29,6 +30,7 @@ import java.text.Normalizer
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /** Writes scanned pages and recognised text into PDFs. */
@@ -139,7 +141,7 @@ object OcrPdf {
         recognizer: TextRecognizer,
         onProgress: (page: Int, of: Int) -> Unit,
     ): Int = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
+        PdfTools.load(file).use { doc ->
             if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
             val todo = (0 until doc.numberOfPages).filter { !hasText(doc, it) }
             if (todo.isEmpty()) return@use -1
@@ -165,32 +167,34 @@ object OcrPdf {
         }
     }
 
-    /** The text of [file]: the PDF's own text where a page has it, recognised text elsewhere. */
+    /** The text of [file]: the PDF's own text where a page has it, with what a form was filled in with; recognised text elsewhere. */
     suspend fun pdfText(file: File, recognizer: TextRecognizer, onProgress: (page: Int, of: Int) -> Unit): String = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc ->
-            if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
-            val n = doc.numberOfPages
-            val texts = arrayOfNulls<String>(n)
-            val stripper = PDFTextStripper()
-            for (i in 0 until n) {
-                stripper.startPage = i + 1
-                stripper.endPage = i + 1
-                val own = runCatching { stripper.getText(doc) }.getOrDefault("").trim()
-                if (own.count { it.isLetterOrDigit() } >= 20) texts[i] = own
-            }
-            val todo = (0 until n).filter { texts[it] == null }
-            if (todo.isNotEmpty()) {
-                ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                    PdfRenderer(pfd).use { renderer ->
-                        for ((k, i) in todo.withIndex()) {
-                            onProgress(k + 1, todo.size)
-                            val bmp = renderForOcr(renderer, i)
-                            texts[i] = try { recognizer.recognize(bmp).text } finally { bmp.recycle() }
+        PdfLook.drawnIn(file) { drawn ->
+            PdfTools.load(drawn).use { doc ->
+                val n = doc.numberOfPages
+                val texts = arrayOfNulls<String>(n)
+                val stripper = PDFTextStripper()
+                for (i in 0 until n) {
+                    ensureActive()
+                    stripper.startPage = i + 1
+                    stripper.endPage = i + 1
+                    val own = runCatching { stripper.getText(doc) }.getOrDefault("").trim()
+                    if (own.count { it.isLetterOrDigit() } >= 20) texts[i] = own
+                }
+                val todo = (0 until n).filter { texts[it] == null }
+                if (todo.isNotEmpty()) {
+                    ParcelFileDescriptor.open(drawn, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                        PdfRenderer(pfd).use { renderer ->
+                            for ((k, i) in todo.withIndex()) {
+                                onProgress(k + 1, todo.size)
+                                val bmp = renderForOcr(renderer, i)
+                                texts[i] = try { recognizer.recognize(bmp).text } finally { bmp.recycle() }
+                            }
                         }
                     }
                 }
+                texts.map { it.orEmpty().trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
             }
-            texts.map { it.orEmpty().trim() }.filter { it.isNotEmpty() }.joinToString("\n\n")
         }
     }
 

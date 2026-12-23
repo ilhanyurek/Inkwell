@@ -892,6 +892,9 @@
     <string name="online_unreachable">Не удалось получить файл: %1$s</string>
     <string name="online_unreachable_why">Проверьте подключение к интернету и повторите попытку. Возможно, файл там перемещён или удалён.</string>
     <string name="action_try_again">Повторить</string>
+    <string name="pdf_form_choices">Показать варианты</string>
+    <string name="link_open_title">Открыть эту ссылку?</string>
+    <string name="link_no_app">Нет приложения, которое может открыть эту ссылку.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

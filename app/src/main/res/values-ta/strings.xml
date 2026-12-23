@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s-இலிருந்து கோப்பைப் பெற முடியவில்லை</string>
     <string name="online_unreachable_why">இணைய இணைப்பைச் சரிபார்த்து மீண்டும் முயலுங்கள். கோப்பு அங்கே நகர்த்தப்பட்டோ நீக்கப்பட்டோ இருக்கலாம்.</string>
     <string name="action_try_again">மீண்டும் முயல்க</string>
+    <string name="pdf_form_choices">தேர்வுகளைக் காட்டு</string>
+    <string name="link_open_title">இந்த இணைப்பைத் திறக்கவா?</string>
+    <string name="link_no_app">இந்த இணைப்பைத் திறக்கக்கூடிய செயலி எதுவும் இல்லை.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

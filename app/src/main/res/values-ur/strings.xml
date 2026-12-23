@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s سے فائل نہیں لائی جا سکی</string>
     <string name="online_unreachable_why">انٹرنیٹ کنکشن چیک کریں اور دوبارہ کوشش کریں۔ ہو سکتا ہے فائل وہاں سے منتقل یا حذف کر دی گئی ہو۔</string>
     <string name="action_try_again">دوبارہ کوشش کریں</string>
+    <string name="pdf_form_choices">اختیارات دکھائیں</string>
+    <string name="link_open_title">یہ لنک کھولیں؟</string>
+    <string name="link_no_app">کوئی ایپ یہ لنک نہیں کھول سکتی۔</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

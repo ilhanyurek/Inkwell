@@ -892,6 +892,9 @@
     <string name="online_unreachable">فایل از %1$s گرفته نشد</string>
     <string name="online_unreachable_why">اتصال اینترنت را بررسی و دوباره امتحان کنید. شاید هم فایل در آنجا جابه‌جا یا حذف شده باشد.</string>
     <string name="action_try_again">تلاش دوباره</string>
+    <string name="pdf_form_choices">نمایش گزینه‌ها</string>
+    <string name="link_open_title">این پیوند باز شود؟</string>
+    <string name="link_no_app">هیچ برنامه‌ای نمی‌تواند این پیوند را باز کند.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

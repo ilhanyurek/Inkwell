@@ -892,6 +892,9 @@
     <string name="online_unreachable">تعذّر جلب الملف من %1$s</string>
     <string name="online_unreachable_why">تحقّق من الاتصال بالإنترنت وحاول مرة أخرى. وربما نُقل الملف هناك أو حُذف.</string>
     <string name="action_try_again">إعادة المحاولة</string>
+    <string name="pdf_form_choices">عرض الخيارات</string>
+    <string name="link_open_title">هل تريد فتح هذا الرابط؟</string>
+    <string name="link_no_app">لا يوجد تطبيق يمكنه فتح هذا الرابط.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

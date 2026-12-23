@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s에서 파일을 가져올 수 없습니다</string>
     <string name="online_unreachable_why">인터넷 연결을 확인하고 다시 시도하세요. 파일이 그곳에서 이동되거나 삭제되었을 수도 있습니다.</string>
     <string name="action_try_again">다시 시도</string>
+    <string name="pdf_form_choices">선택 항목 표시</string>
+    <string name="link_open_title">이 링크를 열까요?</string>
+    <string name="link_no_app">이 링크를 열 수 있는 앱이 없습니다.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

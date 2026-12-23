@@ -892,6 +892,9 @@
     <string name="online_unreachable">Hindi makuha ang file mula sa %1$s</string>
     <string name="online_unreachable_why">Tingnan ang koneksyon sa internet at subukan muli. Maaari ding inilipat o binura ang file doon.</string>
     <string name="action_try_again">Subukan muli</string>
+    <string name="pdf_form_choices">Ipakita ang mga pagpipilian</string>
+    <string name="link_open_title">Buksan ang link na ito?</string>
+    <string name="link_no_app">Walang app na makakapagbukas ng link na ito.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

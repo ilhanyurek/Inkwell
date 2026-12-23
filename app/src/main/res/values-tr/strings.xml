@@ -930,4 +930,7 @@
     <string name="online_unreachable">Dosya alınamadı: %1$s</string>
     <string name="online_unreachable_why">İnternet bağlantınızı kontrol edip yeniden deneyin. Dosya orada taşınmış veya silinmiş de olabilir.</string>
     <string name="action_try_again">Yeniden dene</string>
+    <string name="pdf_form_choices">Seçenekleri göster</string>
+    <string name="link_open_title">Bu bağlantı açılsın mı?</string>
+    <string name="link_no_app">Bu bağlantıyı açabilecek bir uygulama yok.</string>
 </resources>

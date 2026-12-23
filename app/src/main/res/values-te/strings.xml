@@ -892,6 +892,9 @@
     <string name="online_unreachable">%1$s నుండి ఫైల్‌ను తీసుకురాలేకపోయాం</string>
     <string name="online_unreachable_why">ఇంటర్నెట్ కనెక్షన్‌ను తనిఖీ చేసి మళ్లీ ప్రయత్నించండి. ఫైల్‌ను అక్కడ తరలించి లేదా తొలగించి కూడా ఉండవచ్చు.</string>
     <string name="action_try_again">మళ్లీ ప్రయత్నించండి</string>
+    <string name="pdf_form_choices">ఎంపికలను చూపించు</string>
+    <string name="link_open_title">ఈ లింక్‌ను తెరవాలా?</string>
+    <string name="link_no_app">ఈ లింక్‌ను ఏ యాప్ తెరవలేదు.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

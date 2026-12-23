@@ -892,6 +892,9 @@
     <string name="online_unreachable">Não foi possível buscar o arquivo: %1$s</string>
     <string name="online_unreachable_why">Verifique a conexão com a internet e tente de novo. O arquivo também pode ter sido movido ou excluído lá.</string>
     <string name="action_try_again">Tentar de novo</string>
+    <string name="pdf_form_choices">Mostrar as opções</string>
+    <string name="link_open_title">Abrir este link?</string>
+    <string name="link_no_app">Nenhum aplicativo pode abrir este link.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

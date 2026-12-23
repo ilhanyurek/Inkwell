@@ -1,6 +1,7 @@
 package com.office.app.ui.ink
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -31,6 +32,18 @@ class PdfPages(private val file: File) : Closeable {
         open()
         val r = renderer ?: return
         if (page in 0 until r.pageCount) r.openPage(page).use { it.render(into, null, toPixels, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+    }
+
+    /** A picture of a whole page, [width] pixels wide. Throws when it cannot be drawn. */
+    @Synchronized
+    fun picture(page: Int, width: Int): Bitmap {
+        val r = open().renderer ?: error("The pages cannot be drawn")
+        return r.openPage(page).use { p ->
+            Bitmap.createBitmap(width, (width.toFloat() * p.height / p.width).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
+                it.eraseColor(Color.WHITE)
+                p.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            }
+        }
     }
 
     @Synchronized

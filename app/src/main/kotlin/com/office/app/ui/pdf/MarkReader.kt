@@ -116,6 +116,7 @@ object MarkReader {
             ink = runCatching { PdfInk.read(page, d, ink, color, width.coerceIn(0f, 100f), opacity) }.getOrNull(),
             // Read-only, locked, or with locked contents.
             locked = d.getInt(COSName.F, 0) and (64 or 128 or 512) != 0,
+            inPage = PdfLook.inPage(d),
         )
     }
 

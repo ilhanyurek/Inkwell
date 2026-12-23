@@ -138,7 +138,7 @@ object PdfText {
     }
 
     suspend fun blocks(file: File, pageIndex: Int): List<PdfTextBlock> = withContext(Dispatchers.IO) {
-        PDDocument.load(file).use { doc -> blocks(doc, pageIndex) }
+        PdfTools.load(file).use { doc -> blocks(doc, pageIndex) }
     }
 
     /** The paragraphs of one page, top to bottom. */
@@ -321,7 +321,7 @@ object PdfText {
      */
     suspend fun replace(file: File, block: PdfTextBlock, newText: String, style: PdfTextStyle, background: Int) =
         withContext(Dispatchers.IO) {
-            PDDocument.load(file).use { doc ->
+            PdfTools.load(file).use { doc ->
                 if (doc.isEncrypted) doc.isAllSecurityToBeRemoved = true
                 replace(doc, block, newText, style, background)
                 val tmp = File(file.parentFile, file.name + ".tmp")
@@ -484,6 +484,11 @@ object PdfText {
         val bytes = runCatching { font.encode(chars) }.getOrNull() ?: return false
         if (font is PDType1Font && !font.isEmbedded) return true // standard 14: the viewer has every glyph
         if (!font.isEmbedded) return false
+        return hasGlyphs(font, bytes)
+    }
+
+    /** True when none of the characters in [bytes] leads to the empty glyph of [font], which has to be in the file. */
+    internal fun hasGlyphs(font: PDFont, bytes: ByteArray): Boolean {
         val input = ByteArrayInputStream(bytes)
         while (input.available() > 0) {
             val code = runCatching { font.readCode(input) }.getOrNull() ?: return false

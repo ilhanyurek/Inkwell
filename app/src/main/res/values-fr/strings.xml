@@ -892,6 +892,9 @@
     <string name="online_unreachable">Impossible de récupérer le fichier : %1$s</string>
     <string name="online_unreachable_why">Vérifiez la connexion Internet et réessayez. Le fichier y a peut-être aussi été déplacé ou supprimé.</string>
     <string name="action_try_again">Réessayer</string>
+    <string name="pdf_form_choices">Afficher les choix</string>
+    <string name="link_open_title">Ouvrir ce lien ?</string>
+    <string name="link_no_app">Aucune application ne peut ouvrir ce lien.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

@@ -892,6 +892,9 @@
     <string name="online_unreachable">无法从 %1$s 获取文件</string>
     <string name="online_unreachable_why">请检查网络连接后重试。文件也可能已在那里被移动或删除。</string>
     <string name="action_try_again">重试</string>
+    <string name="pdf_form_choices">显示选项</string>
+    <string name="link_open_title">打开此链接？</string>
+    <string name="link_no_app">没有可以打开此链接的应用。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

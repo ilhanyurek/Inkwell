@@ -157,6 +157,9 @@ import com.office.app.ui.common.toast
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.runtime.key
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -166,11 +169,14 @@ import com.office.app.ui.ink.InkCanvasView
 import com.office.app.ui.ink.InkPlace
 import com.office.app.ui.ink.InkTool
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 private enum class Tool { VIEW, ANNOTATE, EDIT_TEXT, REDACT }
 
 /** A paragraph being edited on the page: its new text and look, and the page colour behind it. */
-private data class BlockEdit(val block: PdfTextBlock, val text: TextFieldValue, val style: PdfTextStyle, val background: Int)
+private data class BlockEdit(val block: PdfTextBlock, val text: TextFieldValue, val style: PdfTextStyle, val background: Int) {
+    val changed: Boolean get() = text.text != block.text || style != block.style
+}
 
 /** Where a signature or [stamp] is about to be placed: page, centre and width as a fraction of the page width. */
 private data class Placement(val page: Int, val center: PagePoint, val width: Float, val stamp: StampSpec? = null)
@@ -190,7 +196,6 @@ fun PdfViewerScreen(
 ) {
     val vm: PdfViewerViewModel = viewModel(key = "pdf:$uri") { PdfViewerViewModel(container, uri, info) }
     com.office.app.ui.tabs.ReportTab(info.name, vm.dirty)
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.flushDraft() }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
@@ -216,11 +221,13 @@ fun PdfViewerScreen(
     var showStampPicker by remember { mutableStateOf(false) }
     var drawHintShown by rememberSaveable { mutableStateOf(false) }
     var extractRange by remember { mutableStateOf(0 to 0) }
-    var scale by remember { mutableFloatStateOf(1f) }
     var signature by remember { mutableStateOf<Bitmap?>(null) }
     var placement by remember { mutableStateOf<Placement?>(null) }
     var pickSignatureAt by remember { mutableStateOf<Pair<Int, PagePoint>?>(null) }
     var showForm by remember { mutableStateOf(false) }
+    // The field the form is opened at, after a tap on it.
+    var formAt by remember { mutableStateOf<String?>(null) }
+    var openLink by remember { mutableStateOf<String?>(null) }
     // Opened from the Tools tab's "Fill form": show the form as soon as its fields are read.
     var formOffered by remember { mutableStateOf(startTool != "form") }
     LaunchedEffect(vm.formFields) {
@@ -236,8 +243,9 @@ fun PdfViewerScreen(
         if (startTool == "pen") writing = true
         if (startTool != null) reporter?.toolTaken()
     }
-    var hScroll by remember { mutableStateOf(ScrollState(0)) }
     val density = LocalDensity.current
+    val pagesView = remember { PagesView(listState, with(density) { 8.dp.toPx() }) { vm.pageSizes } }
+    LaunchedEffect(pagesView) { pagesView.watch() }
     var confirmRedact by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<AnnotationInfo?>(null) }
     var selection by remember { mutableStateOf<TextSelection?>(null) }
@@ -322,7 +330,18 @@ fun PdfViewerScreen(
         }
     }
 
+    /** Writes the paragraph being edited into the page, if it changed. What could not be written is there again to go on with. */
+    fun applyEdit() {
+        val e = editing ?: return
+        editing = null
+        if (!e.changed) return
+        vm.replaceBlock(e.block, e.text.text, e.style, e.background) { toast(context, failedMsg); if (editing == null) editing = e }
+    }
+    // Also when the screen is turned or the app is left, which may be for good.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { applyEdit(); vm.flushDraft() }
+
     fun requestSave() {
+        applyEdit()
         if (!container.files.canWrite(uri)) { saveAs.launch(vm.fileName); return }
         vm.save { e -> if (e == null || e is InkNotWritten) afterSave(e) else saveElsewhere(context, failedMsg, saveAs, vm.fileName) { closeAfterSave = false } }
     }
@@ -330,28 +349,31 @@ fun PdfViewerScreen(
     /** Gives the PDF as it is on the screen to [to]: changes that are not saved yet go along as a copy. */
     fun handOver(to: (Uri) -> Unit) {
         menuOpen = false
-        if (!vm.dirty) {
-            scope.launch { runCatching { container.files.toHandOver(uri) }.onSuccess(to).onFailure { toast(context, failedMsg) } }
-            return
-        }
-        vm.whenSettled { file ->
-            scope.launch {
-                runCatching { withContext(Dispatchers.IO) { file.copyTo(container.files.exportFile(vm.fileName), overwrite = true) } }
-                    .onSuccess { to(Uri.fromFile(it)) }
-                    .onFailure { toast(context, failedMsg) }
-            }
+        val changed = vm.dirty || editing?.changed == true
+        applyEdit()
+        scope.launch {
+            runCatching { if (changed) Uri.fromFile(container.files.exportFile(vm.fileName).also { vm.copyTo(it) }) else container.files.toHandOver(uri) }
+                .onSuccess(to)
+                .onFailure { toast(context, failedMsg) }
         }
     }
 
-    /** Writes the paragraph being edited into the page, if it changed. */
-    fun applyEdit() {
-        val e = editing ?: return
-        editing = null
-        if (e.text.text == e.block.text && e.style == e.block.style) return
-        vm.replaceBlock(e.block, e.text.text, e.style, e.background) { toast(context, failedMsg) }
+    fun print() {
+        menuOpen = false
+        applyEdit()
+        scope.launch {
+            runCatching { container.files.exportFile("print_" + vm.fileName).also { vm.copyForPrint(it) } }
+                .onSuccess { printPdf(context, it, vm.fileName) }
+                .onFailure { toast(context, failedMsg) }
+        }
+    }
+
+    fun close() {
+        if (vm.dirty || editing?.changed == true) showUnsaved = true else onClose()
     }
 
     fun chooseTool(t: Tool) {
+        applyEdit()
         vm.commitInk()
         if (t != Tool.ANNOTATE) placement = null
         if (t == Tool.ANNOTATE && !drawHintShown) {
@@ -376,21 +398,14 @@ fun PdfViewerScreen(
     var lastPlace by remember { mutableStateOf<InkPlace?>(null) }
     DisposableEffect(penView) { onDispose { if (penView != null) penView.place.let { lastPlace = it; pen?.place = it } } }
 
-    /** Which part of the pages the reader shows. */
-    fun readingPlace(): InkPlace {
-        val pad = -listState.layoutInfo.viewportStartOffset
-        val first = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.offset + it.size + pad > 0 } ?: return InkPlace(listState.firstVisibleItemIndex)
-        val width = hScroll.maxValue + hScroll.viewportSize
-        return InkPlace(first.index, -(first.offset + pad) / first.size.toFloat(), if (width > 0) hScroll.value / width.toFloat() else 0f, scale)
-    }
-
     fun startWriting() {
+        applyEdit()
         placement = null
         selection = null
         readAloud.stop()
         scope.launch {
             val p = vm.openPen() ?: return@launch
-            p.place = readingPlace()
+            p.place = pagesView.place
             tool = Tool.VIEW
             writing = true
         }
@@ -404,11 +419,8 @@ fun PdfViewerScreen(
         val place = view.place
         vm.commitInk()
         // The reader goes on at the same place.
-        val (w, h) = vm.pageSizes.getOrNull(place.page) ?: return
-        val margin = with(density) { 8.dp.toPx() }
-        scale = place.zoom.coerceIn(1f, 4f)
-        hScroll = ScrollState((place.left * view.width * scale).toInt())
-        listState.requestScrollToItem(place.page, (place.above * (view.width * scale - 2 * margin) * h / w + margin).toInt().coerceAtLeast(0))
+        if (pagesView.room.width == 0) pagesView.room = androidx.compose.ui.unit.IntSize(view.width, view.height)
+        pagesView.place = place
     }
 
     // Opened with the pens out, or the pages themselves changed while they were.
@@ -424,13 +436,14 @@ fun PdfViewerScreen(
         if (penView != null) penView.scrollToPage(page) else scope.launch { listState.scrollToItem(page) }
     }
 
-    com.office.app.ui.tabs.TabCloseRequests { if (vm.dirty) showUnsaved = true else onClose() }
-    BackHandler(enabled = (vm.dirty && !com.office.app.ui.tabs.inWorkspace()) || searching || tool != Tool.VIEW || editing != null || placement != null || pen != null) {
+    com.office.app.ui.tabs.TabCloseRequests { close() }
+    BackHandler(enabled = (vm.dirty && !com.office.app.ui.tabs.inWorkspace()) || searching || selection != null || tool != Tool.VIEW || editing != null || placement != null || pen != null) {
         when {
             pen != null -> stopWriting()
-            editing != null -> editing = null
+            editing != null -> applyEdit()
             placement != null -> placement = null
             searching -> { searching = false; vm.clearSearch() }
+            selection != null -> selection = null
             tool != Tool.VIEW -> chooseTool(Tool.VIEW)
             else -> showUnsaved = true
         }
@@ -448,7 +461,7 @@ fun PdfViewerScreen(
 
     if (pen != null && penView != null) PenScreen(
         name = vm.fileName, pen = pen, view = penView, busy = vm.busy, dirty = vm.dirty,
-        onDone = ::stopWriting, onSave = ::requestSave, onSaveAs = { vm.commitInk(); saveAs.launch(vm.fileName) },
+        onDone = ::stopWriting, onSave = ::requestSave, onSaveAs = { saveAs.launch(vm.fileName) },
         onPages = { vm.commitInk(); showPages = true }, onGoTo = { showGoTo = true }, onLeave = vm::commitInk,
     ) else if (writing) LoadingScreen(onBack = onClose, title = vm.fileName)
     else Scaffold(
@@ -457,7 +470,7 @@ fun PdfViewerScreen(
                 SearchTopBar(vm, onClose = { searching = false; vm.clearSearch() })
             } else {
                 TopAppBar(
-                    navigationIcon = { com.office.app.ui.tabs.EditorBack { if (vm.dirty) showUnsaved = true else onClose() } },
+                    navigationIcon = { com.office.app.ui.tabs.EditorBack { close() } },
                     title = {
                         Column {
                             Text(vm.fileName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -476,7 +489,7 @@ fun PdfViewerScreen(
                             }
                         }
                         IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
-                        if (vm.dirty) {
+                        if (vm.dirty || editing?.changed == true) {
                             IconButton(onClick = ::requestSave, enabled = !vm.busy) { Icon(Icons.Outlined.Save, stringResource(R.string.action_save)) }
                         }
                         // Invisible markers that let UI tests wait for background work.
@@ -498,11 +511,11 @@ fun PdfViewerScreen(
                                     onClick = { menuOpen = false; showPageColor = true },
                                     modifier = Modifier.testTag("pdf_page_color"),
                                 )
-                                DropdownMenuItem(text = { Text(stringResource(R.string.pdf_rotate_page)) }, onClick = { menuOpen = false; vm.rotate(currentPage, 90) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.pdf_rotate_page)) }, onClick = { menuOpen = false; applyEdit(); vm.rotate(currentPage, 90) })
                                 if (vm.pageSizes.size > 1) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_delete_page)) }, onClick = { menuOpen = false; vm.deletePage(currentPage) })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_delete_page)) }, onClick = { menuOpen = false; applyEdit(); vm.deletePage(currentPage) })
                                 }
-                                DropdownMenuItem(text = { Text(stringResource(R.string.pdf_extract_pages)) }, onClick = { menuOpen = false; showExtract = true })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.pdf_extract_pages)) }, onClick = { menuOpen = false; applyEdit(); showExtract = true })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.pdf_tool_redact)) }, onClick = { menuOpen = false; chooseTool(Tool.REDACT) })
                                 if (vm.annotations.isNotEmpty()) {
                                     DropdownMenuItem(
@@ -511,14 +524,11 @@ fun PdfViewerScreen(
                                     )
                                 }
                                 if (vm.formFields.isNotEmpty()) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_fill_form)) }, onClick = { menuOpen = false; showForm = true })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.pdf_fill_form)) }, onClick = { menuOpen = false; applyEdit(); formAt = null; showForm = true })
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menuOpen = false; vm.commitInk(); saveAs.launch(vm.fileName) })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.action_print)) }, onClick = {
-                                    menuOpen = false
-                                    vm.whenSettled { printPdf(context, it, vm.fileName) }
-                                })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.action_save_as)) }, onClick = { menuOpen = false; applyEdit(); saveAs.launch(vm.fileName) })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.action_print)) }, onClick = ::print)
                                 DropdownMenuItem(text = { Text(stringResource(R.string.action_share)) }, onClick = {
                                     handOver { shareUri(context, it, "application/pdf", context.getString(R.string.action_share)) }
                                 })
@@ -607,9 +617,9 @@ fun PdfViewerScreen(
                     onWrite = ::startWriting,
                     onAnnotate = { chooseTool(Tool.ANNOTATE) },
                     onEditText = { chooseTool(if (tool == Tool.EDIT_TEXT) Tool.VIEW else Tool.EDIT_TEXT) },
-                    onPages = { vm.commitInk(); showPages = true },
-                    scale = scale,
-                    onZoom = { scale = it.coerceIn(1f, 4f) },
+                    onPages = { applyEdit(); vm.commitInk(); showPages = true },
+                    view = pagesView,
+                    onZoom = { scope.launch { pagesView.zoomTo(it) } },
                 )
             }
         },
@@ -618,50 +628,39 @@ fun PdfViewerScreen(
             if (vm.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
             vm.recoverableDraft?.let { d -> DraftBanner(d.savedAt, onRestore = vm::restoreDraft, onDiscard = vm::discardDraft) }
             vm.searchResults?.let { results ->
-                SearchResults(results) { page ->
-                    scope.launch { listState.animateScrollToItem(page) }
+                SearchResults(results) { hit ->
+                    scope.launch {
+                        val box = vm.matches(hit.page).getOrNull(hit.nth)?.firstOrNull()
+                        if (box != null) pagesView.show(hit.page, box) else listState.scrollToItem(hit.page)
+                    }
                 }
             }
             Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
-                BoxWithConstraints(
+                // Drawing tools take one finger; the pages then scroll with two.
+                val fingerDraws = tool == Tool.REDACT || tool == Tool.ANNOTATE && markTool.draws
+                val fingerMoves by rememberUpdatedState(!fingerDraws && placement == null)
+                Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .pointerInput(Unit) {
-                            // Two fingers zoom and move the pages, whatever the tool; one finger is left to the page.
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false)
-                                do {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    if (event.changes.count { it.pressed } >= 2) {
-                                        val zoom = event.calculateZoom()
-                                        if (zoom != 1f) scale = (scale * zoom).coerceIn(1f, 4f)
-                                        val pan = event.calculatePan()
-                                        if (pan.y != 0f) listState.dispatchRawDelta(-pan.y)
-                                        if (pan.x != 0f) hScroll.dispatchRawDelta(-pan.x)
-                                        event.changes.forEach { it.consume() }
-                                    }
-                                } while (event.changes.any { it.pressed })
-                            }
-                        },
+                        .clipToBounds()
+                        .onSizeChanged { pagesView.room = it }
+                        .pointerInput(pagesView) { pagesView.gestures(this) { fingerMoves } },
                 ) {
-                    val viewport = maxWidth
-                    val pageWidth = viewport * scale - 16.dp
-                    Box(Modifier.fillMaxSize().horizontalScroll(hScroll, enabled = scale > 1f)) {
+                    if (pagesView.room.width > 0) {
                         LazyColumn(
                             state = listState,
-                            modifier = Modifier.width(viewport * scale).fillMaxHeight(),
+                            modifier = pagesView.wide().fillMaxHeight(),
                             contentPadding = PaddingValues(vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            // Drawing tools take one finger; the pages then scroll with two.
-                            userScrollEnabled = !(tool == Tool.ANNOTATE && markTool.draws),
+                            userScrollEnabled = !fingerDraws,
                         ) {
-                            items(vm.pageSizes.size, key = { "${vm.version}:$it" }) { index ->
+                            items(vm.pageSizes.size, key = { "${vm.arrangement}:$it" }) { index ->
                                 PdfPage(
                                     vm = vm,
                                     index = index,
-                                    width = pageWidth,
+                                    view = pagesView,
                                     tool = tool,
                                     marking = markTool.takeIf { tool == Tool.ANNOTATE },
                                     options = markOptions,
@@ -677,6 +676,16 @@ fun PdfViewerScreen(
                                         else placement = Placement(index, pt, placement?.takeIf { it.stamp == null }?.width ?: 0.3f)
                                     },
                                     onMovePlacement = { pt -> placement = placement?.copy(center = pt) },
+                                    onTap = { pt ->
+                                        val field = vm.fieldAt(index, pt)
+                                        val link = vm.linkAt(index, pt)
+                                        when {
+                                            selection != null -> selection = null
+                                            field != null -> if (!vm.press(field.first, field.second)) { formAt = field.first.name; showForm = true }
+                                            link?.address != null -> openLink = link.address
+                                            link != null -> scope.launch { pagesView.jump(link.toPage, link.toY) }
+                                        }
+                                    },
                                     onLongPress = { pt ->
                                         val hit = vm.annotations.lastOrNull { it.page == index && pt in it }
                                         if (hit != null) deleteCandidate = hit
@@ -696,6 +705,7 @@ fun PdfViewerScreen(
                                     selected = selection?.takeIf { it.page == index }?.selected.orEmpty(),
                                     redactions = redactions[index].orEmpty(),
                                     onRedact = { a, b -> redactions[index] = redactions[index].orEmpty() + (a to b) },
+                                    onKeep = { box -> (redactions[index].orEmpty() - box).let { if (it.isEmpty()) redactions.remove(index) else redactions[index] = it } },
                                     editing = editing?.takeIf { it.block.page == index },
                                     onEditBlock = { block, background, cursor ->
                                         applyEdit()
@@ -704,7 +714,11 @@ fun PdfViewerScreen(
                                     onEditText = { v -> editing = editing?.copy(text = v) },
                                     onEditOutside = ::applyEdit,
                                     onNoText = { toast(context, noTextMsg) },
-                                    onDoubleTap = { scale = if (scale > 1.05f) 1f else 2f },
+                                    onDoubleTap = { pt ->
+                                        scope.launch {
+                                            pagesView.positionOf(Spot(index, pt.x, pt.y))?.let { pagesView.zoomTo(if (pagesView.scale > 1.05f) 1f else 2f, it) }
+                                        }
+                                    },
                                     pageColor = pageColor,
                                     reading = readAloud.current?.takeIf { it.page == index }?.words.orEmpty(),
                                 )
@@ -730,7 +744,7 @@ fun PdfViewerScreen(
     if (showUnsaved) {
         UnsavedChangesDialog(
             onSave = { showUnsaved = false; closeAfterSave = true; requestSave() },
-            onDiscard = { showUnsaved = false; vm.discardDraft(); onClose() },
+            onDiscard = { showUnsaved = false; editing = null; vm.discardDraft(); onClose() },
             onDismiss = { showUnsaved = false },
         )
     }
@@ -746,7 +760,7 @@ fun PdfViewerScreen(
                             Modifier.fillMaxWidth()
                                 .clickable(enabled = item.page >= 0) {
                                     showOutline = false
-                                    scope.launch { listState.scrollToItem(item.page) }
+                                    scope.launch { pagesView.jump(item.page, item.y) }
                                 }
                                 .padding(start = (item.level * 16).dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -836,10 +850,10 @@ fun PdfViewerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     confirmRedact = false
-                    vm.redact(redactions.toMap(), redactMode)
+                    vm.redact(redactions.toMap(), redactMode) { toast(context, failedMsg) }
                     redactions.clear()
                     chooseTool(Tool.VIEW)
-                }) { Text(stringResource(R.string.pdf_tool_redact), color = MaterialTheme.colorScheme.error) }
+                }, modifier = Modifier.testTag("pdf_redact_confirm")) { Text(stringResource(R.string.pdf_tool_redact), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmRedact = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
@@ -866,8 +880,9 @@ fun PdfViewerScreen(
         )
     }
     if (showForm) {
-        FormDialog(vm.formFields, onDismiss = { showForm = false }, onApply = { values, flatten -> showForm = false; vm.fillForm(values, flatten) })
+        FormDialog(vm.formFields, formAt, onDismiss = { showForm = false }, onApply = { values, flatten -> showForm = false; vm.fillForm(values, flatten) })
     }
+    openLink?.let { LinkDialog(it, onDismiss = { openLink = null }) }
 }
 
 /** One finger draws; a second finger cancels the stroke and leaves the touch to zooming and scrolling. */
@@ -903,7 +918,7 @@ private suspend fun PointerInputScope.trackOneFinger(
 private fun PdfPage(
     vm: PdfViewerViewModel,
     index: Int,
-    width: Dp,
+    view: PagesView,
     tool: Tool,
     marking: MarkTool?,
     options: MarkOptions,
@@ -913,17 +928,19 @@ private fun PdfPage(
     signature: Bitmap?,
     onSignAt: (PagePoint) -> Unit,
     onMovePlacement: (PagePoint) -> Unit,
+    onTap: (PagePoint) -> Unit,
     onLongPress: (PagePoint) -> Unit,
     onSelectTo: (PagePoint) -> Unit,
     selected: List<PdfWord>,
     redactions: List<Pair<PagePoint, PagePoint>>,
     onRedact: (PagePoint, PagePoint) -> Unit,
+    onKeep: (Pair<PagePoint, PagePoint>) -> Unit,
     editing: BlockEdit?,
     onEditBlock: (PdfTextBlock, Int, Int) -> Unit,
     onEditText: (TextFieldValue) -> Unit,
     onEditOutside: () -> Unit,
     onNoText: () -> Unit,
-    onDoubleTap: () -> Unit,
+    onDoubleTap: (PagePoint) -> Unit,
     pageColor: PageColor = PageColor.NORMAL,
     reading: List<PdfWord> = emptyList(),
 ) {
@@ -936,10 +953,19 @@ private fun PdfPage(
     val words by produceState<List<PdfWord>?>(null, index, vm.version, markupKind != null) {
         value = if (markupKind != null) vm.words(index) else null
     }
+    val matches by produceState<List<List<PageBox>>>(emptyList(), index, vm.version, vm.searched) { value = vm.matches(index) }
     val density = LocalDensity.current
-    // Render at the on-screen width, bucketed so small zoom changes reuse bitmaps.
-    val targetPx = with(density) { width.toPx() }.let { ((it / 256f).toInt() + 1) * 256 }.coerceIn(256, 2560)
-    val bitmap by produceState<Bitmap?>(null, index, targetPx, vm.version) { value = vm.render(index, targetPx) }
+    // A picture of the whole page as wide as it is on the screen, in steps so that small changes of size reuse it. A
+    // much enlarged page gets a sharp picture of the part that is seen on top.
+    val fullWidth = view.pageWidth(view.restingScale).toInt()
+    val targetPx = (fullWidth / 256 + 1) * 256
+    val bitmap by produceState<Bitmap?>(null, index, targetPx, vm.version) { vm.render(index, targetPx)?.let { value = it } }
+    val part by produceState<PagePart?>(null, index, vm.version, view.rests) {
+        val whole = bitmap?.width ?: 0
+        val seen = view.seen(index)
+        value = if (seen == null || whole == 0 || fullWidth <= whole * 1.1f || view.restingScale != view.scale) null
+        else vm.renderPart(index, fullWidth, seen.left, seen.top, seen.width, seen.height)?.let { PagePart(it, seen, fullWidth) }
+    }
     var dragStart by remember { mutableStateOf<Offset?>(null) }
     var dragEnd by remember { mutableStateOf<Offset?>(null) }
     val live = remember { mutableStateListOf<Offset>() }
@@ -974,9 +1000,11 @@ private fun PdfPage(
         if (hits.isNotEmpty() || strokes.isNotEmpty()) vm.erase(hits, strokes)
     }
 
+    val currentRedactions by rememberUpdatedState(redactions)
     Box(
         Modifier
-            .width(width)
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp)
             .testTag("pdf_page_$index")
             .aspectRatio(pw.toFloat() / ph)
             .then(pageColor.matrix()?.let { m -> Modifier.recolored(m) } ?: Modifier)
@@ -984,19 +1012,27 @@ private fun PdfPage(
             .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
             .then(
                 when (tool) {
+                    // A drag hides what is under it; a tap on a hidden place shows it again.
                     Tool.REDACT -> Modifier.pointerInput(index, tool) {
-                        detectDragGestures(
-                            onDragStart = { dragStart = it; dragEnd = it },
-                            onDrag = { change, _ -> dragEnd = change.position },
-                            onDragEnd = {
+                        fun point(o: Offset) = PagePoint((o.x / size.width).coerceIn(0f, 1f), (o.y / size.height).coerceIn(0f, 1f))
+                        trackOneFinger(
+                            onStart = { dragStart = it; dragEnd = it },
+                            onMove = { dragEnd = it },
+                            onEnd = {
                                 val a = dragStart
                                 val b = dragEnd
-                                if (a != null && b != null && size.width > 0) {
-                                    onRedact(PagePoint(a.x / size.width, a.y / size.height), PagePoint(b.x / size.width, b.y / size.height))
+                                if (a != null && b != null) {
+                                    val slop = viewConfiguration.touchSlop / 2
+                                    if (kotlin.math.abs(a.x - b.x) > slop && kotlin.math.abs(a.y - b.y) > slop) {
+                                        onRedact(point(a), point(b))
+                                    } else {
+                                        val p = point(a)
+                                        currentRedactions.lastOrNull { (q, r) -> p.x in minOf(q.x, r.x)..maxOf(q.x, r.x) && p.y in minOf(q.y, r.y)..maxOf(q.y, r.y) }?.let(onKeep)
+                                    }
                                 }
                                 dragStart = null; dragEnd = null
                             },
-                            onDragCancel = { dragStart = null; dragEnd = null },
+                            onCancel = { dragStart = null; dragEnd = null },
                         )
                     }
                     Tool.EDIT_TEXT -> Modifier.pointerInput(index, blocks, editing != null) {
@@ -1025,7 +1061,12 @@ private fun PdfPage(
                                 },
                             )
                         }
-                        .pointerInput(index) { detectTapGestures(onDoubleTap = { onDoubleTap() }) }
+                        .pointerInput(index) {
+                            detectTapGestures(
+                                onTap = { p -> onTap(PagePoint(p.x / size.width, p.y / size.height)) },
+                                onDoubleTap = { p -> onDoubleTap(PagePoint(p.x / size.width, p.y / size.height)) },
+                            )
+                        }
                     Tool.ANNOTATE -> when (marking) {
                         MarkTool.TEXT -> Modifier.pointerInput(index) {
                             detectTapGestures { p ->
@@ -1096,6 +1137,18 @@ private fun PdfPage(
         bitmap?.let {
             Image(it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillBounds, modifier = Modifier.fillMaxSize())
         }
+        part?.let { p ->
+            Canvas(Modifier.fillMaxSize()) {
+                val k = size.width / p.fullWidth
+                val at = p.at
+                drawImage(
+                    p.image,
+                    dstOffset = androidx.compose.ui.unit.IntOffset((at.left * k).roundToInt(), (at.top * k).roundToInt()),
+                    dstSize = androidx.compose.ui.unit.IntSize((at.width * k).roundToInt(), (at.height * k).roundToInt()),
+                )
+            }
+        }
+        if (tool == Tool.VIEW) PageActions(vm, index)
         if (tool == Tool.EDIT_TEXT) {
             val outline = MaterialTheme.colorScheme.primary
             val list = blocks.orEmpty()
@@ -1153,6 +1206,12 @@ private fun PdfPage(
                 }
             }
         }
+        if (matches.isNotEmpty()) {
+            val hitColor = Color(0xFFFFB300).copy(alpha = 0.4f)
+            Canvas(Modifier.fillMaxSize().testTag("pdf_matches_$index")) {
+                matches.forEach { m -> m.forEach { b -> drawRect(hitColor, Offset(b.left * size.width, b.top * size.height), Size((b.right - b.left) * size.width, (b.bottom - b.top) * size.height)) } }
+            }
+        }
         if (reading.isNotEmpty()) {
             val readColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
             Canvas(Modifier.fillMaxSize().testTag("pdf_reading")) {
@@ -1181,22 +1240,20 @@ private fun PdfPage(
                 val wPx = placement.width * pagePx
                 val stamp = placement.stamp
                 val hPx = if (stamp != null) stampHeight(stamp, wPx) else wPx * signature!!.height / signature.width
-                var center by remember(placement.page) { mutableStateOf(Offset(placement.center.x * pagePx, placement.center.y * pageHeightPx)) }
-                androidx.compose.runtime.LaunchedEffect(placement.center) {
-                    center = Offset(placement.center.x * pagePx, placement.center.y * pageHeightPx)
-                }
+                // Kept in parts of the page, so it stays where it is on the page when that is enlarged.
+                var center by remember(placement.page, placement.center) { mutableStateOf(placement.center) }
                 val frame = Modifier
-                    .offset { androidx.compose.ui.unit.IntOffset((center.x - wPx / 2).toInt(), (center.y - hPx / 2).toInt()) }
+                    .offset { androidx.compose.ui.unit.IntOffset((center.x * pagePx - wPx / 2).toInt(), (center.y * pageHeightPx - hPx / 2).toInt()) }
                     .size(with(density) { wPx.toDp() }, with(density) { hPx.toDp() })
                     .border(1.dp, MaterialTheme.colorScheme.primary)
                     .testTag("pdf_placement")
-                    .pointerInput(placement.page) {
+                    .pointerInput(placement.page, pagePx, pageHeightPx) {
                         detectDragGestures(
                             onDrag = { change, drag ->
                                 change.consume()
-                                center += drag
+                                center = PagePoint((center.x + drag.x / pagePx).coerceIn(0f, 1f), (center.y + drag.y / pageHeightPx).coerceIn(0f, 1f))
                             },
-                            onDragEnd = { onMovePlacement(PagePoint(center.x / pagePx, center.y / pageHeightPx)) },
+                            onDragEnd = { onMovePlacement(center) },
                         )
                     }
                 if (stamp != null) {
@@ -1231,6 +1288,68 @@ private fun PdfPage(
     }
 }
 
+/** A sharp picture of the part of a page that is seen, which lies at [at] when the page is [fullWidth] pixels wide. */
+private class PagePart(bitmap: Bitmap, val at: androidx.compose.ui.unit.IntRect, val fullWidth: Int) {
+    val image = bitmap.asImageBitmap()
+}
+
+/** Shows where a form can be filled in, and names its fields and the links of a page to those who do not see them. */
+@Composable
+private fun PageActions(vm: PdfViewerViewModel, index: Int) {
+    val fields = remember(vm.formFields, index) { vm.formFields.filter { !it.readOnly }.flatMap { f -> f.places.filter { it.page == index }.map { f to it } } }
+    if (fields.isEmpty()) return
+    val tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        fields.forEach { (field, place) ->
+            val b = place.box
+            Box(
+                Modifier
+                    .offset { androidx.compose.ui.unit.IntOffset((b.left * w).toInt(), (b.top * h).toInt()) }
+                    .size(with(LocalDensity.current) { ((b.right - b.left) * w).toDp() }, with(LocalDensity.current) { ((b.bottom - b.top) * h).toDp() })
+                    .background(tint)
+                    .testTag("pdf_field_${field.name}")
+                    .semantics { contentDescription = field.label },
+            )
+        }
+    }
+}
+
+/** Shows where a link leads before it is followed. */
+@Composable
+private fun LinkDialog(address: String, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val copied = stringResource(R.string.copied)
+    val noApp = stringResource(R.string.link_no_app)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.link_open_title)) },
+        text = {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(address, Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()).testTag("link_address"))
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onDismiss()
+                    val view = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(address)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    runCatching { context.startActivity(view) }.onFailure { toast(context, noApp) }
+                },
+                modifier = Modifier.testTag("link_open"),
+            ) { Text(stringResource(R.string.tool_open_result)) }
+        },
+        dismissButton = {
+            TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(address.removePrefix("mailto:").removePrefix("tel:"))); toast(context, copied); onDismiss() }) {
+                Text(stringResource(R.string.sheet_copy))
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
 /** Undo and redo, the way into annotating and editing text, and zoom. */
 @Composable
 private fun ViewBar(
@@ -1240,7 +1359,7 @@ private fun ViewBar(
     onAnnotate: () -> Unit,
     onEditText: () -> Unit,
     onPages: () -> Unit,
-    scale: Float,
+    view: PagesView,
     onZoom: (Float) -> Unit,
 ) {
     com.office.app.ui.design.FloatingBar(Modifier.navigationBarsPadding()) {
@@ -1277,9 +1396,9 @@ private fun ViewBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                TextButton(onClick = { onZoom(scale / 1.25f) }, enabled = scale > 1f) { Text("−") }
-                Text("${(scale * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
-                TextButton(onClick = { onZoom(scale * 1.25f) }, enabled = scale < 4f) { Text("+") }
+                TextButton(onClick = { onZoom(view.scale / 1.25f) }, enabled = view.scale > 1f) { Text("−") }
+                Text("${(view.scale * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, modifier = Modifier.testTag("pdf_zoom"))
+                TextButton(onClick = { onZoom(view.scale * 1.25f) }, enabled = view.canGrow) { Text("+") }
             }
         }
     }
@@ -1301,7 +1420,10 @@ private fun PageLine(page: Int, count: Int, crowded: Boolean) {
 private fun SearchTopBar(vm: PdfViewerViewModel, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // The keyboard makes room for what is found.
+    val search = { keyboard?.hide(); vm.search(query) }
     TopAppBar(
         navigationIcon = { IconButton(onClick = onClose) { Icon(Icons.Default.Close, stringResource(R.string.action_close)) } },
         title = {
@@ -1311,24 +1433,24 @@ private fun SearchTopBar(vm: PdfViewerViewModel, onClose: () -> Unit) {
                 placeholder = { Text(stringResource(R.string.pdf_search_hint)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { vm.search(query) }),
+                keyboardActions = KeyboardActions(onSearch = { search() }),
                 colors = TextFieldDefaults.colors(
                     focusedContainerColor = Color.Transparent,
                     unfocusedContainerColor = Color.Transparent,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent,
                 ),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("pdf_search_field"),
             )
         },
         actions = {
-            IconButton(onClick = { vm.search(query) }) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
+            IconButton(onClick = search, modifier = Modifier.testTag("pdf_search_go")) { Icon(Icons.Default.Search, stringResource(R.string.action_search)) }
         },
     )
 }
 
 @Composable
-private fun SearchResults(results: List<SearchHit>, onPick: (Int) -> Unit) {
+private fun SearchResults(results: List<SearchHit>, onPick: (SearchHit) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
         Column(Modifier.fillMaxWidth().heightIn(max = 240.dp)) {
             Text(
@@ -1341,7 +1463,7 @@ private fun SearchResults(results: List<SearchHit>, onPick: (Int) -> Unit) {
             LazyColumn {
                 items(results) { hit ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onPick(hit.page) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        Modifier.fillMaxWidth().clickable { onPick(hit) }.padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Text(
                             stringResource(R.string.pdf_page_short, hit.page + 1),
@@ -1380,9 +1502,10 @@ private fun PasswordScreen(vm: PdfViewerViewModel, onClose: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { vm.unlock(password) }),
                 label = { Text(stringResource(R.string.pdf_password_label)) },
+                modifier = Modifier.testTag("pdf_password"),
             )
             Spacer(Modifier.height(12.dp))
-            TextButton(onClick = { vm.unlock(password) }, enabled = password.isNotEmpty() && !vm.busy) {
+            TextButton(onClick = { vm.unlock(password) }, enabled = password.isNotEmpty() && !vm.busy, modifier = Modifier.testTag("pdf_unlock")) {
                 Text(stringResource(R.string.pdf_unlock))
             }
         }
@@ -1393,6 +1516,8 @@ private fun PasswordScreen(vm: PdfViewerViewModel, onClose: () -> Unit) {
 private fun PageNumberDialog(title: String, max: Int, onDismiss: () -> Unit, onConfirm: (Int) -> Unit) {
     var text by remember { mutableStateOf("") }
     val value = text.toIntOrNull()?.takeIf { it in 1..max }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -1402,7 +1527,9 @@ private fun PageNumberDialog(title: String, max: Int, onDismiss: () -> Unit, onC
                 onValueChange = { text = it.filter(Char::isDigit).take(6) },
                 singleLine = true,
                 label = { Text("1 – $max") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { value?.let(onConfirm) }),
+                modifier = Modifier.focusRequester(focus),
             )
         },
         confirmButton = { TextButton(onClick = { value?.let(onConfirm) }, enabled = value != null) { Text(stringResource(R.string.action_ok)) } },
@@ -1471,62 +1598,6 @@ private fun PlacementBar(stamp: Boolean, width: Float, onWidth: (Float) -> Unit,
 }
 
 @Composable
-private fun FormDialog(fields: List<FormField>, onDismiss: () -> Unit, onApply: (Map<String, String>, Boolean) -> Unit) {
-    val values = remember(fields) { androidx.compose.runtime.mutableStateMapOf<String, String>().apply { fields.forEach { put(it.name, it.value) } } }
-    var flatten by remember { mutableStateOf(false) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.pdf_fill_form)) },
-        text = {
-            LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(fields, key = { it.name }) { f ->
-                    when (f.type) {
-                        FieldType.TEXT -> OutlinedTextField(
-                            value = values[f.name].orEmpty(),
-                            onValueChange = { values[f.name] = it },
-                            label = { Text(f.label) },
-                            enabled = !f.readOnly,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        FieldType.CHECKBOX -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            androidx.compose.material3.Checkbox(
-                                checked = values[f.name] == "true",
-                                onCheckedChange = { values[f.name] = it.toString() },
-                                enabled = !f.readOnly,
-                            )
-                            Text(f.label)
-                        }
-                        FieldType.CHOICE, FieldType.RADIO -> Column {
-                            Text(f.label, style = MaterialTheme.typography.labelLarge)
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                f.options.forEach { o ->
-                                    FilterChip(selected = values[f.name] == o, onClick = { values[f.name] = o }, label = { Text(o) }, enabled = !f.readOnly)
-                                }
-                            }
-                        }
-                    }
-                }
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(checked = flatten, onCheckedChange = { flatten = it })
-                        Column {
-                            Text(stringResource(R.string.pdf_form_flatten))
-                            Text(stringResource(R.string.pdf_form_flatten_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onApply(values.filter { (k, v) -> fields.first { it.name == k }.value != v }, flatten) }) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-@Composable
 private fun annotationLabel(a: AnnotationInfo): String {
     val kind = when (a.subtype) {
         "Highlight" -> stringResource(R.string.pdf_tool_highlight)
@@ -1580,7 +1651,7 @@ private fun RedactBar(mode: RedactMode, onMode: (RedactMode) -> Unit, count: Int
                 TextButton(onClick = if (count > 0) onClear else onCancel) {
                     Text(stringResource(if (count > 0) R.string.sheet_clear else R.string.action_cancel))
                 }
-                TextButton(onClick = onApply, enabled = count > 0) { Text(stringResource(R.string.pdf_redact_apply)) }
+                TextButton(onClick = onApply, enabled = count > 0, modifier = Modifier.testTag("pdf_redact_apply")) { Text(stringResource(R.string.pdf_redact_apply)) }
             }
         }
     }
@@ -1708,7 +1779,7 @@ private fun EditTextBar(style: PdfTextStyle, onStyle: (PdfTextStyle) -> Unit, on
                 IconButton(onClick = { onStyle(style.copy(sizePt = (style.sizePt - 1f).coerceAtLeast(4f))) }) {
                     Icon(Icons.Default.TextDecrease, stringResource(R.string.pdf_edit_smaller))
                 }
-                Text("${"%.1f".format(style.sizePt).removeSuffix(".0")} pt", style = MaterialTheme.typography.labelLarge)
+                Text("${java.text.NumberFormat.getInstance().apply { maximumFractionDigits = 1 }.format(style.sizePt)} pt", style = MaterialTheme.typography.labelLarge)
                 IconButton(onClick = { onStyle(style.copy(sizePt = (style.sizePt + 1f).coerceAtMost(96f))) }) {
                     Icon(Icons.Default.TextIncrease, stringResource(R.string.pdf_edit_larger))
                 }

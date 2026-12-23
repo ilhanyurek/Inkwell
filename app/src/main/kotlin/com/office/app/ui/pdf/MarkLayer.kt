@@ -79,7 +79,7 @@ internal fun MarkLayer(
     Canvas(modifier.fillMaxSize()) {
         val k = size.width / pageWidthPt
         for (a in marks) {
-            if (a.page != page || (ink != null && a.ink != null && !a.locked)) continue
+            if (a.page != page || a.inPage || (ink != null && a.ink != null && !a.locked)) continue
             val h = hidden[a.markKey]
             if (h != null && h.strokes == null) continue
             drawMark(a, k, h?.strokes)
