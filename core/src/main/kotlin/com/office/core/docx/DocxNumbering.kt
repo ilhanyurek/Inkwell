@@ -15,6 +15,8 @@ class DocxNumbering(pkg: ZipPackage?) {
         val restart: Int?,
         val pPr: XmlElement?,
         val font: String?,
+        /** The paragraph style that this level numbers. */
+        val style: String?,
     )
 
     private class Num(val abstractId: String, val startOverrides: Map<Int, Int>, val levelOverrides: Map<Int, Level>)
@@ -23,12 +25,13 @@ class DocxNumbering(pkg: ZipPackage?) {
     private val nums = HashMap<String, Num>()
 
     init {
-        val root = runCatching { pkg?.xml(numberingPath(pkg)) }.getOrNull()
+        val root = runCatching { pkg?.xml(DocxReader.part(pkg, "numbering")) }.getOrNull()
         if (root != null) {
             for (a in root.children("abstractNum")) {
                 val id = a.attr("abstractNumId") ?: continue
                 abstracts[id] = a.children("lvl").mapNotNull { l -> l.attr("ilvl")?.toIntOrNull()?.let { it to level(l) } }.toMap()
             }
+            for ((id, source) in linked(root)) abstracts[source]?.let { abstracts[id] = it }
             for (n in root.children("num")) {
                 val id = n.attr("numId") ?: continue
                 val abs = n.child("abstractNumId")?.attr("val") ?: continue
@@ -44,11 +47,6 @@ class DocxNumbering(pkg: ZipPackage?) {
         }
     }
 
-    private fun numberingPath(pkg: ZipPackage): String {
-        val main = DocxReader.mainPart(pkg)
-        return pkg.relationships(main).values.firstOrNull { it.type.endsWith("/numbering") }?.target ?: "word/numbering.xml"
-    }
-
     private fun level(l: XmlElement) = Level(
         start = l.child("start")?.attr("val")?.toIntOrNull() ?: 1,
         format = l.child("numFmt")?.attr("val") ?: "decimal",
@@ -56,7 +54,14 @@ class DocxNumbering(pkg: ZipPackage?) {
         restart = l.child("lvlRestart")?.attr("val")?.toIntOrNull(),
         pPr = l.child("pPr"),
         font = l.path("rPr", "rFonts")?.let { it.attr("ascii") ?: it.attr("hAnsi") },
+        style = l.child("pStyle")?.attr("val"),
     )
+
+    /** The level of [numId] that belongs to the paragraph style [styleId]. */
+    fun levelOf(numId: String, styleId: String): Int? {
+        val num = nums[numId] ?: return null
+        return (abstracts[num.abstractId].orEmpty() + num.levelOverrides).entries.firstOrNull { it.value.style == styleId }?.key
+    }
 
     /** The level definition a paragraph with this numId/ilvl uses, for its indents. */
     fun level(numId: String, ilvl: Int): Level? {
@@ -112,6 +117,16 @@ class DocxNumbering(pkg: ZipPackage?) {
     }
 
     companion object {
+        /** Lists without levels of their own that take them from a list style, with the list that has them. */
+        internal fun linked(root: XmlElement): Map<String, String> {
+            val all = root.children("abstractNum")
+            val sources = all.mapNotNull { a -> a.child("styleLink")?.attr("val")?.let { it to (a.attr("abstractNumId") ?: return@mapNotNull null) } }.toMap()
+            return all.filter { it.child("lvl") == null }.mapNotNull { a ->
+                val source = sources[a.child("numStyleLink")?.attr("val") ?: return@mapNotNull null] ?: return@mapNotNull null
+                (a.attr("abstractNumId") ?: return@mapNotNull null) to source
+            }.toMap()
+        }
+
         fun format(n: Int, fmt: String): String = when (fmt) {
             "lowerLetter" -> letters(n)
             "upperLetter" -> letters(n).uppercase()

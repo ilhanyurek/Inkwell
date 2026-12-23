@@ -2,13 +2,16 @@ package com.office.core.docx
 
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
+import com.office.core.text.InlineAttr
 import com.office.core.text.ListLabel
 import com.office.core.text.ListType
 import com.office.core.text.ParaAttrs
 import com.office.core.text.ParaLook
 import com.office.core.text.ParagraphStyle
+import com.office.core.text.ParagraphXml
 import com.office.core.text.RunLook
 import com.office.core.text.TextFormatting
+import com.office.core.text.with
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import com.office.core.zip.ZipPackage
@@ -34,7 +37,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     val numbering = DocxNumbering(pkg)
 
     init {
-        val root = runCatching { pkg?.xml("word/styles.xml") }.getOrNull()
+        val root = runCatching { pkg?.xml(DocxReader.part(pkg, "styles")) }.getOrNull()
         if (root != null) {
             defaultRPr = root.path("docDefaults", "rPrDefault", "rPr")
             defaultPPr = root.path("docDefaults", "pPrDefault", "pPr")
@@ -63,7 +66,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             }
         }
         val theme = runCatching {
-            pkg?.entries?.keys?.firstOrNull { it.startsWith("word/theme/") && it.endsWith(".xml") }?.let { pkg.xml(it) }
+            pkg?.let { p -> DocxReader.part(p, "theme").takeIf { it in p } ?: p.entries.keys.firstOrNull { it.startsWith("word/theme/") && it.endsWith(".xml") } }?.let { pkg.xml(it) }
         }.getOrNull()
         theme?.path("themeElements", "fontScheme")?.let { fs ->
             fs.path("majorFont", "latin")?.attr("typeface")?.let { themeFonts["major"] = it }
@@ -119,7 +122,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private fun on(e: XmlElement?): Boolean? {
         e ?: return null
         val v = e.attr("val") ?: return true
-        return v != "0" && v != "false" && v != "none"
+        return v != "0" && v != "false" && v != "off" && v != "none"
     }
 
     private fun twips(v: String?): Float? = v?.toFloatOrNull()?.div(20f)
@@ -134,10 +137,11 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         overlay(props, defaultPPr)
         val styleChain = chain(styleId)
         styleChain.forEach { overlay(props, it.pPr) }
-        val styleAlign = alignmentOf(props["jc"])
         // Indents of the list level sit between the style and the paragraph's own properties.
         numberingOf(paragraph, styleChain)?.let { (numId, ilvl) -> numbering.level(numId, ilvl)?.pPr?.let { overlay(props, it) } }
-        fragments(paragraph.extraXml).forEach { props[it.localName] = it }
+        val own = fragments(paragraph.extraXml)
+        // Spacing and indents are several values in one element; what the paragraph does not say comes from its style.
+        own.forEach { e -> props[e.localName] = props[e.localName]?.takeIf { e.localName == "ind" || e.localName == "spacing" }?.let { merged(it, e) } ?: e }
 
         val ind = props["ind"]
         val left = twips(ind?.attr("start") ?: ind?.attr("left")) ?: 0f
@@ -154,11 +158,48 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             spaceAfter = if (sp?.attr("afterAutospacing").let { it == "1" || it == "true" }) 14f else twips(sp?.attr("after")) ?: 0f,
             lineMultiple = if (line != null && rule == "auto") line / 240f else null,
             lineExactPt = if (line != null && rule != "auto") line / 20f else null,
-            alignment = styleAlign,
+            alignment = alignmentOf(props["jc"]),
             pageBreakBefore = on(props["pageBreakBefore"]) == true,
             contextualSpacing = on(props["contextualSpacing"]) == true,
             styleId = styleId,
+            rtl = on(props["bidi"]) == true,
+            keepNext = on(props["keepNext"]) == true,
+            fill = shade(props["shd"]),
         )
+    }
+
+    /** [own] with the values of [below] that it does not give itself. */
+    private fun merged(below: XmlElement, own: XmlElement): XmlElement {
+        val names = own.attributes.keys.map { it.substringAfter(':') }.toSet()
+        // Each of these has two names, or takes the place of the other.
+        val same = listOf(setOf("start", "left"), setOf("end", "right"), setOf("hanging", "firstLine"), setOf("line", "lineRule"))
+        val kept = below.attributes.filterKeys { k -> k.substringAfter(':').let { n -> n !in names && same.none { n in it && names.any { o -> o in it } } } }
+        return XmlElement(own.name, kept + own.attributes, own.children)
+    }
+
+    override fun markStyle(paragraph: ParaAttrs): CharStyle? {
+        val rPr = fragments(paragraph.extraXml).firstOrNull { it.localName == "rPr" } ?: return null
+        val own = rPr.elements.filter { it.localName !in setOf("ins", "del", "moveFrom", "moveTo", "rPrChange", "rStyle") }
+        return if (own.isEmpty()) null else DocxReader.styleOf(XmlElement(rPr.name, rPr.attributes, own))
+    }
+
+    override fun aligned(paragraph: ParaAttrs, alignment: Alignment): ParaAttrs {
+        val plain = paragraph.copy(alignment = alignment, extraXml = ParagraphXml.without(paragraph.extraXml, "jc"))
+        if (alignment != Alignment.START || (paraLook(plain).alignment ?: Alignment.START) == Alignment.START) return plain
+        return plain.copy(extraXml = plain.extraXml.orEmpty() + """<w:jc w:val="left"/>""")
+    }
+
+    override fun switched(paragraph: ParaAttrs, style: CharStyle, attr: InlineAttr, on: Boolean): CharStyle {
+        val next = style.with(attr, on)
+        if (on || !shows(paragraph, next, attr)) return next
+        val name = when (attr) {
+            InlineAttr.BOLD -> "b"
+            InlineAttr.ITALIC -> "i"
+            InlineAttr.UNDERLINE -> "u"
+            InlineAttr.STRIKE -> "strike"
+        }
+        val off = """<w:$name w:val="${if (attr == InlineAttr.UNDERLINE) "none" else "0"}"/>"""
+        return next.copy(extraXml = ParagraphXml.without(next.extraXml, name).orEmpty() + off)
     }
 
     private fun alignmentOf(jc: XmlElement?): Alignment? = when (jc?.attr("val")) {
@@ -171,11 +212,12 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
     /** numId and level of a list paragraph: from its own numPr, or from its style when the list comes from there. */
     private fun numberingOf(paragraph: ParaAttrs, styleChain: List<Style>): Pair<String, Int>? {
-        if (paragraph.list == ListType.NONE || paragraph.list != paragraph.numType || paragraph.numXml == null) return null
-        if (paragraph.numXml.isNotEmpty()) {
+        if (paragraph.list != paragraph.numType) return null
+        if (!paragraph.numXml.isNullOrEmpty()) {
             val own = DocxNumbering.parseNumPr(paragraph.numXml)
-            if (own != null) return own
-        }
+            if (own != null || paragraph.list == ListType.NONE) return own
+        } else if (paragraph.list != ListType.NONE && paragraph.numXml == null) return null
+        // Headings and other styles may number their paragraphs by themselves.
         var numId: String? = null
         var ilvl: Int? = null
         for (s in styleChain) {
@@ -184,7 +226,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             n.child("ilvl")?.attr("val")?.toIntOrNull()?.let { ilvl = it }
         }
         val id = numId?.takeIf { it != "0" } ?: return null
-        return id to (ilvl ?: 0)
+        return id to (ilvl ?: styleChain.asReversed().firstNotNullOfOrNull { numbering.levelOf(id, it.id) } ?: 0)
     }
 
     override fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?> =
@@ -229,6 +271,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             bold = st.bold || on(props["b"]) == true || (builtin?.second == true && on(props["b"]) != false),
             italic = st.italic || on(props["i"]) == true,
             underline = st.underline || (props["u"]?.let { on(it) } == true && direct.none { it.localName == "u" }),
+            hidden = on(props["vanish"]) == true,
             strike = st.strike || on(props["strike"]) == true || on(props["dstrike"]) == true,
             vertical = vert,
             caps = on(props["caps"]) == true,

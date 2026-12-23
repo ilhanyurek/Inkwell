@@ -228,6 +228,8 @@ class NotesTest {
         scenario.use {
             newNote("ruled")
             pen(Offset(0.2f, 0.2f), Offset(0.8f, 0.2f))
+            // Touches right after a line count as the hand that holds the pen.
+            SystemClock.sleep(700)
             // The card of the pen lies over the page; a line beside it is written and closes it.
             click("ink_tool_pen")
             wait("ink_popover")

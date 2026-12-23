@@ -46,7 +46,12 @@ data class Embed(
     val wrapper: Wrapper? = null,
 )
 
-enum class Wrapper { OPEN_BLOCK, CLOSE_BLOCK, OPEN_INLINE, CLOSE_INLINE }
+enum class Wrapper {
+    OPEN_BLOCK, CLOSE_BLOCK, OPEN_INLINE, CLOSE_INLINE,
+
+    /** Not a half but a mark of its own that stands between two paragraphs, such as the start of a bookmark. */
+    BLOCK_MARK,
+}
 
 /** A picture part to add to the package: [relId] is referenced from the embed's XML. */
 class EmbedMedia(val relId: String, val fileName: String, val bytes: ByteArray, val contentType: String)
@@ -105,10 +110,31 @@ data class TextDocument(
         r.embedId?.let { id -> embeds[id]?.let { e -> if (e.label.isNotEmpty() && e.kind == EmbedKind.LINK) e.label else "" } ?: "" } ?: r.text
     }
 
-    val wordCount: Int
-        get() = paragraphs.sumOf { p -> p.text.split(Regex("\\s+")).count { it.isNotBlank() } }
+    /** What there is to read, paragraph by paragraph and cell by cell. */
+    private val readable: Sequence<String> get() = paragraphs.asSequence().flatMap { p ->
+        val tables = p.runs.mapNotNull { r -> r.embedId?.let { embeds[it] }?.takeIf { it.kind == EmbedKind.TABLE } }
+        sequenceOf(readableText(p)) + tables.asSequence().flatMap { t -> t.tableRows.asSequence().flatten() }
+    }
 
-    val characterCount: Int get() = paragraphs.sumOf { it.text.length }
+    val wordCount: Int get() = readable.sumOf(::words)
+
+    val characterCount: Int get() = readable.sumOf { t -> t.count { it != '\n' && it != EMBED_CHAR } }
+
+    /** How many paragraphs say something. */
+    val paragraphCount: Int get() = readable.count { t -> t.any { !it.isWhitespace() && it != EMBED_CHAR } }
+
+    /** Chinese and Japanese have no spaces between words: each of their signs counts as one. */
+    private fun words(text: String): Int {
+        var n = 0
+        var inWord = false
+        for (c in text) {
+            if (c.isWhitespace() || c == EMBED_CHAR) { inWord = false; continue }
+            val sign = c >= '\u2E80' && Character.UnicodeScript.of(c.code).let { it == Character.UnicodeScript.HAN || it == Character.UnicodeScript.HIRAGANA || it == Character.UnicodeScript.KATAKANA }
+            if (sign || !inWord) n++
+            inWord = !sign
+        }
+        return n
+    }
 
     companion object {
         fun empty() = TextDocument(listOf(Paragraph(emptyList())))

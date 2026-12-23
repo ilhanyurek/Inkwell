@@ -2,6 +2,9 @@ package com.office.core.docx
 
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
+import com.office.core.text.LINE_BREAK
+import com.office.core.text.RichText
+import com.office.core.text.Wrapper
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlNode
 import com.office.core.xml.XmlParser
@@ -30,8 +33,31 @@ object DocxTable {
         return Embed(EmbedKind.TABLE, xml, block = true, label = "${rows.size}×$cols", tableRows = rows)
     }
 
-    private fun cellText(tc: XmlElement): String =
-        tc.children("p").joinToString("\n") { p -> p.descendants("t").joinToString("") { it.text() } }.trim()
+    /** What a cell shows, one line per paragraph; tables and pictures inside of it do not count. */
+    private fun cellText(tc: XmlElement): String {
+        val sb = StringBuilder()
+        fun walk(e: XmlElement) {
+            when (e.localName) {
+                "t" -> sb.append(e.text())
+                "tab", "ptab" -> sb.append('\t')
+                "br", "cr" -> if (e.attr("type").let { it == null || it == "textWrapping" }) sb.append('\n')
+                "noBreakHyphen" -> sb.append('\u2011')
+                "softHyphen" -> sb.append('\u00AD')
+                "pPr", "rPr", "sdtPr", "sdtEndPr", "drawing", "pict", "object", "AlternateContent", "instrText", "delText", "delInstrText", "del", "moveFrom" -> {}
+                else -> e.elements.forEach(::walk)
+            }
+        }
+        var first = true
+        fun blocks(e: XmlElement) {
+            for (c in e.elements) when (c.localName) {
+                "p" -> { if (!first) sb.append('\n'); first = false; walk(c) }
+                "sdt" -> c.child("sdtContent")?.let(::blocks)
+                "customXml" -> blocks(c)
+            }
+        }
+        blocks(tc)
+        return sb.toString().trim()
+    }
 
     /**
      * Rewrites [xml] so it holds [newRows]. [rowMap] and [colMap] give, for each new row/column, the
@@ -60,15 +86,15 @@ object DocxTable {
                 val text = texts.getOrElse(j) { "" }
                 val tc = when {
                     origCell != null && src != null && cellText(origCell) == text -> origCell
-                    origCell != null -> setText(origCell, text, p, clearMerge = src == null)
-                    else -> setText(cells.lastOrNull() ?: emptyCell(p), text, p, clearMerge = true)
+                    origCell != null && src != null -> setText(origCell, text, p)
+                    else -> setText(withoutMerge(blankCell(origCell ?: cells.lastOrNull() ?: emptyCell(p), p)), text, p)
                 }
                 if (shapeChanged) withWidth(tc, newWidth, p) else tc
             }
             val others = baseRow.children.filter { it !is XmlElement || it.localName != "tc" }
                 .map { if (src == null && it is XmlElement && it.localName == "trPr") stripChildren(it, "tblHeader") else it }
                 .filterIsInstance<XmlElement>()
-            baseRow.withChildren(others + tcs)
+            baseRow.withChildren(others + tcs).let { if (src == null) it.withoutIds() else it }
         }
 
         val children = ArrayList<XmlNode>()
@@ -114,7 +140,7 @@ object DocxTable {
                 node.children.map { cell ->
                     if (cell !is XmlElement || cell.localName != "tc") return@map cell
                     c++
-                    if (c != tc || cellText(cell) == text) cell else { changed = true; setText(cell, text, p, clearMerge = false) }
+                    if (c != tc || cellText(cell) == text) cell else { changed = true; setText(cell, text, p) }
                 },
             )
         }
@@ -136,15 +162,15 @@ object DocxTable {
                 when {
                     n !is XmlElement -> n
                     n.localName == "trPr" -> stripChildren(n, "tblHeader")
-                    n.localName == "tc" -> {
-                        val cleared = setText(n, "", p, clearMerge = false)
-                        val pr = cleared.child("tcPr")
-                        if (pr == null) cleared else cleared.withChildren(cleared.children.map { if (it === pr) stripChildren(pr, "vMerge") else it })
+                    n.localName == "tc" -> blankCell(n, p).let { cell ->
+                        val pr = cell.child("tcPr")
+                        if (pr == null) cell else cell.withChildren(cell.children.map { if (it === pr) stripChildren(pr, "vMerge") else it })
                     }
+                    n.localName in DocxReader.MARKS -> null
                     else -> n
                 }
             },
-        )
+        ).withoutIds()
         val target = at.coerceIn(0, rows.size)
         val out = ArrayList<XmlNode>()
         var r = 0
@@ -241,8 +267,94 @@ object DocxTable {
     private fun stripChildren(e: XmlElement, vararg names: String) =
         e.withChildren(e.children.filter { it !is XmlElement || it.localName !in names })
 
-    private fun setText(tc: XmlElement, text: String, p: String, clearMerge: Boolean): XmlElement {
-        val tcPr = tc.child("tcPr")?.let { if (clearMerge) stripChildren(it, "gridSpan", "vMerge", "hMerge") else it }
+    private fun withoutMerge(tc: XmlElement): XmlElement {
+        val pr = tc.child("tcPr") ?: return tc
+        return tc.withChildren(tc.children.map { if (it === pr) stripChildren(pr, "gridSpan", "vMerge", "hMerge") else it })
+    }
+
+    /** Ids that Word gives to paragraphs and rows occur only once in a document. */
+    private fun XmlElement.withoutIds() = XmlElement(name, attributes.filterKeys { it.substringAfter(':').let { k -> k != "paraId" && k != "textId" } }, children)
+
+    /** An empty cell that looks like [tc]: text typed into it gets the font of the text that was there. */
+    private fun blankCell(tc: XmlElement, p: String): XmlElement {
+        val first = tc.child("p")
+        val pPr = first?.child("pPr")
+        val rPr = first?.descendants("r")?.firstOrNull { it.child("t") != null }?.child("rPr") ?: pPr?.child("rPr")
+        val kept = pPr?.elements?.filter { it.localName != "rPr" && it.localName != "sectPr" && it.localName != "pPrChange" }.orEmpty()
+        val mark = rPr?.let { stripChildren(it, "rStyle", "rPrChange", "ins", "del", "moveFrom", "moveTo") }?.takeIf { it.elements.isNotEmpty() }
+        val props = kept + listOfNotNull(mark?.let { el("${p}rPr", children = it.children) })
+        val paragraph = el("${p}p", children = if (props.isEmpty()) emptyList() else listOf(el("${p}pPr", children = props)))
+        return tc.withChildren(listOfNotNull(tc.child("tcPr")) + paragraph)
+    }
+
+    /**
+     * [tc] with [text] in place of what [cellText] shows for it. Only what differs is touched: a bold word, a link or a
+     * picture elsewhere in the cell stays.
+     */
+    private fun setText(tc: XmlElement, text: String, p: String): XmlElement =
+        runCatching { changed(tc, text) }.getOrNull() ?: replaced(tc, text, p)
+
+    private fun changed(tc: XmlElement, text: String): XmlElement? {
+        val doc = DocxReader.readCell(tc)
+        val model = RichText.fromDocument(doc)
+        // Each letter that is shown, with its place in the model; the text of a link stands for one character there.
+        val shown = StringBuilder()
+        val places = ArrayList<Int>()
+        val inside = ArrayList<Int>()
+        fun show(s: String, at: Int, embed: Boolean) { for ((k, c) in s.withIndex()) { shown.append(c); places += at; inside += if (embed) k else -1 } }
+        for (i in model.text.indices) {
+            val embed = model.styles[i].embedId?.let { doc.embeds[it] }
+            when {
+                embed == null -> show(if (model.text[i] == LINE_BREAK) "\n" else model.text[i].toString(), i, false)
+                embed.label == DocxReader.MARKER_LABEL || embed.block -> {}
+                embed.kind == EmbedKind.LINK || embed.kind == EmbedKind.EQUATION || "fldSimple" in embed.xml.take(20) -> show(embed.label, i, true)
+            }
+        }
+        val lead = shown.indexOfFirst { !it.isWhitespace() }.let { if (it < 0) shown.length else it }
+        val old = shown.toString().trim()
+        if (old != cellText(tc)) return null
+        if (old == text) return tc
+
+        var a = 0
+        while (a < minOf(old.length, text.length) && old[a] == text[a]) a++
+        var z = 0
+        while (z < minOf(old.length, text.length) - a && old[old.length - 1 - z] == text[text.length - 1 - z]) z++
+        var from = lead + a
+        var to = lead + old.length - z
+        var insert = text.substring(a, text.length - z)
+        // A link that is changed becomes text.
+        if (from < shown.length && inside[from] > 0) { val n = inside[from]; insert = shown.substring(from - n, from) + insert; from -= n }
+        if (to > 0 && to <= shown.length && inside[to - 1] >= 0 && to < shown.length && inside[to] > 0) {
+            var end = to
+            while (end < shown.length && inside[end] > 0) end++
+            insert += shown.substring(to, end)
+            to = end
+        }
+        val start: Int
+        val end: Int
+        if (from < to) { start = places[from]; end = places[to - 1] + 1 }
+        else {
+            // Text goes on behind the letter before it, or in front of the first one.
+            start = when {
+                from > 0 && from <= places.size -> places[from - 1] + 1
+                places.isNotEmpty() -> places[0]
+                else -> model.styles.indexOfFirst { s -> s.embedId?.let { doc.embeds[it]?.wrapper } == Wrapper.CLOSE_INLINE }.takeIf { it >= 0 } ?: 0
+            }
+            end = start
+        }
+        val at = if (from < to) start else (start - 1).coerceAtLeast(0)
+        val style = model.styles.getOrNull(at)?.takeIf { it.embedId == null && model.text.getOrNull(at) != '\n' } ?: model.typingStyleAt(start, LOOKS)
+        val next = model.replace(start, end, insert, style)
+        val xml = DocxWriter.paragraphs(next.toDocument(embeds = doc.embeds))
+        val content = XmlParser.parse("<x>$xml</x>").children
+        return tc.withChildren(listOfNotNull(tc.child("tcPr")) + content)
+    }
+
+    private val LOOKS by lazy { DocxFormatting(null) }
+
+    /** The plain way for cells that hold something unusual: all of the text in the look of its first letter. */
+    private fun replaced(tc: XmlElement, text: String, p: String): XmlElement {
+        val tcPr = tc.child("tcPr")
         val firstP = tc.child("p")
         val pPr = firstP?.child("pPr")
         val rPr = firstP?.descendants("r")?.firstOrNull()?.child("rPr")

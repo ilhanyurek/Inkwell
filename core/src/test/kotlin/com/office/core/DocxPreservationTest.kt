@@ -98,10 +98,13 @@ class DocxPreservationTest {
         assertTrue(xml.contains("<w:i/>"))
         assertTrue(xml.contains("<w:tbl>"))
         assertTrue(xml.contains("rIdImg"))
-        assertTrue(xml.contains("""<w:numId w:val="90001"/>"""))
-        val numbering = String(pkg.bytes("word/numbering.xml")!!, Charsets.UTF_8)
-        XmlParser.parse(numbering)
-        assertTrue(numbering.indexOf("""w:abstractNumId="90001"""") < numbering.indexOf("""<w:num w:numId="7">"""))
+        val numbering = XmlParser.parse(pkg.bytes("word/numbering.xml")!!)
+        // The new list has an id of its own, and all definitions stand before the lists that use them.
+        val ids = numbering.children("num").map { it.attr("numId") }
+        assertEquals(ids.distinct(), ids)
+        val added = Regex("""<w:numId w:val="(\d+)"/>""").findAll(xml).map { it.groupValues[1] }.last()
+        assertTrue(added != "7" && added in ids)
+        assertTrue(numbering.elements.indexOfLast { it.localName == "abstractNum" } < numbering.elements.indexOfFirst { it.localName == "num" })
         val reread = DocxReader.read(pkg)
         assertEquals(ParagraphStyle.HEADING1, reread.paragraphs[0].style)
         assertEquals("Annual report", reread.paragraphs[0].text)

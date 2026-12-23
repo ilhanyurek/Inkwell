@@ -16,6 +16,8 @@ data class RunLook(
     val vertical: Int = 0,
     val caps: Boolean = false,
     val smallCaps: Boolean = false,
+    /** Hidden text, which is neither printed nor shown in Word. */
+    val hidden: Boolean = false,
 )
 
 /** Paragraph layout once styles, list levels and direct formatting are combined. Lengths are in points. */
@@ -29,12 +31,18 @@ data class ParaLook(
     /** Line spacing as a multiple of single spacing, or null when [lineExactPt] applies. */
     val lineMultiple: Float? = null,
     val lineExactPt: Float? = null,
-    /** Alignment coming from the style when the paragraph has none of its own. */
+    /** Alignment that is spelled out in the paragraph or comes from its style; counts when the paragraph has none in the model. */
     val alignment: Alignment? = null,
     val pageBreakBefore: Boolean = false,
     /** No space between neighbouring paragraphs of the same style. */
     val contextualSpacing: Boolean = false,
     val styleId: String? = null,
+    /** The paragraph runs from right to left. */
+    val rtl: Boolean = false,
+    /** Stays on the same page as the paragraph behind it. */
+    val keepNext: Boolean = false,
+    /** ARGB background of the whole paragraph. */
+    val fill: Long? = null,
 )
 
 /** The marker of a list paragraph, e.g. "2.1" or "•", and its nesting level. */
@@ -46,4 +54,23 @@ interface TextFormatting {
     fun paraLook(paragraph: ParaAttrs): ParaLook
     /** One entry per paragraph: its list marker, or null when it has none or it cannot be computed. */
     fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?>
+
+    /** The style that Word keeps for an empty paragraph: what is typed there looks like this. */
+    fun markStyle(paragraph: ParaAttrs): CharStyle? = null
+
+    /** Whether text of this style shows [attr], be it from the text itself or from the styles of the paragraph. */
+    fun shows(paragraph: ParaAttrs, style: CharStyle, attr: InlineAttr): Boolean = runLook(paragraph, style).let {
+        when (attr) {
+            InlineAttr.BOLD -> it.bold
+            InlineAttr.ITALIC -> it.italic
+            InlineAttr.UNDERLINE -> it.underline
+            InlineAttr.STRIKE -> it.strike
+        }
+    }
+
+    /** [style] with [attr] switched [on] or off, also where the styles of the paragraph say otherwise. */
+    fun switched(paragraph: ParaAttrs, style: CharStyle, attr: InlineAttr, on: Boolean): CharStyle = style.with(attr, on)
+
+    /** [paragraph] with this [alignment], also where its style says otherwise. */
+    fun aligned(paragraph: ParaAttrs, alignment: Alignment): ParaAttrs = paragraph.copy(alignment = alignment)
 }

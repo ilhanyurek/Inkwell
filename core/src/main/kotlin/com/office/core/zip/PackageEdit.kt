@@ -64,6 +64,17 @@ class PackageEdit(private val original: ZipPackage) {
         typesChanged = true
     }
 
+    /** Adds a part whose type goes by its extension, as is usual for pictures. */
+    fun addMedia(path: String, bytes: ByteArray, type: String) {
+        val extension = path.substringAfterLast('.')
+        if (types.children("Default").none { it.attr("Extension").equals(extension, ignoreCase = true) }) {
+            val tag = types.name.substringBefore(':', "").let { if (it.isEmpty()) "" else "$it:" } + "Default"
+            types = types.withChildren(listOf(XmlElement(tag, linkedMapOf("Extension" to extension, "ContentType" to type), emptyList())) + types.children)
+            typesChanged = true
+            parts[path] = bytes
+        } else add(path, bytes, type)
+    }
+
     // --- relationships ----------------------------------------------------------------------
 
     private fun relsPath(part: String): String {
