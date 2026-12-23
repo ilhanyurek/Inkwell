@@ -2,6 +2,8 @@ package com.office.app.ui.common
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import com.office.core.docx.PictureView
 import com.office.core.image.Tiff
 
 /** Decodes pictures from documents: whatever Android can read, plus TIFF, which it cannot. */
@@ -20,6 +22,21 @@ object Pictures {
             tiff(bytes, limit)
         }
     }.getOrNull()
+
+    /** The part of the picture that a document shows, the way up it shows it. */
+    fun decode(bytes: ByteArray, maxPx: Int, view: PictureView): Bitmap? {
+        val whole = decode(bytes, if (view.cropped) (maxPx / (1f - maxOf(view.left + view.right, view.top + view.bottom))).toInt().coerceAtMost(4000) else maxPx) ?: return null
+        // Other angles are left to the one who draws it.
+        val turned = if (view.turned % 90f == 0f) view.turned else 0f
+        if (!view.cropped && turned == 0f) return whole
+        return runCatching {
+            val x = (whole.width * view.left).toInt()
+            val y = (whole.height * view.top).toInt()
+            val w = (whole.width * (1f - view.left - view.right)).toInt().coerceIn(1, whole.width - x)
+            val h = (whole.height * (1f - view.top - view.bottom)).toInt().coerceIn(1, whole.height - y)
+            Bitmap.createBitmap(whole, x, y, w, h, Matrix().apply { if (turned != 0f) postRotate(turned) }, true)
+        }.getOrDefault(whole)
+    }
 
     /** True when [bytes] is a picture only our own decoder can read. */
     fun needsConversion(bytes: ByteArray): Boolean = Tiff.isTiff(bytes)

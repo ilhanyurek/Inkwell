@@ -25,6 +25,8 @@ import com.office.core.text.PlainTextCodec
 import com.office.core.text.TextDocument
 import com.office.core.text.TextRun
 import com.office.core.util.TextDiff
+import com.office.core.rtf.Rtf
+import com.office.core.zip.ZipPackage
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
@@ -279,14 +281,16 @@ object PdfOps {
     }
 
     suspend fun wordToPdf(input: File, output: File) = withContext(Dispatchers.IO) {
-        val doc = input.inputStream().use { OfficeReaders.document(it) }
-        output.outputStream().use { PdfExporter.document(doc, input.name, it) }
+        val bytes = input.readBytes()
+        val pkg = if (OfficeReaders.isLegacy(bytes) || Rtf.isRtf(bytes)) null else ZipPackage.read(bytes.inputStream())
+        val doc = if (pkg == null) OfficeReaders.document(bytes) else OfficeReaders.document(pkg)
+        output.outputStream().use { PdfExporter.document(doc, it, pkg) }
     }
 
     suspend fun textToPdf(input: File, markdown: Boolean, output: File) = withContext(Dispatchers.IO) {
         val bytes = input.readBytes()
         val doc = if (markdown) MarkdownCodec.read(bytes) else PlainTextCodec.read(bytes)
-        output.outputStream().use { PdfExporter.document(doc, input.name, it) }
+        output.outputStream().use { PdfExporter.document(doc, it, lines = true) }
     }
 
     /** Every sheet of a workbook (or a CSV) one after another. */

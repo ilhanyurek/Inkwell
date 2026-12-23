@@ -1,11 +1,31 @@
 package com.office.core.docx
 
+import com.office.core.text.Alignment
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
 import com.office.core.text.EmbedMedia
+import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import com.office.core.zip.ZipPackage
 import kotlin.random.Random
+
+/** The part of a picture that is shown, as shares of its size cut off at each side, and the degrees it is turned clockwise. */
+data class PictureView(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f, val turned: Float = 0f) {
+    val cropped: Boolean get() = left > 0f || top > 0f || right > 0f || bottom > 0f
+}
+
+/** Where a picture stands that is not part of the text: [x] and [y] are points from [xFrom] and [yFrom] unless it is aligned there. */
+data class PicturePlace(
+    val xFrom: From, val x: Float, val xAlign: Alignment?,
+    val yFrom: From, val y: Float, /** Top, middle or bottom, as start, centre and end. */ val yAlign: Alignment?,
+    val wrap: Wrap,
+    val behind: Boolean = false,
+) {
+    enum class From { PAGE, MARGIN, TEXT }
+
+    /** How the text goes around the picture: not at all, only above and below, or also beside it. */
+    enum class Wrap { NONE, LINES, SIDES }
+}
 
 /** Finds the picture bytes behind image embeds and builds embeds for newly inserted pictures. */
 object DocxImages {
@@ -37,10 +57,89 @@ object DocxImages {
             val h = com.office.core.odf.Odf.toEmu(root.attr("svg:height")) ?: return null
             return if (w > 0 && h > 0) w to h else null
         }
-        val ext = root.descendants("extent").firstOrNull() ?: return null
-        val cx = ext.attr("cx")?.toLongOrNull() ?: return null
-        val cy = ext.attr("cy")?.toLongOrNull() ?: return null
-        return if (cx > 0 && cy > 0) cx to cy else null
+        return extent(root)
+    }
+
+    internal fun extent(root: XmlElement): Pair<Long, Long>? {
+        val ext = root.descendants("extent").firstOrNull()
+        if (ext != null) {
+            val cx = ext.attr("cx")?.toLongOrNull() ?: return null
+            val cy = ext.attr("cy")?.toLongOrNull() ?: return null
+            return if (cx > 0 && cy > 0) cx to cy else null
+        }
+        // Drawings of older versions of Word have their size in a style, as on a web page.
+        for (shape in root.descendants("shape") + root.descendants("rect")) {
+            val style = css(shape.attr("style"))
+            val w = length(style["width"]) ?: continue
+            val h = length(style["height"]) ?: continue
+            if (w > 0 && h > 0) return (w * 12700).toLong() to (h * 12700).toLong()
+        }
+        return null
+    }
+
+    private fun css(style: String?): Map<String, String> =
+        style.orEmpty().split(';').mapNotNull { p -> p.split(':', limit = 2).takeIf { it.size == 2 }?.let { (k, v) -> k.trim().lowercase() to v.trim() } }.toMap()
+
+    /** A length of a style in points. */
+    private fun length(v: String?): Float? {
+        val m = Regex("^(-?[0-9.]+)([a-z]*)$").find(v?.trim()?.lowercase() ?: return null) ?: return null
+        val n = m.groupValues[1].toFloatOrNull() ?: return null
+        return when (m.groupValues[2]) { "pt" -> n; "in" -> n * 72; "cm" -> n * 28.3465f; "mm" -> n * 2.83465f; "px", "" -> n * 0.75f; "pc" -> n * 12; else -> null }
+    }
+
+    /** How much of the picture is shown, and which way up. Word turns photos taken upright this way. */
+    fun view(embed: Embed): PictureView = view(runCatching { XmlParser.parse(embed.xml) }.getOrNull())
+
+    internal fun view(root: XmlElement?): PictureView {
+        val pic = root?.descendants("pic")?.firstOrNull() ?: return PictureView()
+        val crop = pic.descendants("srcRect").firstOrNull()
+        fun share(name: String) = ((crop?.attr(name)?.toFloatOrNull() ?: 0f) / 100_000f).coerceIn(0f, 0.95f)
+        val turned = pic.child("spPr")?.child("xfrm")?.attr("rot")?.toFloatOrNull()?.div(60_000f) ?: 0f
+        val view = PictureView(share("l"), share("t"), share("r"), share("b"), ((turned % 360f) + 360f) % 360f)
+        return if (view.left + view.right >= 1f || view.top + view.bottom >= 1f) view.copy(left = 0f, top = 0f, right = 0f, bottom = 0f) else view
+    }
+
+    /** Where a floating picture or text box stands; null when it is part of the text. */
+    internal fun place(root: XmlElement): PicturePlace? {
+        val anchor = root.descendants("anchor").firstOrNull()
+        if (anchor == null) {
+            val style = (root.descendants("shape") + root.descendants("rect")).firstOrNull()?.attr("style")?.let(::css) ?: return null
+            if (style["position"] != "absolute") return null
+            fun from(v: String?) = when (v) { "page" -> PicturePlace.From.PAGE; "margin" -> PicturePlace.From.MARGIN; else -> PicturePlace.From.TEXT }
+            val wrap = (root.descendants("wrap").firstOrNull()?.attr("type")).let {
+                when (it) { "square", "tight", "through" -> PicturePlace.Wrap.SIDES; "topAndBottom" -> PicturePlace.Wrap.LINES; else -> PicturePlace.Wrap.NONE }
+            }
+            return PicturePlace(
+                from(style["mso-position-horizontal-relative"]), length(style["margin-left"]) ?: 0f, align(style["mso-position-horizontal"]),
+                from(style["mso-position-vertical-relative"]), length(style["margin-top"]) ?: 0f, align(style["mso-position-vertical"]),
+                wrap, style["z-index"]?.startsWith("-") == true,
+            )
+        }
+        fun from(e: XmlElement?) = when (e?.attr("relativeFrom")) {
+            "page", "leftMargin", "topMargin", "insideMargin" -> PicturePlace.From.PAGE
+            "margin", "rightMargin", "bottomMargin", "outsideMargin" -> PicturePlace.From.MARGIN
+            else -> PicturePlace.From.TEXT
+        }
+        val h = anchor.child("positionH")
+        val v = anchor.child("positionV")
+        val wrap = when {
+            anchor.child("wrapTopAndBottom") != null -> PicturePlace.Wrap.LINES
+            anchor.child("wrapSquare") != null || anchor.child("wrapTight") != null || anchor.child("wrapThrough") != null -> PicturePlace.Wrap.SIDES
+            else -> PicturePlace.Wrap.NONE
+        }
+        fun offset(e: XmlElement?) = (e?.child("posOffset")?.text()?.trim()?.toFloatOrNull() ?: 0f) / 12700f
+        return PicturePlace(
+            from(h), offset(h), align(h?.child("align")?.text()?.trim()),
+            from(v), offset(v), align(v?.child("align")?.text()?.trim()),
+            wrap, anchor.attr("behindDoc").let { it == "1" || it == "true" },
+        )
+    }
+
+    private fun align(v: String?): Alignment? = when (v) {
+        "left", "top", "inside" -> Alignment.START
+        "center" -> Alignment.CENTER
+        "right", "bottom", "outside" -> Alignment.END
+        else -> null
     }
 
     /**

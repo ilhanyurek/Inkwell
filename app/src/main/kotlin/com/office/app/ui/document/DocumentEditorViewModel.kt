@@ -392,7 +392,7 @@ class DocumentEditorViewModel(
         val bmp = withContext(Dispatchers.Default) {
             runCatching {
                 val bytes = DocxImages.bytes(embed, originalPackage) ?: return@runCatching null
-                com.office.app.ui.common.Pictures.decode(bytes, maxPx)?.asImageBitmap()
+                com.office.app.ui.common.Pictures.decode(bytes, maxPx, DocxImages.view(embed))?.asImageBitmap()
             }.getOrNull()
         }
         bitmaps[id] = bmp
@@ -648,7 +648,7 @@ class DocumentEditorViewModel(
         val file = container.files.exportFile(title, "pdf")
         val (text, parts) = withContext(Dispatchers.Main.immediate) { model to embeds }
         withContext(Dispatchers.Default) {
-            file.outputStream().use { PdfExporter.document(text.toDocument(embeds = parts), title, it) }
+            file.outputStream().use { PdfExporter.document(text.toDocument(embeds = parts), it, originalPackage, lines = kind != FileKind.DOCUMENT) }
         }
         return file
     }

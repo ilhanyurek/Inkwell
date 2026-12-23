@@ -54,6 +54,7 @@ class DocumentLookTest {
             val l = layout(t)
             for (o in 0..text.length) assertEquals("$text at $o", text.take(o).count { it == '\n' }, l.getLineForOffset(t.offsetMapping.originalToTransformed(o)))
         }
+        assertEquals("an empty document is an empty field", "", shown(RichText.empty(), DocxFormatting.ofNewDocument()).text.text)
     }
 
     /** Behind a line break inside a list item the text goes on below the text, without another number. */

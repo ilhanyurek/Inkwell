@@ -29,6 +29,7 @@ import com.office.core.text.RichText
 import com.office.core.text.RunLook
 import com.office.core.text.TextFormatting
 import com.office.core.text.ParagraphStyle as DocParagraphStyle
+import java.util.Locale
 
 /**
  * Renders a [RichText] model inside a plain text field: character styles become spans,
@@ -79,7 +80,12 @@ class RichTextTransformation(
     private class Line(val start: Int, val end: Int, val first: Boolean)
 
     override fun filter(text: AnnotatedString): TransformedText {
-        if (text.text != model.text) return TransformedText(text, OffsetMapping.Identity)
+        if (text.text != model.text || model.isBlank) {
+            blockAnchors = emptyList()
+            framed = emptyList()
+            places = IntArray(0)
+            return TransformedText(text, OffsetMapping.Identity)
+        }
 
         val src = model.text
         val out = AnnotatedString.Builder(src.length + 16)
@@ -203,7 +209,11 @@ class RichTextTransformation(
                     origToTrans[k] = spanStart + (k - i)
                     transToOrig += k
                 }
-                out.append(src, i, j)
+                // Capital letters are only a look; a sign that would become two stays as it is.
+                if (runLook?.caps == true) {
+                    val locale = runLook.language?.let(Locale::forLanguageTag) ?: Locale.getDefault()
+                    for (k in i until j) out.append(src[k].toString().uppercase(locale).singleOrNull() ?: src[k])
+                } else out.append(src, i, j)
                 (if (runLook != null) lookSpanStyle(runLook, baseSize.value, page) else charSpan(st))?.let { out.addStyle(it, spanStart, out.length) }
                 i = j
             }

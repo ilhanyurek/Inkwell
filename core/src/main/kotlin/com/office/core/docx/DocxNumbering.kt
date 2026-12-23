@@ -17,6 +17,10 @@ class DocxNumbering(pkg: ZipPackage?) {
         val font: String?,
         /** The paragraph style that this level numbers. */
         val style: String?,
+        /** The look of the number or bullet itself. */
+        val rPr: XmlElement?,
+        /** What stands between the number and the text. */
+        val suffix: String,
     )
 
     private class Num(val abstractId: String, val startOverrides: Map<Int, Int>, val levelOverrides: Map<Int, Level>)
@@ -55,6 +59,8 @@ class DocxNumbering(pkg: ZipPackage?) {
         pPr = l.child("pPr"),
         font = l.path("rPr", "rFonts")?.let { it.attr("ascii") ?: it.attr("hAnsi") },
         style = l.child("pStyle")?.attr("val"),
+        rPr = l.child("rPr"),
+        suffix = when (l.child("suff")?.attr("val")) { "space" -> " "; "nothing" -> ""; else -> "\t" },
     )
 
     /** The level of [numId] that belongs to the paragraph style [styleId]. */
@@ -70,14 +76,18 @@ class DocxNumbering(pkg: ZipPackage?) {
     }
 
     /** Labels for a sequence of (numId, ilvl) pairs in document order; null entries are not list items. */
-    fun labels(items: List<Pair<String, Int>?>): List<ListLabel?> {
-        val counters = HashMap<String, IntArray>()   // per abstract list; 0 = not started
-        val seenNums = HashSet<String>()
-        return items.map { item ->
-            val (numId, ilvlRaw) = item ?: return@map null
-            val num = nums[numId] ?: return@map null
+    fun labels(items: List<Pair<String, Int>?>): List<ListLabel?> = Counter().let { c -> items.map { it?.let(c::next) } }
+
+    /** Counts the items of all lists of a document, one after the other. */
+    inner class Counter {
+        private val counters = HashMap<String, IntArray>()   // per abstract list; 0 = not started
+        private val seenNums = HashSet<String>()
+
+        fun next(item: Pair<String, Int>): ListLabel? {
+            val (numId, ilvlRaw) = item
+            val num = nums[numId] ?: return null
             val ilvl = ilvlRaw.coerceIn(0, 8)
-            val lvl = level(numId, ilvl) ?: return@map null
+            val lvl = level(numId, ilvl) ?: return null
             val c = counters.getOrPut(num.abstractId) { IntArray(9) }
             if (seenNums.add(numId)) for ((l, s) in num.startOverrides) if (l in 0..8) c[l] = s - 1
             c[ilvl] = if (c[ilvl] == 0 && num.startOverrides[ilvl] == null) lvl.start else c[ilvl] + 1
@@ -93,7 +103,7 @@ class DocxNumbering(pkg: ZipPackage?) {
                     format(value, def?.format ?: "decimal")
                 }
             }
-            ListLabel(text, ilvl)
+            return ListLabel(text, ilvl)
         }
     }
 

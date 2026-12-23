@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.os.CancellationSignal
@@ -14,138 +13,53 @@ import android.print.PrintAttributes
 import android.print.PrintDocumentAdapter
 import android.print.PrintDocumentInfo
 import android.print.PrintManager
-import android.text.Layout
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.AlignmentSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.LeadingMarginSpan
-import android.text.style.StrikethroughSpan
-import android.text.style.StyleSpan
-import android.text.style.UnderlineSpan
+import com.office.core.docx.DocxFormatting
+import com.office.core.docx.DocxLayout
+import com.office.core.docx.DocxWriter
 import com.office.core.formula.FormulaEngine
+import com.office.core.odf.Odf
 import com.office.core.sheet.CellArea
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.Sheet
 import com.office.core.sheet.Workbook
-import com.office.core.text.Alignment
-import com.office.core.text.EmbedKind
-import com.office.core.text.ListType
-import com.office.core.text.ParagraphStyle
 import com.office.core.text.TextDocument
+import com.office.core.zip.ZipPackage
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.util.Locale
 
-/** Renders documents and sheets to A4 PDF using the platform's PdfDocument. */
+/** Writes documents and sheets as PDF files with Android's own PdfDocument. */
 object PdfExporter {
 
     private const val PAGE_W = 595
     private const val PAGE_H = 842
     private const val MARGIN = 56f
-    private const val BODY_PT = 11f
 
-    fun document(doc: TextDocument, title: String, out: OutputStream) {
-        val sb = SpannableStringBuilder()
-        var number = 0
-        doc.paragraphs.forEachIndexed { i, p ->
-            if (i > 0) sb.append('\n')
-            val start = sb.length
-            number = if (p.list == ListType.NUMBERED) number + 1 else 0
-            when (p.list) {
-                ListType.BULLET -> sb.append("•  ")
-                ListType.NUMBERED -> sb.append("$number.  ")
-                ListType.NONE -> {}
+    /**
+     * Writes a document as it is printed. [pkg] is the file it comes from, for its styles, pictures, headers and
+     * paper; with [lines] it is a text file, whose paragraphs are single lines.
+     */
+    fun document(doc: TextDocument, out: OutputStream, pkg: ZipPackage? = null, lines: Boolean = false) {
+        val pdf = PdfDocument()
+        try {
+            var pages = 0
+            documentPages(doc, pkg, lines).draw { width, height, draw ->
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, ++pages).create())
+                draw(page.canvas)
+                pdf.finishPage(page)
             }
-            for (r in p.runs) {
-                val rs = sb.length
-                val embed = r.embedId?.let { doc.embeds[it] }
-                sb.append(
-                    when {
-                        embed == null -> r.text
-                        embed.kind == EmbedKind.LINK -> embed.label
-                        embed.kind == EmbedKind.TABLE -> embed.tableRows.joinToString("\n", prefix = "\n") { it.joinToString("   ") }
-                        else -> ""
-                    },
-                )
-                val re = sb.length
-                if (re == rs) continue
-                if (r.bold && r.italic) sb.setSpan(StyleSpan(Typeface.BOLD_ITALIC), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                else if (r.bold) sb.setSpan(StyleSpan(Typeface.BOLD), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                else if (r.italic) sb.setSpan(StyleSpan(Typeface.ITALIC), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (r.underline) sb.setSpan(UnderlineSpan(), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (r.strike) sb.setSpan(StrikethroughSpan(), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                r.sizePt?.let { sb.setSpan(AbsoluteSizeSpan(it.toInt()), rs, re, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-            }
-            val end = sb.length
-            // Paragraph spans need a non-empty range; give empty paragraphs a zero-width space.
-            if (end == start) sb.append('​')
-            val pe = sb.length
-            val size = when (p.style) {
-                ParagraphStyle.TITLE -> 26
-                ParagraphStyle.HEADING1 -> 18
-                ParagraphStyle.HEADING2 -> 15
-                ParagraphStyle.HEADING3 -> 13
-                else -> null
-            }
-            if (size != null) {
-                sb.setSpan(AbsoluteSizeSpan(size), start, pe, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                if (p.style != ParagraphStyle.TITLE) sb.setSpan(StyleSpan(Typeface.BOLD), start, pe, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-            if (p.style == ParagraphStyle.QUOTE) {
-                sb.setSpan(StyleSpan(Typeface.ITALIC), start, pe, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.setSpan(ForegroundColorSpan(Color.rgb(90, 90, 90)), start, pe, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                sb.setSpan(LeadingMarginSpan.Standard(18), start, pe, Spanned.SPAN_PARAGRAPH)
-            }
-            if (p.list != ListType.NONE) sb.setSpan(LeadingMarginSpan.Standard(8, 22), start, pe, Spanned.SPAN_PARAGRAPH)
-            val align = when (p.alignment) {
-                Alignment.CENTER -> Layout.Alignment.ALIGN_CENTER
-                Alignment.END -> Layout.Alignment.ALIGN_OPPOSITE
-                else -> null
-            }
-            align?.let { sb.setSpan(AlignmentSpan.Standard(it), start, pe, Spanned.SPAN_PARAGRAPH) }
+            pdf.writeTo(out)
+        } finally {
+            pdf.close()
         }
-
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = BODY_PT
-            color = Color.rgb(27, 28, 30)
-        }
-        val width = (PAGE_W - 2 * MARGIN).toInt()
-        val layout = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, width)
-            .setLineSpacing(0f, 1.25f)
-            .setIncludePad(false)
-            .build()
-        paginate(layout, title, out)
     }
 
-    private fun paginate(layout: StaticLayout, title: String, out: OutputStream) {
-        val pdf = PdfDocument()
-        val usable = PAGE_H - 2 * MARGIN
-        var line = 0
-        var pageNo = 1
-        do {
-            val page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNo).create())
-            val top = layout.getLineTop(line)
-            var last = line
-            while (last + 1 < layout.lineCount && layout.getLineBottom(last + 1) - top <= usable) last++
-            val bottom = layout.getLineBottom(last)
-            val c = page.canvas
-            c.save()
-            c.translate(MARGIN, MARGIN - top)
-            c.clipRect(0f, top.toFloat(), layout.width.toFloat(), bottom.toFloat())
-            layout.draw(c)
-            c.restore()
-            drawFooter(c, pageNo)
-            pdf.finishPage(page)
-            line = last + 1
-            pageNo++
-        } while (line < layout.lineCount)
-        pdf.writeTo(out)
-        pdf.close()
+    internal fun documentPages(doc: TextDocument, pkg: ZipPackage?, lines: Boolean = false, country: String = Locale.getDefault().country): DocumentPages {
+        val word = pkg != null && !Odf.isOdf(pkg)
+        val formatting = if (word) DocxFormatting(pkg) else DocxFormatting.ofNewDocument()
+        return DocumentPages(DocxLayout(pkg, formatting).paper(doc, DocxWriter.paper(country), lines), formatting::spaceBetween, numbered = lines)
     }
 
     private fun drawFooter(c: Canvas, pageNo: Int, width: Int = PAGE_W, height: Int = PAGE_H) {

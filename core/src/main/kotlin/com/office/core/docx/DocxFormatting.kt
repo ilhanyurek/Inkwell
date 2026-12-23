@@ -12,6 +12,7 @@ import com.office.core.text.ParaLook
 import com.office.core.text.ParagraphStyle
 import com.office.core.text.ParagraphXml
 import com.office.core.text.RunLook
+import com.office.core.text.TabStop
 import com.office.core.text.TextFormatting
 import com.office.core.text.with
 import com.office.core.xml.XmlElement
@@ -26,10 +27,19 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
-    private class Style(val id: String, val type: String, val basedOn: String?, val pPr: XmlElement?, val rPr: XmlElement?, val tblPr: XmlElement?)
+    private class Style(
+        val id: String, val type: String, val basedOn: String?, val pPr: XmlElement?, val rPr: XmlElement?, val tblPr: XmlElement?,
+        val tcPr: XmlElement? = null,
+        /** What a table style says about its first row, every second row and so on. */
+        val parts: Map<String, XmlElement> = emptyMap(),
+    )
+
+    /** What the style of a table gives to the text and the box of a cell, the weakest first. */
+    class CellStyle internal constructor(internal val pPr: List<XmlElement>, internal val rPr: List<XmlElement>, internal val tcPr: List<XmlElement>)
 
     private val styles = HashMap<String, Style>()
     private var defaultParagraphStyle: String? = null
+    private var defaultTableStyle: String? = null
     private var defaultRPr: XmlElement? = null
     private var defaultPPr: XmlElement? = null
     private val themeFonts = HashMap<String, String>()
@@ -39,9 +49,13 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private val ownIds = HashMap<ParagraphStyle, String>()
     val numbering = DocxNumbering(pkg)
 
-    override val addsSpace: Boolean = runCatching {
-        on(pkg?.xml(DocxReader.part(pkg, "settings"))?.path("compat", "doNotUseHTMLParagraphAutoSpacing")) == true
-    }.getOrDefault(false)
+    private val compat = runCatching { pkg?.xml(DocxReader.part(pkg, "settings"))?.child("compat") }.getOrNull()
+
+    override val addsSpace: Boolean = on(compat?.child("doNotUseHTMLParagraphAutoSpacing")) == true
+
+    /** The document is laid out as older versions of Word do it. */
+    internal val oldTables: Boolean =
+        pkg != null && (compat?.children("compatSetting")?.firstOrNull { it.attr("name") == "compatibilityMode" }?.attr("val")?.toIntOrNull() ?: 12) < 15
 
     init {
         val root = runCatching { pkg?.xml(DocxReader.part(pkg, "styles")) }.getOrNull()
@@ -51,8 +65,11 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             for (s in root.children("style")) {
                 val id = s.attr("styleId") ?: continue
                 val type = s.attr("type") ?: "paragraph"
-                styles[id] = Style(id, type, s.child("basedOn")?.attr("val"), s.child("pPr"), s.child("rPr"), s.child("tblPr"))
-                if (type == "paragraph" && s.attr("default").let { it == "1" || it == "true" }) defaultParagraphStyle = id
+                styles[id] = Style(id, type, s.child("basedOn")?.attr("val"), s.child("pPr"), s.child("rPr"), s.child("tblPr"), s.child("tcPr"),
+                    s.children("tblStylePr").mapNotNull { p -> p.attr("type")?.let { it to p } }.toMap())
+                val default = s.attr("default").let { it == "1" || it == "true" }
+                if (type == "paragraph" && default) defaultParagraphStyle = id
+                if (type == "table" && default) defaultTableStyle = id
                 if (type != "paragraph") continue
                 val name = s.child("name")?.attr("val")?.lowercase().orEmpty()
                 val outline = s.path("pPr", "outlineLvl")?.attr("val")?.toIntOrNull()
@@ -100,6 +117,17 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     fun tableStyleProperty(styleId: String?, name: String): XmlElement? =
         chain(styleId).asReversed().firstNotNullOfOrNull { it.tblPr?.child(name) }
 
+    /** The style of a cell in a table of this style; [parts] are the parts of the table it belongs to, such as "firstRow", the weakest first. */
+    internal fun cellStyle(styleId: String?, parts: List<String>): CellStyle {
+        val chain = chain(styleId ?: defaultTableStyle)
+        val conditions = parts.flatMap { p -> chain.mapNotNull { it.parts[p] } }
+        return CellStyle(
+            chain.mapNotNull { it.pPr } + conditions.mapNotNull { it.child("pPr") },
+            chain.mapNotNull { it.rPr } + conditions.mapNotNull { it.child("rPr") },
+            chain.mapNotNull { it.tcPr } + conditions.mapNotNull { it.child("tcPr") },
+        )
+    }
+
     private fun chain(id: String?): List<Style> {
         val out = ArrayList<Style>()
         var cur = id
@@ -112,8 +140,18 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         return out.asReversed()
     }
 
-    private fun overlay(into: MutableMap<String, XmlElement>, el: XmlElement?) {
-        el?.elements?.forEach { into[it.localName] = it }
+    private fun overlay(into: MutableMap<String, XmlElement>, el: XmlElement?) = el?.elements?.forEach { put(into, it) }
+
+    /** Some elements hold several values; those that [e] does not give stay as they are. */
+    private fun put(into: MutableMap<String, XmlElement>, e: XmlElement) {
+        val below = into[e.localName]
+        into[e.localName] = when {
+            below == null -> e
+            e.localName in COMBINED -> merged(below, e)
+            // Tab stops add up; one that is not wanted any more is written as "clear".
+            e.localName == "tabs" -> XmlElement(e.name, e.attributes, below.children + e.children)
+            else -> e
+        }
     }
 
     // The editor and an export in the background may ask at the same time.
@@ -139,17 +177,21 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
     private val paraCache = ConcurrentHashMap<ParaAttrs, ParaLook>()
 
-    override fun paraLook(paragraph: ParaAttrs): ParaLook = paraCache.getOrPut(paragraph) {
+    override fun paraLook(paragraph: ParaAttrs): ParaLook = paraCache.getOrPut(paragraph) { computePara(paragraph, null) }
+
+    /** The look of a paragraph in a cell of a table with this style. */
+    fun paraLook(paragraph: ParaAttrs, cell: CellStyle?): ParaLook = if (cell == null) paraLook(paragraph) else computePara(paragraph, cell)
+
+    private fun computePara(paragraph: ParaAttrs, cell: CellStyle?): ParaLook {
         val styleId = styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle
         val props = LinkedHashMap<String, XmlElement>()
         overlay(props, defaultPPr)
+        cell?.pPr?.forEach { overlay(props, it) }
         val styleChain = chain(styleId)
         styleChain.forEach { overlay(props, it.pPr) }
         // Indents of the list level sit between the style and the paragraph's own properties.
         numberingOf(paragraph, styleChain)?.let { (numId, ilvl) -> numbering.level(numId, ilvl)?.pPr?.let { overlay(props, it) } }
-        val own = fragments(paragraph.extraXml)
-        // Spacing and indents are several values in one element; what the paragraph does not say comes from its style.
-        own.forEach { e -> props[e.localName] = props[e.localName]?.takeIf { e.localName == "ind" || e.localName == "spacing" }?.let { merged(it, e) } ?: e }
+        fragments(paragraph.extraXml).forEach { put(props, it) }
 
         val ind = props["ind"]
         val left = twips(ind?.attr("start") ?: ind?.attr("left")) ?: 0f
@@ -158,7 +200,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         val sp = props["spacing"]
         val line = sp?.attr("line")?.toFloatOrNull()
         val rule = sp?.attr("lineRule") ?: "auto"
-        ParaLook(
+        return ParaLook(
             indentLeft = left,
             indentRight = right,
             firstLine = first,
@@ -174,7 +216,35 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             keepNext = on(props["keepNext"]) == true,
             fill = shade(props["shd"]),
             borders = borders(props["pBdr"]),
+            tabs = tabs(props["tabs"]),
+            lineAtLeast = rule == "atLeast",
+            keepLines = on(props["keepLines"]) == true,
+            widowControl = on(props["widowControl"]) != false,
         )
+    }
+
+    private fun tabs(e: XmlElement?): List<TabStop> {
+        val stops = java.util.TreeMap<Float, TabStop>()
+        for (t in e?.children("tab").orEmpty()) {
+            val at = twips(t.attr("pos")) ?: continue
+            val kind = when (t.attr("val")) {
+                "clear" -> { stops.remove(at); continue }
+                "center" -> TabStop.Kind.CENTER
+                "right", "end" -> TabStop.Kind.RIGHT
+                "decimal" -> TabStop.Kind.DECIMAL
+                "bar" -> continue
+                else -> TabStop.Kind.LEFT
+            }
+            val leader = when (t.attr("leader")) {
+                "dot" -> '.'
+                "hyphen" -> '-'
+                "underscore", "heavy" -> '_'
+                "middleDot" -> '\u00B7'
+                else -> null
+            }
+            stops[at] = TabStop(at, kind, leader)
+        }
+        return stops.values.toList()
     }
 
     private fun borders(e: XmlElement?): ParaBorders? {
@@ -192,7 +262,10 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private fun merged(below: XmlElement, own: XmlElement): XmlElement {
         val names = own.attributes.keys.map { it.substringAfter(':') }.toSet()
         // Each of these has two names, or takes the place of the other.
-        val same = listOf(setOf("start", "left"), setOf("end", "right"), setOf("hanging", "firstLine"), setOf("line", "lineRule"))
+        val same = listOf(
+            setOf("start", "left"), setOf("end", "right"), setOf("hanging", "firstLine"), setOf("line", "lineRule"),
+            setOf("ascii", "asciiTheme"), setOf("hAnsi", "hAnsiTheme"), setOf("cs", "cstheme"), setOf("eastAsia", "eastAsiaTheme"),
+        )
         val kept = below.attributes.filterKeys { k -> k.substringAfter(':').let { n -> n !in names && same.none { n in it && names.any { o -> o in it } } } }
         return XmlElement(own.name, kept + own.attributes, own.children)
     }
@@ -249,11 +322,28 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         return id to (ilvl ?: styleChain.asReversed().firstNotNullOfOrNull { numbering.levelOf(id, it.id) } ?: 0)
     }
 
-    override fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?> =
-        numbering.labels(paragraphs.map { p ->
-            val styleId = styleIdOf(p.style, p.customStyleId) ?: defaultParagraphStyle
-            numberingOf(p, chain(styleId))
-        })
+    override fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?> = labelCounter().let { next -> paragraphs.map(next) }
+
+    /** Gives the marker of every paragraph, which have to be asked for in the order of the document. */
+    fun labelCounter(): (ParaAttrs) -> ListLabel? {
+        val counter = numbering.Counter()
+        return { p -> numberingOf(p, chain(styleIdOf(p.style, p.customStyleId) ?: defaultParagraphStyle))?.let(counter::next) }
+    }
+
+    /** What stands between the number or bullet of a paragraph and its text. */
+    fun labelSuffix(paragraph: ParaAttrs): String =
+        numberingOf(paragraph, chain(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle))?.let { (id, l) -> numbering.level(id, l)?.suffix } ?: "\t"
+
+    /** How the number or bullet of a list paragraph looks. */
+    fun labelLook(paragraph: ParaAttrs, cell: CellStyle? = null): RunLook {
+        val styleId = styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle
+        val text = markStyle(paragraph) ?: CharStyle.PLAIN
+        val (numId, ilvl) = numberingOf(paragraph, chain(styleId)) ?: return runLook(paragraph, text, cell)
+        val level = numbering.level(numId, ilvl)
+        // The font of a bullet only says how to read its sign.
+        val own = level?.rPr?.elements?.filter { it.localName != "rFonts" || level.format != "bullet" }.orEmpty()
+        return computeRun(styleId, paragraph.style, text, cell, own)
+    }
 
     // --- runs -----------------------------------------------------------------------------------
 
@@ -264,14 +354,21 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         return runCache.getOrPut(styleId to style) { computeRun(styleId, paragraph.style, style) }
     }
 
-    private fun computeRun(styleId: String?, paraStyle: ParagraphStyle, st: CharStyle): RunLook {
+    /** The look of text in a cell of a table with this style. */
+    fun runLook(paragraph: ParaAttrs, style: CharStyle, cell: CellStyle?): RunLook =
+        if (cell == null) runLook(paragraph, style)
+        else computeRun(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle, paragraph.style, style, cell)
+
+    private fun computeRun(styleId: String?, paraStyle: ParagraphStyle, st: CharStyle, cell: CellStyle? = null, last: List<XmlElement> = emptyList()): RunLook {
         val props = LinkedHashMap<String, XmlElement>()
         overlay(props, defaultRPr)
+        cell?.rPr?.forEach { overlay(props, it) }
         val known = styleId != null && styleId in styles
         chain(styleId).forEach { overlay(props, it.rPr) }
         val direct = fragments(st.extraXml)
         direct.firstOrNull { it.localName == "rStyle" }?.attr("val")?.let { rs -> chain(rs).forEach { overlay(props, it.rPr) } }
-        direct.forEach { props[it.localName] = it }
+        direct.forEach { put(props, it) }
+        last.forEach { put(props, it) }
 
         // A style the document does not define yet (a heading picked in the editor) uses our own definition.
         val builtin = if (!known) BUILTIN[paraStyle] else null
@@ -296,6 +393,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             vertical = vert,
             caps = on(props["caps"]) == true,
             smallCaps = on(props["smallCaps"]) == true,
+            language = props["lang"]?.attr("val"),
         )
     }
 
@@ -326,6 +424,8 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             DocxWriter.write(com.office.core.text.TextDocument.empty(), out)
             return DocxFormatting(ZipPackage.read(out.toByteArray()))
         }
+
+        private val COMBINED = setOf("ind", "spacing", "rFonts")
 
         /** Size and boldness of the styles the editor adds to documents that lack them (see DocxWriter). */
         private val BUILTIN = mapOf(

@@ -21,7 +21,31 @@ object DocxTable {
     private const val W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
     /** Cell text per row; paragraphs inside a cell are joined with a newline. */
-    fun rows(tbl: XmlElement): List<List<String>> = tbl.children("tr").map { tr -> tr.children("tc").map { cellText(it) } }
+    fun rows(tbl: XmlElement): List<List<String>> = parts(tbl, "tr").map { tr -> parts(tr, "tc").map { cellText(it) } }
+
+    /** The rows of a table or the cells of a row ([name] "tr" or "tc"), also the ones that stand in content controls. */
+    internal fun parts(e: XmlElement, name: String): List<XmlElement> = e.elements.flatMap { c ->
+        when (c.localName) {
+            name -> listOf(c)
+            "sdt" -> c.child("sdtContent")?.let { parts(it, name) }.orEmpty()
+            "customXml" -> parts(c, name)
+            else -> emptyList()
+        }
+    }
+
+    /** [e] with what [change] gives in place of each of its [parts]; a content control that loses all of them goes too. */
+    private fun rebuilt(e: XmlElement, name: String, change: (XmlElement) -> List<XmlNode>): XmlElement = e.withChildren(
+        e.children.flatMap { n ->
+            when {
+                n !is XmlElement -> listOf(n)
+                n.localName == name -> change(n)
+                n.localName == "sdt" || n.localName == "sdtContent" || n.localName == "customXml" ->
+                    if (parts(if (n.localName == "sdt") n.child("sdtContent") ?: n else n, name).isEmpty()) listOf(n)
+                    else rebuilt(n, name, change).let { if (parts(if (it.localName == "sdt") it.child("sdtContent") ?: it else it, name).isEmpty()) emptyList() else listOf(it) }
+                else -> listOf(n)
+            }
+        },
+    )
 
     fun rows(xml: String): List<List<String>> = rows(XmlParser.parse(xml))
 
@@ -117,7 +141,7 @@ object DocxTable {
         val tbl = XmlParser.parse(xml)
         val rows = tbl.children("tr")
         val counts = rows.map { it.children("tc").size }.distinct()
-        counts.size == 1 && rows.none { tr ->
+        counts.size == 1 && rows.size == parts(tbl, "tr").size && rows.none { parts(it, "tc").size != counts[0] } && rows.none { tr ->
             tr.children("tc").any { tc ->
                 val pr = tc.child("tcPr")
                 (pr?.child("gridSpan")?.attr("val")?.toIntOrNull() ?: 1) > 1 || pr?.child("vMerge") != null || pr?.child("hMerge") != null
@@ -131,20 +155,12 @@ object DocxTable {
         val p = prefix(tbl)
         var r = -1
         var changed = false
-        val children = tbl.children.map { node ->
-            if (node !is XmlElement || node.localName != "tr") return@map node
-            r++
-            if (r != row) return@map node
+        val out = rebuilt(tbl, "tr") { tr ->
+            if (++r != row) return@rebuilt listOf(tr)
             var c = -1
-            node.withChildren(
-                node.children.map { cell ->
-                    if (cell !is XmlElement || cell.localName != "tc") return@map cell
-                    c++
-                    if (c != tc || cellText(cell) == text) cell else { changed = true; setText(cell, text, p) }
-                },
-            )
+            listOf(rebuilt(tr, "tc") { cell -> listOf(if (++c != tc || cellText(cell) == text) cell else setText(cell, text, p).also { changed = true }) })
         }
-        return if (changed) XmlWriter.write(tbl.withChildren(children)) else xml
+        return if (changed) XmlWriter.write(out) else xml
     }
 
     /**
@@ -154,49 +170,32 @@ object DocxTable {
     fun insertRow(xml: String, at: Int, like: Int): String {
         val tbl = XmlParser.parse(xml)
         val p = prefix(tbl)
-        val rows = tbl.children("tr")
+        val rows = parts(tbl, "tr")
         if (rows.isEmpty()) return xml
         val model = rows[like.coerceIn(0, rows.lastIndex)]
+        val plain = model.children.filter { it is XmlElement && it.localName !in DocxReader.MARKS && it.localName != "sdt" && it.localName != "customXml" && it.localName != "tc" }
         val blank = model.withChildren(
-            model.children.mapNotNull { n ->
-                when {
-                    n !is XmlElement -> n
-                    n.localName == "trPr" -> stripChildren(n, "tblHeader")
-                    n.localName == "tc" -> blankCell(n, p).let { cell ->
-                        val pr = cell.child("tcPr")
-                        if (pr == null) cell else cell.withChildren(cell.children.map { if (it === pr) stripChildren(pr, "vMerge") else it })
-                    }
-                    n.localName in DocxReader.MARKS -> null
-                    else -> n
+            plain.map { if (it is XmlElement && it.localName == "trPr") stripChildren(it, "tblHeader") else it } + parts(model, "tc").map { tc ->
+                blankCell(tc, p).let { cell ->
+                    val pr = cell.child("tcPr")
+                    if (pr == null) cell else cell.withChildren(cell.children.map { if (it === pr) stripChildren(pr, "vMerge") else it })
                 }
             },
         ).withoutIds()
         val target = at.coerceIn(0, rows.size)
-        val out = ArrayList<XmlNode>()
-        var r = 0
-        var placed = false
-        for (n in tbl.children) {
-            if (n is XmlElement && n.localName == "tr") {
-                if (r == target && !placed) { out += blank; placed = true }
-                r++
-            }
-            out += n
-        }
-        if (!placed) {
-            // After the last row (before anything that follows the rows).
-            val lastRow = out.indexOfLast { it is XmlElement && it.localName == "tr" }
-            out.add(lastRow + 1, blank)
-        }
-        return XmlWriter.write(tbl.withChildren(out))
+        var r = -1
+        return XmlWriter.write(rebuilt(tbl, "tr") { tr ->
+            r++
+            if (r == target) listOf(blank, tr) else if (r == rows.lastIndex && target == rows.size) listOf(tr, blank) else listOf(tr)
+        })
     }
 
     /** [xml] without row [row]; a table keeps at least one row. */
     fun deleteRow(xml: String, row: Int): String {
         val tbl = XmlParser.parse(xml)
-        if (tbl.children("tr").size <= 1) return xml
+        if (parts(tbl, "tr").size <= 1) return xml
         var r = -1
-        val out = tbl.children.filter { n -> !(n is XmlElement && n.localName == "tr" && ++r == row) }
-        return XmlWriter.write(tbl.withChildren(out))
+        return XmlWriter.write(rebuilt(tbl, "tr") { tr -> if (++r == row) emptyList() else listOf(tr) })
     }
 
     /** [xml] with an empty column inserted before column [at] (regular tables only; widths are shared out again). */

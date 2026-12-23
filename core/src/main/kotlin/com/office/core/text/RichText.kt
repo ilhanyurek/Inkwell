@@ -58,6 +58,9 @@ class RichText private constructor(
 
     val paragraphCount get() = paras.size
 
+    /** Nothing has been written or set yet. */
+    val isBlank: Boolean get() = text.isEmpty() && paras.first() == ParaAttrs()
+
     fun lineIndexAt(offset: Int): Int {
         var n = 0
         val end = offset.coerceIn(0, text.length)

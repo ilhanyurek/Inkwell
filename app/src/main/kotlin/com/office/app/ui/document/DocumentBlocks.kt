@@ -87,7 +87,9 @@ internal fun blockSizes(embeds: Map<Int, Embed>, contentWidth: Dp): Map<Int, Dp>
 
 /** Picture size on screen: its share of a typical page width, capped in height. */
 internal fun imageSize(e: Embed, contentWidth: Dp): Pair<Dp, Dp> {
-    val (cx, cy) = DocxImages.extent(e) ?: (4L to 3L).let { (a, b) -> (PAGE_TEXT_WIDTH_EMU.toLong() * a / 4) to (PAGE_TEXT_WIDTH_EMU.toLong() * b / 4) }
+    val size = DocxImages.extent(e) ?: (4L to 3L).let { (a, b) -> (PAGE_TEXT_WIDTH_EMU.toLong() * a / 4) to (PAGE_TEXT_WIDTH_EMU.toLong() * b / 4) }
+    // The size in the file is that before the picture is turned.
+    val (cx, cy) = if (DocxImages.view(e).turned.let { it == 90f || it == 270f }) size.second to size.first else size
     var w = contentWidth * (cx / PAGE_TEXT_WIDTH_EMU).toFloat().coerceIn(0.15f, 1f)
     var h = w * (cy.toFloat() / cx)
     val maxH = 520.dp

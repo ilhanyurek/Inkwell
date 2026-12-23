@@ -1,0 +1,243 @@
+package com.office.app
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.office.app.export.PdfExporter
+import com.office.core.docx.DocxFormatting
+import com.office.core.docx.DocxLayout
+import com.office.core.docx.DocxWriter
+import com.office.core.docx.PageSetup
+import com.office.core.docx.LayoutItem
+import com.office.core.docx.LayoutRun
+import com.office.core.docx.LayoutSection
+import com.office.core.docx.PaperDocument
+import com.office.core.docx.PicturePlace
+import com.office.core.odf.OfficeReaders
+import com.office.core.text.Alignment
+import com.office.core.text.ParaLook
+import com.office.core.text.PlainTextCodec
+import com.office.core.text.RunLook
+import com.office.core.zip.ZipPackage
+import com.office.app.export.DocumentPages
+import com.office.core.docx.BorderLine
+import com.office.core.docx.LayoutCell
+import com.office.core.docx.LayoutRow
+import com.office.core.docx.TableLayout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.abs
+
+/** Documents are laid out on pages like Word does it: what goes where, and what may not be torn apart. */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class DocumentPagesTest {
+    private val black = RunLook(sizePt = 12f, color = 0xFF000000L)
+
+    /** A drawn page, one pixel for every point. */
+    private class Sheet(val bitmap: Bitmap) {
+        fun has(x: Int, y: Int, color: Int): Boolean {
+            val p = bitmap.getPixel(x, y)
+            return abs(Color.red(p) - Color.red(color)) + abs(Color.green(p) - Color.green(color)) + abs(Color.blue(p) - Color.blue(color)) < 60
+        }
+
+        /** Rows between [x1] and [x2] on which something is drawn. */
+        fun rows(x1: Int = 0, x2: Int = bitmap.width): List<Int> = (0 until bitmap.height).filter { y -> (x1 until x2).any { bitmap.getPixel(it, y) != Color.WHITE } }
+        fun columns(y1: Int, y2: Int): List<Int> = (0 until bitmap.width).filter { x -> (y1 until y2).any { bitmap.getPixel(x, it) != Color.WHITE } }
+    }
+
+    private fun draw(pages: DocumentPages): List<Sheet> {
+        val out = ArrayList<Sheet>()
+        pages.draw { w, h, draw ->
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(b).also { it.drawColor(Color.WHITE); draw(it) }
+            out += Sheet(b)
+        }
+        return out
+    }
+
+    private fun pages(items: List<LayoutItem>, setup: PageSetup = PageSetup(300f, 400f, 50f, 50f, 50f, 50f), notes: Map<Int, List<LayoutItem>> = emptyMap()) =
+        draw(DocumentPages(PaperDocument(listOf(LayoutSection(setup, items)), notes), DocxFormatting.ofNewDocument()::spaceBetween))
+
+    private fun para(text: String, look: ParaLook = ParaLook(lineExactPt = 20f), run: RunLook = black, alignment: Alignment = Alignment.START) =
+        LayoutItem.Para(listOf(LayoutRun(text, run)), alignment, look = look)
+
+    private fun lines(n: Int, look: ParaLook = ParaLook(lineExactPt = 20f)) = para((1..n).joinToString("\u2028") { "Line $it" }, look)
+
+    /** A paragraph with a coloured background, which is easy to find. */
+    private fun bar(color: Long, look: ParaLook = ParaLook(), lines: Int = 1) = lines(lines, look.copy(lineExactPt = 20f, fill = color))
+
+    private val red = 0xFFFF0000L
+    private val green = 0xFF00AA00L
+    private val blue = 0xFF0000FFL
+
+    @Test fun linesFillThePageAndGoOnOnTheNext() {
+        // 300 points of text, 20 for a line: 15 lines on a page.
+        val made = pages(listOf(lines(40, ParaLook(lineExactPt = 20f, widowControl = false))))
+        assertEquals(3, made.size)
+        val rows = made[0].rows()
+        assertTrue("inside of the margins: ${rows.first()}..${rows.last()}", rows.first() >= 50 && rows.last() <= 350)
+        assertTrue("to the bottom", rows.last() > 330)
+        assertTrue("half of the last page is empty: ${made[2].rows().last()}", made[2].rows().last() < 260)
+    }
+
+    @Test fun noLineStaysAlone() {
+        // 14 lines, then 3: only one line would fit, so the paragraph goes to the next page as a whole.
+        val three = pages(listOf(lines(14), bar(red, lines = 3)))
+        assertEquals(2, three.size)
+        assertTrue("nothing red on the first page", (50 until 350).none { three[0].has(60, it, red.toInt()) })
+        assertTrue(three[1].has(240, 55, red.toInt()) && three[1].has(240, 105, red.toInt()))
+        // 13 lines, then 3: two would fit and one be alone on the next page, so again all of them move.
+        val two = pages(listOf(lines(12), bar(red, lines = 4)))
+        assertEquals(2, two.size)
+        assertTrue("two lines here", two[0].has(240, 300, red.toInt()) && two[0].has(240, 325, red.toInt()))
+        assertTrue("the third fits, but the fourth would be alone", !two[0].has(240, 345, red.toInt()))
+        assertTrue("two lines there", two[1].has(240, 85, red.toInt()) && !two[1].has(240, 95, red.toInt()))
+    }
+
+    @Test fun aHeadingGoesWithItsText() {
+        val made = pages(listOf(lines(14), bar(red, ParaLook(keepNext = true)), bar(blue)))
+        assertEquals(2, made.size)
+        assertTrue("the heading is not left behind", !made[0].has(240, 340, red.toInt()))
+        assertTrue(made[1].has(240, 60, red.toInt()) && made[1].has(240, 80, blue.toInt()))
+    }
+
+    @Test fun spaceAtTheTopOnlyAfterABreakThatWasWanted() {
+        val spaced = ParaLook(spaceBefore = 30f)
+        val natural = pages(listOf(lines(15), bar(red, spaced)))
+        assertTrue("dropped", natural[1].has(240, 52, red.toInt()))
+        val wanted = pages(listOf(lines(3), LayoutItem.PageBreak, bar(red, spaced)))
+        assertTrue("kept", !wanted[1].has(240, 70, red.toInt()) && wanted[1].has(240, 90, red.toInt()))
+        assertEquals("a break at the end makes no empty page twice", 1, pages(listOf(lines(3), LayoutItem.PageBreak)).size)
+    }
+
+    @Test fun indentsAlignmentAndBordersAreWhereTheyShouldBe() {
+        val made = pages(
+            listOf(
+                para("Right", alignment = Alignment.END),
+                para("In", ParaLook(lineExactPt = 20f, indentLeft = 60f, firstLine = 20f)),
+                bar(green, ParaLook(indentLeft = 40f, indentRight = 30f)),
+            ),
+        ).single()
+        assertTrue("ends at the margin", made.columns(50, 70).last() in 240..250)
+        assertTrue("begins behind the indent: ${made.columns(70, 90).first()}", made.columns(70, 90).first() in 128..136)
+        val box = made.columns(92, 108)
+        assertEquals(90, box.first())
+        assertTrue("${box.last()}", box.last() in 218..220)
+    }
+
+    private fun cell(col: Int, fill: Long? = null, rowSpan: Int = 1, vararg items: LayoutItem): LayoutCell {
+        val line = BorderLine(1f, 0xFF000000L)
+        return LayoutCell(col, 1, rowSpan, fill, line, line, line, line, 0, items.toList())
+    }
+
+    @Test fun tablesShowTheirHeadAgainAndDivideBetweenLines() {
+        val rows = listOf(LayoutRow(20f, true, listOf(cell(0, red), cell(1, red)), header = true)) +
+            (1..20).map { LayoutRow(null, false, listOf(cell(0, null, 1, lines(1)), cell(1, null, 1, lines(1)))) }
+        val made = pages(listOf(LayoutItem.Table(TableLayout(listOf(100f, 100f), rows, Alignment.START, 5f))))
+        assertEquals(2, made.size)
+        assertTrue(made[0].has(240, 60, red.toInt()))
+        assertTrue("the head is on the second page too", made[1].has(240, 60, red.toInt()))
+        assertTrue("and only once", !made[1].has(240, 78, red.toInt()))
+
+        // One row that is taller than a page is divided between its lines.
+        val tall = pages(listOf(LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(null, false, listOf(cell(0, null, 1, lines(30))))), Alignment.START, 5f))))
+        assertEquals(2, tall.size)
+        assertTrue(tall.all { it.rows().last() <= 352 })
+        // One that is not to be divided goes to the next page when it fits there.
+        val whole = pages(listOf(lines(8), LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(200f, false, listOf(cell(0, green)), whole = true)), Alignment.START, 5f))))
+        assertEquals(2, whole.size)
+        assertTrue(!whole[0].has(150, 300, green.toInt()) && whole[1].has(150, 100, green.toInt()))
+    }
+
+    @Test fun wideTablesStayOnThePaper() {
+        val t = TableLayout(listOf(400f, 400f), listOf(LayoutRow(20f, true, listOf(cell(0, red), cell(1, blue)))), Alignment.START, 5f)
+        val made = pages(listOf(LayoutItem.Table(t))).single()
+        val columns = made.columns(50, 70)
+        assertTrue("${columns.last()}", columns.last() < 300)
+        assertTrue("both columns are there", made.has(columns.last() - 5, 60, blue.toInt()) && made.has(columns.first() + 5, 60, red.toInt()))
+    }
+
+    @Test fun mergedCellsAreAsHighAsTheirRows() {
+        val rows = listOf(
+            LayoutRow(30f, true, listOf(cell(0, green, 2), cell(1))),
+            LayoutRow(30f, true, listOf(cell(0, null, 0), cell(1))),
+        )
+        val made = pages(listOf(LayoutItem.Table(TableLayout(listOf(100f, 100f), rows, Alignment.START, 5f)))).single()
+        assertTrue(made.has(100, 60, green.toInt()) && made.has(100, 80, green.toInt()) && made.has(100, 105, green.toInt()))
+    }
+
+    @Test fun footnotesStandAtTheBottomOfThePageOfTheirNumber() {
+        val note = bar(blue)
+        val text = LayoutItem.Para(listOf(LayoutRun("Text", black), LayoutRun("1", black, note = 7)), Alignment.START, look = ParaLook(lineExactPt = 20f))
+        val made = pages(listOf(text) + List(30) { lines(1) }, notes = mapOf(7 to listOf(note)))
+        assertTrue("at the bottom", made[0].has(240, 340, blue.toInt()))
+        assertTrue("not on the next page", (50 until 350).none { made[1].has(240, it, blue.toInt()) })
+        val gap = made[0].rows(200, 250)
+        assertTrue("the text ends above it: $gap", gap.none { it in 312..328 })
+        assertEquals(3, made.size)
+    }
+
+    private val square = ByteArrayOutputStream().also { out ->
+        Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).also { it.eraseColor(green.toInt()) }.compress(Bitmap.CompressFormat.PNG, 100, out)
+    }.toByteArray()
+
+    private fun picture(place: PicturePlace?, w: Float = 80f, h: Float = 60f) = LayoutItem.Picture(square, w, h, Alignment.START, place = place)
+
+    @Test fun textGoesAroundAPicture() {
+        val long = para("word ".repeat(60).trim(), ParaLook(lineExactPt = 20f))
+        val place = PicturePlace(PicturePlace.From.MARGIN, 0f, Alignment.END, PicturePlace.From.TEXT, 0f, null, PicturePlace.Wrap.SIDES, false)
+        val made = pages(listOf(picture(place), long)).single()
+        assertTrue("the picture is at the right", made.has(210, 80, green.toInt()) && made.has(245, 52, green.toInt()))
+        assertTrue("the first lines end before it", (60 until 105).all { y -> (163 until 169).all { made.bitmap.getPixel(it, y) == Color.WHITE } })
+        assertTrue("the lines below use the whole width", made.columns(130, 150).last() > 215)
+
+        val below = pages(listOf(picture(place.copy(wrap = PicturePlace.Wrap.LINES)), bar(red))).single()
+        assertTrue("text only below it", !below.has(60, 100, red.toInt()) && below.has(60, 120, red.toInt()))
+    }
+
+    @Test fun aPictureInTheLineMakesRoomForItself() {
+        val p = LayoutItem.Para(listOf(LayoutRun("a", black), LayoutRun("\uFFFC", black, picture = picture(null))), Alignment.START, look = ParaLook(lineExactPt = 20f))
+        val made = pages(listOf(p, bar(red))).single()
+        assertTrue(made.has(90, 100, green.toInt()))
+        assertTrue("the next paragraph is below it", !made.has(60, 105, red.toInt()) && made.has(60, 130, red.toInt()))
+        // One that is wider than the page gets smaller.
+        val wide = pages(listOf(LayoutItem.Para(listOf(LayoutRun("\uFFFC", black, picture = picture(null, 800f, 400f))), Alignment.START))).single()
+        assertTrue("${wide.columns(60, 100).last()}", wide.columns(60, 100).last() in 245..251)
+    }
+
+    @Test fun columnsAreFilledOneAfterTheOther() {
+        val made = pages(listOf(lines(15), bar(red)), PageSetup(300f, 400f, 50f, 50f, 50f, 50f, columns = 2, columnGap = 20f)).single()
+        assertTrue("at the top of the second column", made.has(240, 60, red.toInt()) && !made.has(140, 60, red.toInt()))
+    }
+
+    @Test fun realFilesHaveAsManyPagesAsInWord() {
+        val fixtures = File(System.getProperty("user.dir"), "../core/src/test/resources/fixtures")
+        for ((name, count) in listOf("report.docx" to 2, "styled.docx" to 2, "form.docx" to 2, "logo-header.docx" to 1)) {
+            val pkg = ZipPackage.read(File(fixtures, name).inputStream())
+            assertEquals(name, count, draw(PdfExporter.documentPages(OfficeReaders.document(pkg), pkg, country = "TR")).size)
+        }
+        for (name in listOf("report.rtf", "report.odt", "report.doc")) {
+            val bytes = File(fixtures, name).readBytes()
+            val made = draw(PdfExporter.documentPages(OfficeReaders.document(bytes), if (name.endsWith("odt")) ZipPackage.read(bytes.inputStream()) else null, country = "TR"))
+            assertTrue(name, made.size in 1..3 && made[0].rows().isNotEmpty())
+        }
+    }
+
+    @Test fun textFilesHaveNumberedPages() {
+        val doc = PlainTextCodec.read((1..200).joinToString("\n") { "Line $it" })
+        val made = draw(PdfExporter.documentPages(doc, null, lines = true, country = "US"))
+        assertEquals("letter paper", 612 to 792, made[0].bitmap.width to made[0].bitmap.height)
+        assertTrue("several pages: ${made.size}", made.size in 4..6)
+        assertTrue("a number at the bottom", made[0].rows(290, 322).last() > 750)
+        assertEquals(1, draw(PdfExporter.documentPages(PlainTextCodec.read(""), null, lines = true)).size)
+    }
+}

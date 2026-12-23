@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.office.app.ui.common.Pictures
 import com.office.core.docx.BorderLine
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.TableLayout
@@ -89,11 +90,9 @@ internal class LayoutMeasure(
 
     private val images = HashMap<ByteArray, ImageBitmap?>()
 
-    fun image(bytes: ByteArray?, maxPx: Int): ImageBitmap? {
-        bytes ?: return null
-        return images.getOrPut(bytes) {
-            com.office.app.ui.common.Pictures.decode(bytes, maxPx)?.asImageBitmap()
-        }
+    private fun image(picture: LayoutItem.Picture, maxPx: Int): ImageBitmap? {
+        val bytes = picture.bytes ?: return null
+        return images.getOrPut(bytes) { Pictures.decode(bytes, maxPx, picture.view)?.asImageBitmap() }
     }
 
     // --- items ----------------------------------------------------------------------------------
@@ -106,7 +105,9 @@ internal class LayoutMeasure(
             when (item) {
                 is LayoutItem.Para -> {
                     y += (item.spaceBefore * ptPx).coerceAtMost(24 * ptPx)
-                    val indent = (item.indentLeft * ptPx * 0.6f).coerceIn(0f, width / 3)
+                    // On a narrow screen indents are smaller than on paper; the number of a list item stands in the text.
+                    val left = if (item.label != null) item.indentLeft + item.look.firstLine.coerceAtMost(0f) else item.indentLeft
+                    val indent = (left * ptPx * 0.6f).coerceIn(0f, width / 3)
                     val layout = paragraph(item, (width - indent).coerceAtLeast(1f), background)
                     ops += DrawOp.Text(indent, y, layout)
                     y += layout.size.height
@@ -125,17 +126,18 @@ internal class LayoutMeasure(
                     text.append(t.text).append('\n')
                 }
                 is LayoutItem.Picture -> {
-                    var w = item.widthPt * ptPx
-                    var h = item.heightPt * ptPx
+                    var w = item.shownWidth * ptPx
+                    var h = item.shownHeight * ptPx
                     if (w > width) { h *= width / w; w = width }
                     val x = when (item.alignment) {
                         Alignment.CENTER -> (width - w) / 2
                         Alignment.END -> width - w
                         else -> 0f
                     }
-                    ops += DrawOp.Picture(x, y, w, h, image(item.bytes, w.toInt()))
+                    ops += DrawOp.Picture(x, y, w, h, image(item, w.toInt()))
                     y += h
                 }
+                LayoutItem.PageBreak -> {}
             }
         }
         return MeasuredBlock(width, y, ops, text.toString().trimEnd())
@@ -151,7 +153,8 @@ internal class LayoutMeasure(
 
     private fun paragraph(p: LayoutItem.Para, width: Float, background: Color): TextLayoutResult {
         val annotated: AnnotatedString = buildAnnotatedString {
-            if (p.runs.isEmpty()) append("​")
+            if (p.runs.isEmpty() && p.label == null) append("​")
+            p.label?.let { l -> withStyle(lookSpanStyle(l.look, baseSp, background)) { append(l.text.trim()) }; append("\u2002") }
             for (r in p.runs) withStyle(lookSpanStyle(r.look, baseSp, background)) { append(r.text) }
         }
         val emptySize = (p.emptySizePt / 11f * baseSp).coerceIn(7f, 40f).sp

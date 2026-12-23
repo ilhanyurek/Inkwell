@@ -18,6 +18,8 @@ data class RunLook(
     val smallCaps: Boolean = false,
     /** Hidden text, which is neither printed nor shown in Word. */
     val hidden: Boolean = false,
+    /** The language of the text, such as "tr-TR". */
+    val language: String? = null,
 )
 
 /** A line on one side of a paragraph; null colour stands for the automatic one. Lengths are in points. */
@@ -31,6 +33,11 @@ data class ParaBorders(
     val right: ParaBorder? = null,
     val between: ParaBorder? = null,
 )
+
+/** A place in the line, measured from the left edge of the text, that a tab moves on to. */
+data class TabStop(val at: Float, val kind: Kind = Kind.LEFT, /** Fills the way to it, such as the dots in a table of contents. */ val leader: Char? = null) {
+    enum class Kind { LEFT, CENTER, RIGHT, DECIMAL }
+}
 
 /** Paragraph layout once styles, list levels and direct formatting are combined. Lengths are in points. */
 data class ParaLook(
@@ -56,6 +63,13 @@ data class ParaLook(
     /** ARGB background of the whole paragraph. */
     val fill: Long? = null,
     val borders: ParaBorders? = null,
+    val tabs: List<TabStop> = emptyList(),
+    /** [lineExactPt] is the least height of a line rather than its exact one. */
+    val lineAtLeast: Boolean = false,
+    /** All lines stay on one page. */
+    val keepLines: Boolean = false,
+    /** Leaves no single line of the paragraph alone on a page. */
+    val widowControl: Boolean = true,
 )
 
 /** The marker of a list paragraph, e.g. "2.1" or "•", and its nesting level. */

@@ -2,19 +2,36 @@ package com.office.core.docx
 
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
+import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
+import com.office.core.text.ListLabel
+import com.office.core.text.ListType
 import com.office.core.text.ParaAttrs
+import com.office.core.text.ParaLook
 import com.office.core.text.Paragraph
 import com.office.core.text.RunLook
 import com.office.core.text.TextDocument
+import com.office.core.text.TextRun
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser
 import com.office.core.zip.ZipPackage
+import java.util.Locale
 
-/** A piece of formatted text inside a table cell, header or footer. */
-data class LayoutRun(val text: String, val look: RunLook)
+/** A number in a header or footer that depends on the page: its own number or how many there are. */
+enum class PageField { NUMBER, COUNT }
 
-/** Content of a cell, header or footer, ready to draw. Lengths are in points. */
+/** A piece of formatted text inside a paragraph, table cell, header or footer. */
+data class LayoutRun(
+    val text: String,
+    val look: RunLook,
+    val field: PageField? = null,
+    /** A picture that stands in the line like a letter. */
+    val picture: LayoutItem.Picture? = null,
+    /** The footnote whose number this is. */
+    val note: Int? = null,
+)
+
+/** Content of a page, cell, header or footer, ready to draw. Lengths are in points. */
 sealed class LayoutItem {
     data class Para(
         val runs: List<LayoutRun>,
@@ -24,17 +41,37 @@ sealed class LayoutItem {
         val spaceAfter: Float = 0f,
         /** Font size of an empty paragraph, so it keeps its height. */
         val emptySizePt: Float = 11f,
+        /** The number or bullet of a list item with the tab or space behind it. */
+        val label: LayoutRun? = null,
+        /** Everything the file says about the paragraph; the lengths above are those the screen uses. */
+        val look: ParaLook = ParaLook(),
     ) : LayoutItem() {
         val text: String get() = runs.joinToString("") { it.text }
     }
 
     data class Table(val layout: TableLayout) : LayoutItem()
 
-    class Picture(val bytes: ByteArray?, val widthPt: Float, val heightPt: Float, val alignment: Alignment) : LayoutItem()
+    class Picture(
+        val bytes: ByteArray?, val widthPt: Float, val heightPt: Float, val alignment: Alignment,
+        val view: PictureView = PictureView(),
+        /** Where it stands when it is not part of the text. */
+        val place: PicturePlace? = null,
+    ) : LayoutItem() {
+        /** A picture that lies on its side: [widthPt] and [heightPt] are its size before it is turned. */
+        private val onSide get() = view.turned.let { it == 90f || it == 270f }
+        val shownWidth: Float get() = if (onSide) heightPt else widthPt
+        val shownHeight: Float get() = if (onSide) widthPt else heightPt
+    }
+
+    /** What follows goes on a new page. */
+    object PageBreak : LayoutItem()
 }
 
 /** One side of a cell border; null when there is no line. */
 data class BorderLine(val widthPt: Float, val color: Long?)
+
+/** Space between the edges of a cell and what is in it. */
+data class CellPadding(val left: Float = 5.4f, val top: Float = 0f, val right: Float = 5.4f, val bottom: Float = 0f)
 
 data class LayoutCell(
     /** First grid column and number of grid columns covered. */
@@ -50,217 +87,426 @@ data class LayoutCell(
     /** 0 top, 1 centre, 2 bottom. */
     val vAlign: Int,
     val items: List<LayoutItem>,
+    val padding: CellPadding = CellPadding(),
 ) {
     val text: String get() = items.joinToString("\n") { item ->
         when (item) {
             is LayoutItem.Para -> item.text
             is LayoutItem.Table -> item.layout.text
-            is LayoutItem.Picture -> ""
+            is LayoutItem.Picture, LayoutItem.PageBreak -> ""
         }
     }
 }
 
-data class LayoutRow(val heightPt: Float?, val exact: Boolean, val cells: List<LayoutCell>)
+data class LayoutRow(
+    val heightPt: Float?, val exact: Boolean, val cells: List<LayoutCell>,
+    /** Shown again at the top of every page the table goes on to. */
+    val header: Boolean = false,
+    /** Is not divided between two pages. */
+    val whole: Boolean = false,
+)
 
-data class TableLayout(val columnsPt: List<Float>, val rows: List<LayoutRow>, val alignment: Alignment, val marginPt: Float) {
+data class TableLayout(val columnsPt: List<Float>, val rows: List<LayoutRow>, val alignment: Alignment, val marginPt: Float, val indentPt: Float = 0f) {
     val widthPt: Float get() = columnsPt.sum()
     val text: String get() = rows.joinToString("\n") { r -> r.cells.filter { it.rowSpan > 0 }.joinToString(" ") { it.text } }
 }
 
 /**
- * Turns WordprocessingML tables, headers and footers into [LayoutItem]s using the document's styles, so the
- * editor can draw them the way Word does: column widths, merged cells, borders, shading and formatted text.
+ * Turns WordprocessingML text, tables, headers and footers into [LayoutItem]s using the document's styles, so
+ * they can be drawn the way Word does: column widths, merged cells, borders, shading and formatted text.
  */
 class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxFormatting = DocxFormatting(pkg)) {
 
     /** Layout of a `w:tbl` that belongs to [part] (pictures are resolved through that part's relationships). */
     fun table(xml: String, part: String? = null): TableLayout? =
-        runCatching { table(XmlParser.parse(xml), part ?: pkg?.let { DocxReader.mainPart(it) }) }.getOrNull()
+        runCatching { Reader(part ?: pkg?.let { DocxReader.mainPart(it) }, false, formatting.labelCounter()).table(XmlParser.parse(xml)) }.getOrNull()
 
     /** Header and footer content of the document's first page, or null when there is none. */
     fun headerFooter(): Pair<List<LayoutItem>?, List<LayoutItem>?> {
         val p = pkg ?: return null to null
-        val main = DocxReader.mainPart(p)
-        val doc = runCatching { p.xml(main) }.getOrNull() ?: return null to null
-        val body = doc.child("body") ?: return null to null
+        val body = runCatching { p.xml(DocxReader.mainPart(p)) }.getOrNull()?.child("body") ?: return null to null
         // The first section's properties: in a paragraph's pPr, or the body's own sectPr when there is one section.
         val sectPr = body.elements.firstNotNullOfOrNull { it.path("pPr", "sectPr") } ?: body.child("sectPr") ?: return null to null
-        val titlePage = sectPr.child("titlePg")?.let { it.attr("val").let { v -> v == null || v == "1" || v == "true" } } == true
-        val rels = p.relationships(main)
-        fun part(kind: String): List<LayoutItem>? {
-            val refs = sectPr.children("${kind}Reference")
-            val ref = (if (titlePage) refs.firstOrNull { it.attr("type") == "first" } else null)
-                ?: refs.firstOrNull { it.attr("type") == "default" } ?: refs.firstOrNull()
-                ?: return null
-            val target = (ref.attr("r:id") ?: ref.attr("id"))?.let { rels[it]?.target } ?: return null
-            val root = runCatching { p.xml(target) }.getOrNull() ?: return null
-            return items(root, target).takeIf { list -> list.any { it !is LayoutItem.Para || it.text.isNotBlank() } }
-        }
-        return runCatching { part("header") }.getOrNull() to runCatching { part("footer") }.getOrNull()
+        val page = runCatching { DocxPages(p, this).setup(sectPr, null, false) }.getOrNull() ?: return null to null
+        fun shown(items: List<LayoutItem>) = items.takeIf { list -> list.any { it !is LayoutItem.Para || it.text.isNotBlank() || it.runs.any { r -> r.picture != null } } }
+        return shown(page.header(page.firstNumber ?: 1, true)) to shown(page.footer(page.firstNumber ?: 1, true))
     }
 
-    private fun items(container: XmlElement, part: String?): List<LayoutItem> {
-        val out = ArrayList<LayoutItem>()
-        val paragraphs = ArrayList<XmlElement>()
-        fun flush() {
-            if (paragraphs.isEmpty()) return
-            val wrapper = XmlElement(container.name, emptyMap(), paragraphs.toList())
-            out += paragraphItems(DocxReader.readParagraphs(wrapper, pkg), part)
-            paragraphs.clear()
-        }
-        fun walk(c: XmlElement) {
-            for (el in c.elements) {
-                when (el.localName) {
-                    "p" -> paragraphs += el
-                    "tbl" -> { flush(); table(el, part)?.let { out += LayoutItem.Table(it) } }
-                    "sdt" -> el.child("sdtContent")?.let(::walk)
-                    "customXml" -> walk(el)
-                }
+    /**
+     * The whole document as it goes on paper. [paper] is the size of the pages, in points, unless the file says
+     * otherwise; with [lines] the paragraphs are the lines of a text file, without space between them.
+     */
+    fun paper(doc: TextDocument, paper: Pair<Float, Float>, lines: Boolean = false): PaperDocument = DocxPages(pkg, this).read(doc, paper, lines)
+
+    internal fun spaceBetween(above: ParaLook, below: ParaLook) = formatting.spaceBetween(above, below)
+
+    internal fun reader(part: String?, paper: Boolean) = Reader(part, paper, formatting.labelCounter())
+
+    /** Reads content of [part] in the order of the document, which the numbers of lists and fields depend on. */
+    internal inner class Reader(private val part: String?, private val paper: Boolean, private val label: (ParaAttrs) -> ListLabel?) {
+        private inner class Field { val code = StringBuilder(); var result = false; var page: PageField? = null; var shown = false }
+
+        /** Fields that have begun and not yet ended. */
+        private val fields = ArrayList<Field>()
+
+        /** Counts the items of numbered lists that were made here and have no number in the file. */
+        private var ownNumber = 0
+
+        /** How many tables there are around the text that is being read. */
+        private var cellDepth = 0
+
+        /** The number of the note this reads. */
+        var note: String? = null
+
+        /** Notes in the order their numbers appear, with the ids the file gives them. */
+        val footnotes = ArrayList<Int>()
+        val endnotes = ArrayList<Int>()
+
+        fun items(container: XmlElement, cell: DocxFormatting.CellStyle? = null): List<LayoutItem> {
+            val out = ArrayList<LayoutItem>()
+            val paragraphs = ArrayList<XmlElement>()
+            fun flush() {
+                if (paragraphs.isEmpty()) return
+                val wrapper = XmlElement(container.name, emptyMap(), paragraphs.toList())
+                out += items(DocxReader.readParagraphs(wrapper, pkg), cell)
+                paragraphs.clear()
             }
-        }
-        walk(container)
-        flush()
-        return out
-    }
-
-    private fun paragraphItems(doc: TextDocument, part: String?): List<LayoutItem> {
-        val out = ArrayList<LayoutItem>()
-        val looks = doc.paragraphs.map { formatting.paraLook(it.attrs()) }
-        for ((n, p) in doc.paragraphs.withIndex()) {
-            val attrs = p.attrs()
-            // The space between two paragraphs is that above the second one.
-            val look = looks[n].copy(
-                spaceBefore = looks.getOrNull(n - 1)?.let { formatting.spaceBetween(it, looks[n]) } ?: looks[n].spaceBefore,
-                spaceAfter = if (n < looks.lastIndex) 0f else looks[n].spaceAfter,
-            )
-            val alignment = if (p.alignment != Alignment.START) p.alignment else look.alignment ?: Alignment.START
-            val runs = ArrayList<LayoutRun>()
-            for (r in p.runs) {
-                val embed = r.embedId?.let { doc.embeds[it] }
-                if (embed == null) {
-                    runs += LayoutRun(r.text, formatting.runLook(attrs, CharStyle.of(r)))
-                    continue
-                }
-                when {
-                    embed.wrapper != null || embed.label == DocxReader.MARKER_LABEL -> {}
-                    embed.kind == EmbedKind.IMAGE -> {
-                        // A picture in the text becomes its own item.
-                        if (runs.isNotEmpty()) { out += para(runs, alignment, look, attrs); runs.clear() }
-                        val (cx, cy) = DocxImages.extent(embed) ?: (914400L to 685800L)
-                        out += LayoutItem.Picture(imageBytes(embed, part), cx / 12700f, cy / 12700f, alignment)
+            fun walk(c: XmlElement) {
+                for (el in c.elements) {
+                    when (el.localName) {
+                        "p" -> paragraphs += el
+                        "tbl" -> { flush(); table(el)?.let { out += LayoutItem.Table(it) } }
+                        "sdt" -> el.child("sdtContent")?.let(::walk)
+                        "customXml", "ins", "moveTo" -> walk(el)
                     }
-                    embed.kind == EmbedKind.TABLE -> table(embed.xml, part)?.let { out += LayoutItem.Table(it) }
-                    else -> if (embed.label.isNotEmpty()) runs += LayoutRun(embed.label, formatting.runLook(attrs, CharStyle.PLAIN))
                 }
             }
-            val lastIsPicture = out.lastOrNull() is LayoutItem.Picture && runs.isEmpty() && p.runs.any { it.embedId != null }
-            if (!lastIsPicture) out += para(runs, alignment, look, attrs)
+            walk(container)
+            flush()
+            return out
         }
-        return out
-    }
 
-    private fun para(runs: List<LayoutRun>, alignment: Alignment, look: com.office.core.text.ParaLook, attrs: ParaAttrs) = LayoutItem.Para(
-        runs.toList(), alignment, look.indentLeft.coerceAtLeast(0f), look.spaceBefore, look.spaceAfter,
-        formatting.runLook(attrs, CharStyle.PLAIN).sizePt ?: 11f,
-    )
+        fun items(doc: TextDocument, cell: DocxFormatting.CellStyle? = null, lines: Boolean = false): List<LayoutItem> {
+            val out = ArrayList<LayoutItem>()
+            val looks = doc.paragraphs.map { p -> formatting.paraLook(p.attrs(), cell).let { if (lines) it.copy(spaceBefore = 0f, spaceAfter = 0f) else it } }
+            for ((n, p) in doc.paragraphs.withIndex()) {
+                val attrs = p.attrs()
+                val marker = label(attrs)?.let { LayoutRun(it.text + formatting.labelSuffix(attrs), formatting.labelLook(attrs, cell)) } ?: ownLabel(attrs, cell)
+                val look = if (marker != null && looks[n].indentLeft == 0f && attrs.list != ListType.NONE) looks[n].copy(indentLeft = 36f, firstLine = -18f) else looks[n]
+                Lines(attrs, look, cell, looks.getOrNull(n - 1), n < looks.lastIndex, marker, out).read(p.runs, doc.embeds)
+            }
+            return out
+        }
+
+        /** A list item that was made here has its number only when the file is saved. */
+        private fun ownLabel(p: ParaAttrs, cell: DocxFormatting.CellStyle?): LayoutRun? {
+            if (p.list != ListType.NUMBERED) ownNumber = 0
+            if (p.list == ListType.NONE || p.list == p.numType && !p.numXml.isNullOrEmpty() && formatting.paraLook(p).indentLeft > 0f) return null
+            return LayoutRun(if (p.list == ListType.BULLET) "\u2022\t" else "${++ownNumber}.\t", formatting.runLook(p, CharStyle.PLAIN, cell))
+        }
+
+        /** Puts one paragraph together; pictures and page breaks may divide it into several items. */
+        private inner class Lines(
+            val attrs: ParaAttrs, val look: ParaLook, val cell: DocxFormatting.CellStyle?, val above: ParaLook?, val more: Boolean,
+            var marker: LayoutRun?, val out: MutableList<LayoutItem>,
+        ) {
+            private val alignment = if (attrs.alignment != Alignment.START) attrs.alignment else look.alignment ?: Alignment.START
+            private val runs = ArrayList<LayoutRun>()
+            private val behind = ArrayList<LayoutItem>()
+            private var began = false
+
+            fun read(source: List<TextRun>, embeds: Map<Int, Embed>) {
+                val divided = out.size
+                add(source, embeds)
+                // A picture, a table or a page break at the end needs no empty line behind it.
+                val closed = runs.isEmpty() && out.size > divided && (out.last() is LayoutItem.Picture && !paper || out.last() is LayoutItem.PageBreak || out.last() is LayoutItem.Table)
+                if (!closed) flush(last = true)
+                out += behind
+            }
+
+            private fun look(style: CharStyle) = formatting.runLook(attrs, style, cell)
+
+            private fun text(text: String, look: RunLook, note: Int? = null) {
+                if (look.hidden || text.isEmpty()) return
+                val field = fields.lastOrNull()
+                if (field != null && !field.result) return
+                if (field?.page != null) {
+                    if (!field.shown) runs += LayoutRun(text, look, field.page)
+                    field.shown = true
+                } else {
+                    runs += LayoutRun(if (look.caps) text.uppercase(look.language?.let(Locale::forLanguageTag) ?: Locale.getDefault()) else text, look, note = note)
+                }
+            }
+
+            private fun flush(last: Boolean) {
+                // The space between two paragraphs is that above the second one.
+                val before = if (began) 0f else above?.let { formatting.spaceBetween(it, look) } ?: look.spaceBefore
+                out += LayoutItem.Para(
+                    runs.toList(), alignment, look.indentLeft.coerceAtLeast(0f), before, if (!last || more) 0f else look.spaceAfter,
+                    look(formatting.markStyle(attrs) ?: CharStyle.PLAIN).sizePt ?: 11f, marker,
+                    if (began) look.copy(firstLine = 0f, spaceBefore = 0f, pageBreakBefore = false) else look,
+                )
+                marker = null
+                began = true
+                runs.clear()
+            }
+
+            private fun add(source: List<TextRun>, embeds: Map<Int, Embed>) {
+                for (r in source) {
+                    val embed = r.embedId?.let { embeds[it] }
+                    when {
+                        embed == null -> text(r.text, look(CharStyle.of(r)))
+                        embed.wrapper != null -> {}
+                        embed.label == DocxReader.MARKER_LABEL -> mark(embed.xml)
+                        embed.kind == EmbedKind.IMAGE -> picture(embed)
+                        embed.kind == EmbedKind.TABLE -> (table(embed) ?: simpleTable(embed.tableRows))?.let { out += LayoutItem.Table(it); began = true }
+                        embed.kind == EmbedKind.LINK -> link(embed)
+                        else -> other(embed)
+                    }
+                }
+            }
+
+            private fun table(embed: Embed): TableLayout? = runCatching { table(XmlParser.parse(embed.xml)) }.getOrNull()
+
+            /** Marks of fields: what they say is worked out, not shown. */
+            private fun mark(xml: String) {
+                if ("fldChar" !in xml && "instrText" !in xml && (note == null || "footnoteRef" !in xml && "endnoteRef" !in xml)) return
+                val root = runCatching { XmlParser.parse(xml) }.getOrNull() ?: return
+                for (c in root.elements) when (c.localName) {
+                    "fldChar" -> when (c.attr("fldCharType")) {
+                        "begin" -> fields += Field()
+                        "separate" -> fields.lastOrNull()?.let { it.result = true; it.page = pageField(it.code) }
+                        "end" -> fields.removeLastOrNull()?.let { f -> if (!f.shown) (f.page ?: pageField(f.code))?.let { runs += LayoutRun("1", look(DocxReader.styleOf(root.child("rPr"))), it) } }
+                    }
+                    "instrText" -> fields.lastOrNull()?.takeIf { !it.result }?.code?.append(c.text())
+                    "footnoteRef", "endnoteRef" -> note?.let { runs += LayoutRun(it, look(DocxReader.styleOf(root.child("rPr"))).copy(vertical = 1)) }
+                }
+            }
+
+            private fun pageField(code: CharSequence): PageField? = when (code.trim().split(Regex("\\s+")).first().uppercase(Locale.ROOT)) {
+                "PAGE" -> PageField.NUMBER
+                "NUMPAGES", "SECTIONPAGES" -> PageField.COUNT
+                else -> null
+            }
+
+            private fun picture(embed: Embed) {
+                val root = runCatching { XmlParser.parse(embed.xml) }.getOrNull()
+                val bytes = root?.let { bytes(embed, it) }
+                if (bytes == null && root != null) textBox(root)?.let { behind += it; return }
+                val (cx, cy) = DocxImages.extent(embed) ?: (914400L to 685800L)
+                val place = root?.let { DocxImages.place(it) }
+                val shown = LayoutItem.Picture(bytes, cx / 12700f, cy / 12700f, place?.xAlign ?: alignment, DocxImages.view(root), place)
+                when {
+                    !paper || place != null -> { if (runs.isNotEmpty()) flush(last = false); out += shown; began = began || !paper }
+                    else -> runs += LayoutRun("\uFFFC", look(CharStyle.PLAIN), picture = shown)
+                }
+            }
+
+            private fun bytes(embed: Embed, root: XmlElement): ByteArray? {
+                embed.media?.let { return it.bytes }
+                val p = pkg ?: return null
+                root.descendants("image").firstNotNullOfOrNull { it.attr("xlink:href") }?.let { return p.bytes(it.removePrefix("./")) }
+                val relId = root.descendants("blip").firstNotNullOfOrNull { it.attr("r:embed") ?: it.attr("embed") }
+                    ?: root.descendants("imagedata").firstNotNullOfOrNull { it.attr("r:id") } ?: return null
+                val rel = p.relationships(part ?: DocxReader.mainPart(p))[relId] ?: return null
+                return if (rel.external) null else p.bytes(rel.target)
+            }
+
+            /** A frame with text in it, shown like a table of one cell. */
+            private fun textBox(root: XmlElement): LayoutItem? {
+                val content = root.descendants("txbxContent").firstOrNull() ?: return null
+                val size = DocxImages.extent(root)
+                val shape = root.descendants("spPr").firstOrNull()
+                val line = shape?.child("ln")?.takeIf { it.child("noFill") == null }?.let { ln ->
+                    BorderLine((ln.attr("w")?.toFloatOrNull() ?: 9525f) / 12700f, ln.path("solidFill", "srgbClr")?.attr("val")?.toLongOrNull(16)?.or(0xFF000000L))
+                }
+                val fill = shape?.path("solidFill", "srgbClr")?.attr("val")?.toLongOrNull(16)?.or(0xFF000000L)
+                val inside = items(content)
+                val box = LayoutCell(0, 1, 1, fill, line, line, line, line, 0, inside, CellPadding(7.2f, 3.6f, 7.2f, 3.6f))
+                val place = DocxImages.place(root)
+                val indent = place?.takeIf { it.xAlign == null && it.xFrom == PicturePlace.From.TEXT }?.x?.coerceAtLeast(0f) ?: 0f
+                return LayoutItem.Table(TableLayout(listOf((size?.first ?: 2286000L) / 12700f), listOf(LayoutRow(size?.second?.div(12700f), false, listOf(box))), place?.xAlign ?: alignment, 7.2f, indent))
+            }
+
+            private fun link(embed: Embed) {
+                val root = runCatching { XmlParser.parse(embed.xml) }.getOrNull()
+                if (root?.localName != "hyperlink") {
+                    val plain = look(CharStyle.PLAIN)
+                    return text(embed.label, plain.copy(underline = true, color = plain.color ?: LINK))
+                }
+                val wrapper = XmlElement("w:body", emptyMap(), listOf(XmlElement("w:p", emptyMap(), root.children)))
+                val inside = DocxReader.readParagraphs(wrapper, pkg)
+                inside.paragraphs.forEach { add(it.runs, inside.embeds) }
+            }
+
+            private fun other(embed: Embed) {
+                val root = if (embed.xml.length < 20_000) runCatching { XmlParser.parse(embed.xml) }.getOrNull() else null
+                val style = root?.let { it.child("rPr") ?: it.descendants("rPr").firstOrNull() }?.let(DocxReader::styleOf) ?: CharStyle.PLAIN
+                if (paper && root != null) for (c in root.elements) when (c.localName) {
+                    "br" -> if (c.attr("type") == "page") { if (runs.isNotEmpty() || !began) flush(last = false); out += LayoutItem.PageBreak }
+                    "footnoteReference" -> c.attr("id")?.toIntOrNull()?.let { footnotes += it; text("${footnotes.size}", look(style).copy(vertical = 1), it); return }
+                    "endnoteReference" -> c.attr("id")?.toIntOrNull()?.let { endnotes += it; text(DocxNumbering.format(endnotes.size, "lowerRoman"), look(style).copy(vertical = 1)); return }
+                }
+                val page = root?.takeIf { it.localName == "fldSimple" }?.attr("instr")?.let(::pageField)
+                if (page != null) runs += LayoutRun(embed.label.ifEmpty { "1" }, look(style), page) else text(embed.label, look(style))
+            }
+        }
+
+        /** The table of a document that has no Word markup for it. */
+        private fun simpleTable(rows: List<List<String>>): TableLayout? =
+            if (rows.isEmpty() || rows.all { it.isEmpty() }) null else runCatching { table(XmlParser.parse(DocxTable.create(rows.size, rows.maxOf { it.size }, rows))) }.getOrNull()
+
+        // --- tables -------------------------------------------------------------------------------
+
+        private fun line(e: XmlElement?): BorderLine? {
+            e ?: return null
+            val v = e.attr("val") ?: return null
+            if (v == "nil" || v == "none") return null
+            val width = (e.attr("sz")?.toFloatOrNull() ?: 4f) / 8f
+            val color = e.attr("color")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
+            return BorderLine(width.coerceIn(0.25f, 6f), color)
+        }
+
+        private fun on(e: XmlElement?) = e != null && e.attr("val").let { it == null || it == "1" || it == "true" || it == "on" }
+
+        fun table(tbl: XmlElement): TableLayout? {
+            if (tbl.localName != "tbl") return null
+            val tblPr = tbl.child("tblPr")
+            val styleId = tblPr?.child("tblStyle")?.attr("val")
+            // Borders: the table style, then the table's own.
+            val borders = HashMap<String, XmlElement>()
+            formatting.tableStyleProperty(styleId, "tblBorders")?.elements?.forEach { borders[it.localName] = it }
+            val ownBorders = tblPr?.child("tblBorders")?.elements.orEmpty()
+            ownBorders.forEach { borders[it.localName] = it }
+
+            val grid = tbl.child("tblGrid")?.children("gridCol")?.map { (it.attr("w")?.toFloatOrNull() ?: 0f) / 20f }.orEmpty()
+            val rowsXml = DocxTable.parts(tbl, "tr")
+            if (rowsXml.isEmpty()) return null
+
+            // Grid positions of every cell, to resolve vertical merges.
+            class Raw(val tc: XmlElement, val col: Int, val span: Int, val vMerge: String?)
+            val raw = rowsXml.map { tr ->
+                var col = tr.path("trPr", "gridBefore")?.attr("val")?.toIntOrNull() ?: 0
+                DocxTable.parts(tr, "tc").map { tc ->
+                    val span = tc.path("tcPr", "gridSpan")?.attr("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                    val vm = tc.path("tcPr", "vMerge")?.let { it.attr("val") ?: "continue" }
+                    Raw(tc, col, span, vm).also { col += span }
+                }
+            }
+            val columnCount = maxOf(grid.size, raw.maxOf { r -> r.lastOrNull()?.let { it.col + it.span } ?: 0 })
+            val columns = List(columnCount) { i ->
+                grid.getOrNull(i)?.takeIf { it > 0f } ?: run {
+                    // No grid: take the width of a one-column cell in that position, else an even share.
+                    raw.firstNotNullOfOrNull { r -> r.firstOrNull { it.col == i && it.span == 1 } }
+                        ?.tc?.path("tcPr", "tcW")?.takeIf { it.attr("type") == "dxa" }?.attr("w")?.toFloatOrNull()?.div(20f)
+                        ?: 60f
+                }
+            }
+
+            // Which parts of the table its style treats in a special way.
+            val tblLook = tblPr?.child("tblLook")
+            val bits = tblLook?.attr("val")?.toIntOrNull(16)
+            fun flag(name: String, bit: Int): Boolean = tblLook?.attr(name)?.let { it == "1" || it == "true" || it == "on" } ?: (bits != null && bits and bit != 0)
+            val firstRow = flag("firstRow", 0x20)
+            val lastRow = flag("lastRow", 0x40)
+            val firstCol = flag("firstColumn", 0x80)
+            val lastCol = flag("lastColumn", 0x100)
+            val rowBands = tblLook != null && !flag("noHBand", 0x200)
+            val colBands = tblLook != null && !flag("noVBand", 0x400)
+            val rowBand = formatting.tableStyleProperty(styleId, "tblStyleRowBandSize")?.attr("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+            val colBand = formatting.tableStyleProperty(styleId, "tblStyleColBandSize")?.attr("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
+
+            fun side(e: XmlElement?, name: String): Float? {
+                val alt = when (name) { "left" -> "start"; "right" -> "end"; else -> name }
+                return (e?.child(name) ?: e?.child(alt))?.attr("w")?.toFloatOrNull()?.div(20f)
+            }
+            val ownMargins = tblPr?.child("tblCellMar")
+            val styleMargins = formatting.tableStyleProperty(styleId, "tblCellMar")
+            fun margin(name: String, default: Float) = side(ownMargins, name) ?: side(styleMargins, name) ?: default
+            val padding = CellPadding(margin("left", 5.4f), margin("top", 0f), margin("right", 5.4f), margin("bottom", 0f))
+
+            val rowCount = rowsXml.size
+            val rows = rowsXml.mapIndexed { ri, tr ->
+                val trPr = tr.child("trPr")
+                val trH = trPr?.child("trHeight")
+                val height = trH?.attr("val")?.toFloatOrNull()?.div(20f)
+                val cells = raw[ri].map { rc ->
+                    val tcPr = rc.tc.child("tcPr")
+                    val rowSpan = when (rc.vMerge) {
+                        null -> 1
+                        "restart" -> {
+                            var n = 1
+                            while (ri + n < rowCount && raw[ri + n].any { it.col == rc.col && it.vMerge == "continue" }) n++
+                            n
+                        }
+                        else -> 0
+                    }
+                    val atTop = ri == 0
+                    val atBottom = ri + maxOf(rowSpan, 1) >= rowCount
+                    val atLeft = rc.col == 0
+                    val atRight = rc.col + rc.span >= columnCount
+                    val parts = ArrayList<String>()
+                    val headRow = firstRow && atTop
+                    val totalRow = lastRow && ri == rowCount - 1
+                    val headCol = firstCol && atLeft
+                    val totalCol = lastCol && atRight
+                    if (colBands && !headCol && !totalCol) parts += if ((rc.col - (if (firstCol) 1 else 0)) / colBand % 2 == 0) "band1Vert" else "band2Vert"
+                    if (rowBands && !headRow && !totalRow) parts += if ((ri - (if (firstRow) 1 else 0)) / rowBand % 2 == 0) "band1Horz" else "band2Horz"
+                    if (totalCol) parts += "lastCol"
+                    if (headCol) parts += "firstCol"
+                    if (totalRow) parts += "lastRow"
+                    if (headRow) parts += "firstRow"
+                    if (headRow && headCol) parts += "nwCell"
+                    if (headRow && totalCol) parts += "neCell"
+                    if (totalRow && headCol) parts += "swCell"
+                    if (totalRow && totalCol) parts += "seCell"
+                    val style = formatting.cellStyle(styleId, parts)
+
+                    // Its own lines, those of the table, those of the part of the table and at last those of the style.
+                    val own = tcPr?.child("tcBorders")
+                    val special = formatting.cellStyle(styleId, parts).tcPr.mapNotNull { it.child("tcBorders") }.asReversed()
+                    val inRow = headRow || totalRow || rowBands
+                    val inCol = headCol || totalCol || colBands
+                    fun edge(name: String, alt: String, inner: String, outer: Boolean, partEdge: Boolean): BorderLine? {
+                        (own?.child(name) ?: own?.child(alt))?.let { return line(it) }
+                        if (ownBorders.isNotEmpty()) (borders[if (outer) name else inner] ?: borders[if (outer) alt else inner])?.takeIf { it in ownBorders }?.let { return line(it) }
+                        for (b in special) (if (outer || partEdge) b.child(name) ?: b.child(alt) else b.child(inner))?.let { return line(it) }
+                        return line(if (outer) borders[name] ?: borders[alt] else borders[inner])
+                    }
+                    val shade = tcPr?.child("shd") ?: style.tcPr.asReversed().firstNotNullOfOrNull { it.child("shd") } ?: tblPr?.child("shd")
+                    val mar = tcPr?.child("tcMar")
+                    LayoutCell(
+                        col = rc.col,
+                        span = rc.span,
+                        rowSpan = rowSpan,
+                        fill = shade?.attr("fill")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L },
+                        top = edge("top", "top", "insideH", atTop, inRow),
+                        bottom = edge("bottom", "bottom", "insideH", atBottom, inRow),
+                        left = edge("left", "start", "insideV", atLeft, inCol && !inRow),
+                        right = edge("right", "end", "insideV", atRight, inCol && !inRow),
+                        vAlign = when ((tcPr?.child("vAlign") ?: style.tcPr.asReversed().firstNotNullOfOrNull { it.child("vAlign") })?.attr("val")) { "center" -> 1; "bottom" -> 2; else -> 0 },
+                        items = if (rowSpan == 0) emptyList() else { cellDepth++; items(rc.tc, style).also { cellDepth-- } },
+                        padding = if (mar == null) padding else CellPadding(
+                            side(mar, "left") ?: padding.left, side(mar, "top") ?: padding.top, side(mar, "right") ?: padding.right, side(mar, "bottom") ?: padding.bottom,
+                        ),
+                    )
+                }
+                LayoutRow(height, trH?.attr("hRule") == "exact", cells, on(trPr?.child("tblHeader")), on(trPr?.child("cantSplit")))
+            }
+            val jc = when (tblPr?.child("jc")?.attr("val")) {
+                "center" -> Alignment.CENTER
+                "right", "end" -> Alignment.END
+                else -> Alignment.START
+            }
+            // Up to Word 2010 the text of a table began at the margin and its border outside of it.
+            val outside = if (formatting.oldTables && cellDepth == 0) padding.left else 0f
+            return TableLayout(columns, rows, jc, padding.left, (side(tblPr, "tblInd") ?: 0f) - outside)
+        }
+    }
 
     private fun Paragraph.attrs() = ParaAttrs(style, list, alignment, extraXml, customStyleId, numXml, numType, source)
 
-    private fun imageBytes(embed: com.office.core.text.Embed, part: String?): ByteArray? {
-        val p = pkg ?: return null
-        val root = runCatching { XmlParser.parse(embed.xml) }.getOrNull() ?: return null
-        val relId = root.descendants("blip").firstNotNullOfOrNull { it.attr("r:embed") ?: it.attr("embed") }
-            ?: root.descendants("imagedata").firstNotNullOfOrNull { it.attr("r:id") } ?: return null
-        val rel = p.relationships(part ?: DocxReader.mainPart(p))[relId] ?: return null
-        return if (rel.external) null else p.bytes(rel.target)
-    }
-
-    // --- tables -----------------------------------------------------------------------------------
-
-    private fun line(e: XmlElement?): BorderLine? {
-        e ?: return null
-        val v = e.attr("val") ?: return null
-        if (v == "nil" || v == "none") return null
-        val width = (e.attr("sz")?.toFloatOrNull() ?: 4f) / 8f
-        val color = e.attr("color")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
-        return BorderLine(width.coerceIn(0.25f, 6f), color)
-    }
-
-    private fun table(tbl: XmlElement, part: String?): TableLayout? {
-        val tblPr = tbl.child("tblPr")
-        val styleId = tblPr?.child("tblStyle")?.attr("val")
-        // Borders: the table style, then the table's own.
-        val borders = HashMap<String, XmlElement>()
-        formatting.tableStyleProperty(styleId, "tblBorders")?.elements?.forEach { borders[it.localName] = it }
-        tblPr?.child("tblBorders")?.elements?.forEach { borders[it.localName] = it }
-        fun b(name: String, alt: String? = null) = line(borders[name] ?: alt?.let { borders[it] })
-
-        val grid = tbl.child("tblGrid")?.children("gridCol")?.map { (it.attr("w")?.toFloatOrNull() ?: 0f) / 20f }.orEmpty()
-        val rowsXml = tbl.children("tr")
-        if (rowsXml.isEmpty()) return null
-
-        // Grid positions of every cell, to resolve vertical merges.
-        class Raw(val tc: XmlElement, val col: Int, val span: Int, val vMerge: String?)
-        val raw = rowsXml.map { tr ->
-            var col = tr.path("trPr", "gridBefore")?.attr("val")?.toIntOrNull() ?: 0
-            tr.children("tc").map { tc ->
-                val span = tc.path("tcPr", "gridSpan")?.attr("val")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
-                val vm = tc.path("tcPr", "vMerge")?.let { it.attr("val") ?: "continue" }
-                Raw(tc, col, span, vm).also { col += span }
-            }
-        }
-        val columnCount = maxOf(grid.size, raw.maxOf { r -> r.lastOrNull()?.let { it.col + it.span } ?: 0 })
-        val columns = List(columnCount) { i ->
-            grid.getOrNull(i)?.takeIf { it > 0f } ?: run {
-                // No grid: take the width of a one-column cell in that position, else an even share.
-                raw.firstNotNullOfOrNull { r -> r.firstOrNull { it.col == i && it.span == 1 } }
-                    ?.tc?.path("tcPr", "tcW")?.takeIf { it.attr("type") == "dxa" }?.attr("w")?.toFloatOrNull()?.div(20f)
-                    ?: 60f
-            }
-        }
-
-        val rowCount = rowsXml.size
-        val rows = rowsXml.mapIndexed { ri, tr ->
-            val trH = tr.path("trPr", "trHeight")
-            val height = trH?.attr("val")?.toFloatOrNull()?.div(20f)
-            val cells = raw[ri].map { rc ->
-                val tcPr = rc.tc.child("tcPr")
-                val rowSpan = when (rc.vMerge) {
-                    null -> 1
-                    "restart" -> {
-                        var n = 1
-                        while (ri + n < rowCount && raw[ri + n].any { it.col == rc.col && it.vMerge == "continue" }) n++
-                        n
-                    }
-                    else -> 0
-                }
-                val cb = HashMap<String, XmlElement>()
-                tcPr?.child("tcBorders")?.elements?.forEach { cb[it.localName] = it }
-                fun side(own: String, alt: String, outer: String, outerAlt: String, inner: String, isOuter: Boolean): BorderLine? =
-                    if (cb.containsKey(own) || cb.containsKey(alt)) line(cb[own] ?: cb[alt]) else if (isOuter) b(outer, outerAlt) else b(inner)
-                val lastCol = rc.col + rc.span >= columnCount
-                LayoutCell(
-                    col = rc.col,
-                    span = rc.span,
-                    rowSpan = rowSpan,
-                    fill = tcPr?.child("shd")?.attr("fill")?.takeIf { it.length == 6 && it != "auto" }?.toLongOrNull(16)?.let { it or 0xFF000000L },
-                    top = side("top", "top", "top", "top", "insideH", ri == 0),
-                    bottom = side("bottom", "bottom", "bottom", "bottom", "insideH", ri + maxOf(rowSpan, 1) >= rowCount),
-                    left = side("start", "left", "start", "left", "insideV", rc.col == 0),
-                    right = side("end", "right", "end", "right", "insideV", lastCol),
-                    vAlign = when (tcPr?.child("vAlign")?.attr("val")) { "center" -> 1; "bottom" -> 2; else -> 0 },
-                    items = if (rowSpan == 0) emptyList() else items(rc.tc, part),
-                )
-            }
-            LayoutRow(height, trH?.attr("hRule") == "exact", cells)
-        }
-        val jc = when (tblPr?.child("jc")?.attr("val")) {
-            "center" -> Alignment.CENTER
-            "right", "end" -> Alignment.END
-            else -> Alignment.START
-        }
-        val margin = (tblPr?.path("tblCellMar", "left") ?: formatting.tableStyleProperty(styleId, "tblCellMar")?.child("left"))
-            ?.attr("w")?.toFloatOrNull()?.div(20f) ?: 5.4f
-        return TableLayout(columns, rows, jc, margin)
+    private companion object {
+        const val LINK = 0xFF0563C1L
     }
 }
