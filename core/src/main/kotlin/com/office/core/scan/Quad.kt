@@ -45,7 +45,8 @@ data class Quad(val topLeft: Pt, val topRight: Pt, val bottomRight: Pt, val bott
                 val s = if (cross > 0) 1 else -1
                 if (sign == 0) sign = s else if (s != sign) return false
             }
-            return sign != 0
+            // The other way round, the corners have changed sides and the page would be mirrored.
+            return sign > 0
         }
 
     /** Width and height of the straightened page: the longer of each pair of opposite edges. */

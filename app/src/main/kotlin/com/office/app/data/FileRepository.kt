@@ -11,6 +11,7 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import com.office.core.FileKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -256,6 +257,24 @@ class FileRepository(private val context: Context) {
 
     /** Copies [file] to [uri] piece by piece, so its size does not matter. */
     suspend fun writeFile(uri: Uri, file: File) = write(uri) { out -> file.inputStream().use { it.copyTo(out) } }
+
+    /** Copies [file] to [uri], a file the system has just made for it. When that fails or is ended, the empty file goes as well. */
+    suspend fun writeNew(uri: Uri, file: File) {
+        try {
+            writeFile(uri, file)
+        } catch (e: Throwable) {
+            dropEmpty(uri)
+            throw e
+        }
+    }
+
+    /** Deletes the file at [uri] if nothing is in it. */
+    suspend fun dropEmpty(uri: Uri) = withContext(NonCancellable + Dispatchers.IO) {
+        runCatching { if (info(uri).size == 0L && isEmpty(uri)) DocumentsContract.deleteDocument(resolver, uri) }
+        Unit
+    }
+
+    private fun isEmpty(uri: Uri): Boolean = resolver.openInputStream(uri)?.use { it.read() < 0 } == true
 
     /** Writes what [content] puts out to [uri]. It is asked again for a copy that is kept of the file. */
     suspend fun write(uri: Uri, content: (OutputStream) -> Unit) {

@@ -900,6 +900,7 @@
     <string name="ocr_too_long">O texto é longo demais para copiar. Compartilhe-o ou salve-o como arquivo.</string>
     <string name="tool_too_large">Este arquivo é grande demais para a memória deste celular.</string>
     <string name="tool_page_count">Páginas: %1$d</string>
+    <string name="scan_page_deleted">Página excluída</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

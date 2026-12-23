@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
-import android.provider.DocumentsContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContract
@@ -361,15 +360,7 @@ fun ToolScreen(
     }
     val saveFile = rememberLauncherForActivityResult(SaveAs()) { target ->
         if (target == null) notSaved() else save { out ->
-            try {
-                container.files.writeFile(target, out.files[0])
-            } catch (e: Exception) {
-                // The system has made a file for it already; an empty one is of no use.
-                if (runCatching { container.files.info(target).size }.getOrNull() == 0L) {
-                    withContext(Dispatchers.IO) { runCatching { DocumentsContract.deleteDocument(context.contentResolver, target) } }
-                }
-                throw e
-            }
+            container.files.writeNew(target, out.files[0])
             val name = runCatching { container.files.info(target).name }.getOrDefault(out.files[0].name)
             Phase.Saved(target, out.mime, out.note ?: context.getString(R.string.tool_saved_to, name), phase as? Phase.Text)
         }

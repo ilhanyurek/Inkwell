@@ -900,6 +900,7 @@
     <string name="tool_file_unreadable">Не удалось прочитать %1$s.</string>
     <string name="ocr_too_long">Текст слишком длинный для копирования. Поделитесь им или сохраните в файл.</string>
     <string name="tool_too_large">Этот файл слишком велик для памяти этого телефона.</string>
+    <string name="scan_page_deleted">Страница удалена</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

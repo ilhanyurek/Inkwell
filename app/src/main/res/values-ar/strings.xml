@@ -900,6 +900,7 @@
     <string name="tool_file_unreadable">تعذّرت قراءة %1$s.</string>
     <string name="ocr_too_long">النص أطول من أن يُنسخ. شاركه أو احفظه كملف.</string>
     <string name="tool_too_large">هذا الملف أكبر من ذاكرة هذا الهاتف.</string>
+    <string name="scan_page_deleted">حُذفت الصفحة</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

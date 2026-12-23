@@ -135,6 +135,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -284,6 +285,12 @@ fun PdfViewerScreen(
         ).also { it.changeRate(container.reading.readingRate) }
     }
     DisposableEffect(Unit) { onDispose { readAloud.shutdown() } }
+    // The screen stays on while the pages are read out, so that the eyes can follow.
+    val screen = LocalView.current
+    DisposableEffect(readAloud.speaking) {
+        screen.keepScreenOn = readAloud.speaking
+        onDispose { screen.keepScreenOn = false }
+    }
     // Keep the sentence being read in view.
     LaunchedEffect(readAloud.current?.page) {
         val page = readAloud.current?.page ?: return@LaunchedEffect

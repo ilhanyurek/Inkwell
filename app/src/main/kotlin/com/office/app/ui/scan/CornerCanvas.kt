@@ -7,6 +7,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.magnifier
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -75,22 +76,29 @@ internal fun CornerCanvas(photo: Bitmap, photoWidth: Int, photoHeight: Int, quad
     val change by rememberUpdatedState(onChange)
     var active by remember { mutableIntStateOf(-1) }
     var touch by remember { mutableStateOf(Offset.Unspecified) }
+    // Where the finger went down and how the outline was then: a corner that was held at the photo's edge meets the finger again.
+    var from by remember { mutableStateOf(Offset.Unspecified) }
+    var before by remember { mutableStateOf(quad) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val cw = constraints.maxWidth.toFloat()
         val ch = constraints.maxHeight.toFloat()
-        val f = minOf(cw / photoWidth, ch / photoHeight)
+        // Around the photo there is room to take hold of a corner that lies on its edge.
+        val f = with(density) { minOf((cw - 44.dp.toPx()) / photoWidth, (ch - 28.dp.toPx()) / photoHeight) }.coerceAtLeast(0.001f)
         val ox = (cw - photoWidth * f) / 2
         val oy = (ch - photoHeight * f) / 2
         fun screen(p: Pt) = Offset(ox + p.x * f, oy + p.y * f)
         val grab = with(density) { 40.dp.toPx() }
         val lift = with(density) { 90.dp.toPx() }
+        val ends = with(density) { 28.dp.toPx() }
         Canvas(
-            Modifier
-                .fillMaxSize()
+            // A corner near the side of the screen is dragged, not taken for the gesture that goes back.
+            handles(quad).fold(Modifier.fillMaxSize()) { m, h -> m.systemGestureExclusion { screen(h).let { Rect(it.x - grab, it.y - ends, it.x + grab, it.y + ends) } } }
                 .testTag("scan_corner_canvas")
                 .magnifier(
-                    sourceCenter = { touch },
-                    magnifierCenter = { if (touch.isSpecified) touch - Offset(0f, lift) else Offset.Unspecified },
+                    // What is under the corner, which may be beside the finger.
+                    sourceCenter = { if (touch.isSpecified && active >= 0) screen(handles(latest)[active]) else Offset.Unspecified },
+                    // Above the finger, or below it when there is no room.
+                    magnifierCenter = { if (touch.isSpecified) touch + Offset(0f, if (touch.y > lift * 1.4f) -lift else lift) else Offset.Unspecified },
                     zoom = 2.5f,
                     size = DpSize(110.dp, 110.dp),
                     cornerRadius = 55.dp,
@@ -101,14 +109,16 @@ internal fun CornerCanvas(photo: Bitmap, photoWidth: Int, photoHeight: Int, quad
                             val near = handles(latest).map { screen(it) }.withIndex().minByOrNull { (_, h) -> (h - pos).getDistance() }
                             active = if (near != null && (near.value - pos).getDistance() <= grab) near.index else -1
                             touch = if (active >= 0) pos else Offset.Unspecified
+                            from = pos
+                            before = latest
                         },
                         onDragEnd = { active = -1; touch = Offset.Unspecified },
                         onDragCancel = { active = -1; touch = Offset.Unspecified },
-                        onDrag = { event, delta ->
+                        onDrag = { event, _ ->
                             if (active < 0) return@detectDragGestures
                             event.consume()
                             touch = event.position
-                            change(moveHandle(latest, active, delta.x / f, delta.y / f, photoWidth, photoHeight))
+                            change(moveHandle(before, active, (touch.x - from.x) / f, (touch.y - from.y) / f, photoWidth, photoHeight))
                         },
                     )
                 },

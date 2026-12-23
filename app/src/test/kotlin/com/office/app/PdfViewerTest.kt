@@ -353,4 +353,34 @@ class PdfViewerTest {
             until { there("pdf_page_$page") }
         }
     }
+
+    @Test
+    fun aSignatureIsDrawnFromTheFirstTouchAndPutOnThePage() {
+        File(app.filesDir, "signatures").deleteRecursively()
+        open()
+        rule.onNodeWithTag("pdf_annotate").performClick()
+        wait("pdf_mark_sign")
+        rule.onNodeWithTag("pdf_mark_sign").performClick()
+        rule.onNodeWithTag("pdf_page_0").performTouchInput { click(at(0, 200f, 200f)) }
+        wait("signature_pad")
+        // A dot, then a long line; the hand does not have to move before it counts.
+        rule.onNodeWithTag("signature_pad").performTouchInput {
+            click(androidx.compose.ui.geometry.Offset(width * 0.2f, height * 0.3f))
+            down(androidx.compose.ui.geometry.Offset(width * 0.1f, height * 0.7f))
+            repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(width * 0.03f, if (it % 2 == 0) -8f else 8f)) }
+            up()
+        }
+        rule.onNodeWithTag("signature_ok").performClick()
+        wait("pdf_placement")
+        val kept = File(app.filesDir, "signatures").listFiles()!!.single()
+        val picture = android.graphics.BitmapFactory.decodeFile(kept.path)
+        val pad = 400f - 2 * (16f + 16f)
+        // From the start of the line to its end: 60% of the pad, and as high as from the dot to the line.
+        assertEquals(pad * 0.6f, picture.width / 4f, 12f)
+        assertTrue("${picture.width} x ${picture.height}", picture.height / 4f in 60f..90f)
+        assertEquals("nothing behind it", 0, picture.getPixel(picture.width / 2, 2) ushr 24)
+        rule.onNodeWithTag("pdf_placement_apply").performClick()
+        until { !there("pdf_placement") }
+        changed()
+    }
 }

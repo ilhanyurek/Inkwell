@@ -11,7 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -71,7 +72,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -112,7 +112,11 @@ import com.office.app.ui.design.SwitchRow
 import com.office.app.ui.design.ButtonShape
 import com.office.core.scan.Quad
 import com.office.core.scan.ScanFilter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -148,10 +152,10 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
     val session = vm.session
     val scanner = remember { Flavor.systemScanner(context) }
     var ownFlow by rememberSaveable { mutableStateOf(scanner == null) }
-    var busy by remember { mutableStateOf<String?>(null) }
     var askDiscard by remember { mutableStateOf(false) }
     var showSave by remember { mutableStateOf(false) }
-    var insertAt by rememberSaveable { mutableIntStateOf(-1) }
+    // The page that a new photo is being taken for.
+    var retaking by rememberSaveable { mutableStateOf<Long?>(null) }
     val settings by remember { container.settings.settings }.collectAsState(initial = null)
     val working = stringResource(R.string.tool_working)
 
@@ -163,25 +167,25 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         val path = cameraPath
         cameraUri = null
         cameraPath = null
-        val at = insertAt
-        insertAt = -1
-        if (!ok || uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            busy = working
-            val page = session.add(uri, detect = true, filter = ScanFilter.AUTO, at = at)
+        val old = session.page(retaking)
+        retaking = null
+        if (!ok || uri == null) {
             path?.let { File(it).delete() }
-            busy = null
+            return@rememberLauncherForActivityResult
+        }
+        vm.run(working) {
+            val page = session.add(uri, detect = true, filter = old?.filter ?: ScanFilter.AUTO, replacing = old?.id)
+            path?.let { File(it).delete() }
             if (page == null) toast(context, context.getString(R.string.scan_image_failed)) else session.editing = page.id
         }
     }
 
-    fun takePhoto(at: Int = -1) {
-        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val f = File(dir, "scan_${System.currentTimeMillis()}.jpg")
+    fun takePhoto(insteadOf: Long? = null) {
+        val f = File(container.files.exportsDir(), "scan_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", f)
         cameraUri = uri
         cameraPath = f.path
-        insertAt = at
+        retaking = insteadOf
         runCatching { camera.launch(uri) }.onFailure {
             cameraUri = null
             cameraPath = null
@@ -189,20 +193,22 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         }
     }
 
-    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        scope.launch {
-            busy = working
-            var first = -1
-            var failed = 0
-            for (u in uris) {
-                val page = session.add(u, detect = true, filter = ScanFilter.AUTO)
-                if (page == null) failed++ else if (first < 0) first = session.pages.indexOf(page)
+    fun addAll(uris: List<Uri>, detect: Boolean, filter: ScanFilter) = vm.run(working) {
+        val first = session.pages.size
+        var failed = 0
+        try {
+            for ((i, u) in uris.withIndex()) {
+                if (uris.size > 1) vm.busy = context.getString(R.string.scan_page_of, i + 1, uris.size)
+                if (session.add(u, detect, filter) == null) failed++
             }
-            busy = null
-            if (first >= 0) session.current = first
-            if (failed > 0) toast(context, context.getString(R.string.scan_image_failed))
+        } finally {
+            if (session.pages.size > first) session.current = first
         }
+        if (failed > 0) toast(context, context.getString(R.string.scan_image_failed))
+    }
+
+    val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) addAll(uris, detect = true, filter = ScanFilter.AUTO)
     }
 
     fun importImages() {
@@ -217,13 +223,7 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
             if (session.pages.isEmpty()) onBack()
             return@rememberLauncherForActivityResult
         }
-        scope.launch {
-            busy = working
-            val first = session.pages.size
-            for (u in uris) session.add(u, detect = false, filter = ScanFilter.ORIGINAL)
-            busy = null
-            if (session.pages.size > first) session.current = first
-        }
+        addAll(uris, detect = false, filter = ScanFilter.ORIGINAL)
     }
 
     fun startSystemScanner() {
@@ -244,34 +244,40 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         }
     }
 
-    // Navigates and shows messages at the end, so it keeps to the main thread after each background step.
-    suspend fun save(target: Uri) = withContext(Dispatchers.Main.immediate) {
-        val withText = settings?.scanSearchable ?: true
-        busy = context.getString(R.string.scan_saving)
-        val tmp = File(context.cacheDir, "exports/scan-${System.currentTimeMillis()}.pdf").apply { parentFile?.mkdirs() }
-        val recognizer = if (withText) Flavor.textRecognizer(context) else null
-        val written = runCatching {
-            try {
-                session.writePdf(tmp, recognizer) { page, of -> if (recognizer != null) busy = context.getString(R.string.ocr_progress, page, of) }
+    fun save(target: Uri) = vm.run(context.getString(R.string.scan_saving)) {
+        val tmp = File(container.files.exportsDir(), "scan-${System.currentTimeMillis()}.pdf")
+        val recognizer = if (container.settings.settings.first().scanSearchable) Flavor.textRecognizer(context) else null
+        try {
+            val problem = try {
+                session.writePdf(tmp, recognizer) { page, of ->
+                    val text = if (recognizer != null) R.string.ocr_progress else R.string.scan_page_of
+                    withContext(Dispatchers.Main.immediate) { vm.busy = context.getString(text, page, of) }
+                }
             } finally {
                 runCatching { recognizer?.close() }
             }
-        }
-        val problem = written.getOrNull()
-        val copied = written.isSuccess && runCatching { container.files.writeBytes(target, withContext(Dispatchers.IO) { tmp.readBytes() }) }.isSuccess
-        tmp.delete()
-        busy = null
-        if (!copied) {
+            // From here on it is quick, and a file that is half there is of no use.
+            withContext(NonCancellable) {
+                container.files.writeNew(target, tmp)
+                problem?.let { toast(context, context.getString(R.string.scan_saved_without_text, ocrErrorText(context, it))) }
+                session.clear()
+                vm.saved = target
+            }
+        } catch (e: Throwable) {
+            // The system has made a file for it already.
+            container.files.dropEmpty(target)
+            if (e is CancellationException) throw e
             toast(context, context.getString(R.string.error_save_failed))
-            return@withContext
+        } finally {
+            tmp.delete()
         }
-        problem?.let { toast(context, context.getString(R.string.scan_saved_without_text, ocrErrorText(context, it))) }
-        session.clear()
-        onOpen(target)
+    }
+    LaunchedEffect(vm.saved) {
+        vm.saved?.let { vm.saved = null; onOpen(it) }
     }
 
     val createPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
-        if (target != null) scope.launch { save(target) }
+        if (target != null) save(target)
     }
 
     fun requestSave() {
@@ -297,11 +303,7 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
                 session.editing = null
                 session.current = session.pages.indexOfFirst { it.id == editing.id }.coerceAtLeast(0)
             },
-            onRetake = {
-                val at = session.pages.indexOfFirst { it.id == editing.id }
-                session.remove(editing.id)
-                takePhoto(at)
-            },
+            onRetake = { takePhoto(insteadOf = editing.id) },
         )
         session.pages.isEmpty() -> ScanStart(
             ownFlow = ownFlow,
@@ -345,12 +347,31 @@ fun ScanScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Uri) -> Uni
         )
     }
 
-    busy?.let { BusyOverlay(it) }
+    // A page that was deleted by mistake can be brought back for a moment.
+    session.deleted?.let { gone ->
+        LaunchedEffect(gone) { delay(6000); session.forget() }
+        Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.TopCenter) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                shadowElevation = 6.dp,
+            ) {
+                Row(Modifier.padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.scan_page_deleted), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = session::restore, modifier = Modifier.testTag("scan_undo")) { Text(stringResource(R.string.action_undo)) }
+                }
+            }
+        }
+    }
+
+    vm.busy?.let { BusyOverlay(it, vm::stop) }
 }
 
 /** Shown while photos are read or the PDF is written; blocks touches and Back. */
 @Composable
-private fun BusyOverlay(text: String) {
+private fun BusyOverlay(text: String, onStop: () -> Unit) {
     BackHandler {}
     Box(
         Modifier
@@ -361,10 +382,13 @@ private fun BusyOverlay(text: String) {
         contentAlignment = Alignment.Center,
     ) {
         Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface) {
-            Row(Modifier.padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
-                Spacer(Modifier.size(16.dp))
-                Text(text, style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.padding(start = 22.dp, end = 10.dp, top = 18.dp, bottom = 6.dp)) {
+                Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+                    Spacer(Modifier.size(16.dp))
+                    Text(text, style = MaterialTheme.typography.bodyLarge)
+                }
+                TextButton(onClick = onStop, modifier = Modifier.align(Alignment.End).testTag("scan_stop")) { Text(stringResource(R.string.action_cancel)) }
             }
         }
     }
@@ -645,7 +669,7 @@ private fun CornerEditor(
         modifier = Modifier.testTag("scan_corners"),
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val bmp = photo
                 if (bmp == null) {
                     CircularProgressIndicator()

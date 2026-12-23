@@ -102,6 +102,7 @@ class ScanTest {
         assertEquals(Pt(50f, 0f), r.topRight)
         val bow = Quad(Pt(0f, 0f), Pt(10f, 10f), Pt(10f, 0f), Pt(0f, 10f))
         assertTrue(!bow.isConvex)
+        assertTrue("a mirrored page", !Quad(Pt(10f, 0f), Pt(0f, 0f), Pt(0f, 10f), Pt(10f, 10f)).isConvex)
     }
 
     @Test
@@ -126,6 +127,49 @@ class ScanTest {
         assertTrue("text ${lum(200, 105)}", lum(200, 105) < 90)
         val red = out[207 * w + 320]
         assertTrue("red stays red", ((red shr 16) and 0xFF) > 150 && ((red shr 8) and 0xFF) < 90)
+    }
+
+    private fun rgb(r: Int, g: Int, b: Int) = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+
+    /** An invoice under a warm lamp: a dark blue heading with white letters, black text, a red line and a grey photo. */
+    private fun invoice(w: Int, h: Int, shade: (x: Int, y: Int) -> Double) = IntArray(w * h) { i ->
+        val x = i % w
+        val y = i / w
+        val s = shade(x, y)
+        fun lit(r: Int, g: Int, b: Int) = rgb((r * s).toInt(), (g * s * 0.9).toInt(), (b * s * 0.72).toInt())
+        when {
+            y in 40..180 && x in 0 until w -> if (y in 90..120 && x in 60..400 && x % 24 < 10) lit(250, 250, 250) else lit(24, 48, 120)
+            y in 300..316 && x in 60..700 && x % 20 < 9 -> lit(30, 30, 30)
+            y in 400..408 && x in 60..700 -> lit(210, 30, 30)
+            y in 600..900 && x in 100..500 -> lit(70, 70, 70)
+            else -> lit(250, 250, 250)
+        }
+    }
+
+    @Test
+    fun warmLightIsTakenOutAndDarkAreasStayDark() {
+        val w = 800
+        val h = 1100
+        for ((name, shade) in listOf<Pair<String, (Int, Int) -> Double>>("even" to { _, _ -> 1.0 }, "shadow" to { x, _ -> 1.0 - 0.45 * x / w })) {
+            val out = ImageFilters.enhance(invoice(w, h, shade), w, h)
+            fun at(x: Int, y: Int) = out[y * w + x]
+            fun red(c: Int) = (c shr 16) and 0xFF
+            fun green(c: Int) = (c shr 8) and 0xFF
+            fun blue(c: Int) = c and 0xFF
+            for ((x, y) in listOf(20 to 20, 780 to 500, 400 to 350, 60 to 1080, 700 to 750)) assertEquals("$name: paper at $x, $y", rgb(255, 255, 255), at(x, y))
+            for (x in listOf(30, 500, 780)) at(x, 60).let { assertTrue("$name: heading at $x is ${red(it)}, ${green(it)}, ${blue(it)}", red(it) < 70 && green(it) < 90 && blue(it) in 70..190) }
+            assertTrue("$name: letters in the heading", ImageFilters.luminance(at(76, 100)) > 235)
+            assertTrue("$name: text", ImageFilters.luminance(at(62, 308)) < 70)
+            at(300, 404).let { assertTrue("$name: red line is ${red(it)}, ${green(it)}, ${blue(it)}", red(it) > 170 && green(it) < 70 && blue(it) < 70) }
+            assertTrue("$name: photo ${ImageFilters.luminance(at(300, 750))}", ImageFilters.luminance(at(300, 750)) < 120)
+
+            val bw = ImageFilters.blackWhite(invoice(w, h, shade), w, h)
+            fun black(x: Int, y: Int) = bw[y * w + x] != -1
+            assertTrue("$name: heading is black", black(30, 60) && black(500, 60) && black(780, 160))
+            assertTrue("$name: its letters are white", !black(76, 100))
+            assertTrue("$name: text and photo are black", black(62, 308) && black(300, 750))
+            assertTrue("$name: paper is white", listOf(20 to 20, 780 to 500, 400 to 350, 60 to 1080).none { (x, y) -> black(x, y) })
+        }
     }
 
     @Test

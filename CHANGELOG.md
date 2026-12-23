@@ -63,6 +63,11 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Compressing a PDF leaves pictures with transparency or print colours as they are. Photos and scans keep their full colours when they become a PDF, and photos come out of one unchanged
 - Comparing two PDFs also works for long documents and shows the places that differ
 - Text of pages that lie on their side is found, copied and converted in whole words
+- Scans: the paper turns white under any lamp, coloured headings and pictures keep their colours, and corners at the edge of a photo are easy to move
+- Taking a photo of a scanned page again replaces the page only when there is a new photo, a page deleted by mistake can be brought back, and saving can be cancelled
+- A scan in progress is no longer lost when the phone runs low on storage
+- The signature pad follows the finger or pen from the first touch, with smooth lines, dots and palm rejection
+- Read aloud speaks each text in its own language, waits during calls and pauses when the headphones are pulled out
 - Several files shared to Inkwell at once are all opened
 - Pinned files stay in the recent list however many files you open after them
 - The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher

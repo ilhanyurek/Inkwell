@@ -63,7 +63,8 @@ class TesseractRecognizer(private val context: Context) : TextRecognizer {
 
     private fun start(): TessBaseAPI {
         val dir = runCatching { modelsDir() }.getOrElse { throw OcrUnavailableException(OcrUnavailableException.Reason.ENGINE, it) }
-        val tess = TessBaseAPI()
+        // A phone the engine was not built for has no library to load.
+        val tess = try { TessBaseAPI() } catch (e: LinkageError) { throw OcrUnavailableException(OcrUnavailableException.Reason.ENGINE, e) }
         val ok = runCatching { tess.init(dir.path, languages(), TessBaseAPI.OEM_LSTM_ONLY) }.getOrDefault(false)
         if (!ok) {
             runCatching { tess.recycle() }

@@ -900,6 +900,7 @@
     <string name="tool_file_unreadable">%1$s نہیں پڑھی جا سکی۔</string>
     <string name="ocr_too_long">متن کاپی کرنے کے لیے بہت لمبا ہے۔ اسے شیئر کریں یا فائل کے طور پر محفوظ کریں۔</string>
     <string name="tool_too_large">یہ فائل اس فون کی میموری کے لیے بہت بڑی ہے۔</string>
+    <string name="scan_page_deleted">صفحہ حذف کر دیا گیا</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

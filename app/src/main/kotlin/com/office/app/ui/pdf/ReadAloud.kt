@@ -1,17 +1,28 @@
 package com.office.app.ui.pdf
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.ColorMatrix
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import com.office.core.util.LanguageGuess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** One sentence of a page: the words it covers on the page, and the text to say. */
 data class Sentence(val page: Int, val words: List<PdfWord>, val text: String)
@@ -32,7 +43,8 @@ object Sentences {
             run += w
             val next = words.getOrNull(i + 1)
             val lineEnds = next == null || next.line != w.line
-            if (END.containsMatchIn(w.text) || run.size >= 60 && lineEnds) close()
+            // Languages without spaces have a whole line as one word.
+            if (END.containsMatchIn(w.text) || lineEnds && (run.size >= 60 || run.sumOf { it.text.length } >= 400)) close()
         }
         close()
         return out
@@ -79,8 +91,9 @@ enum class PageColor {
 }
 
 /**
- * Reads pages aloud with the phone's text-to-speech engine, one sentence after another, from page to page.
- * [current] is the sentence being said, so the screen can follow along.
+ * Reads pages aloud with the phone's text-to-speech engine, one sentence after another, from page to page, each in the
+ * voice of its language if the phone has one. [current] is the sentence being said, so the screen can follow along.
+ * Reading makes way for a call or for what another app plays, and pauses when the headphones are pulled out.
  */
 class ReadAloud(
     context: Context,
@@ -112,12 +125,62 @@ class ReadAloud(
     private var generation = 0
     private var pendingStart: (() -> Unit)? = null
 
+    /** The voice the user has chosen in the phone's settings, and the language set in place of it. */
+    private var usual: Voice? = null
+    private var language: String? = null
+
+    private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+    private val audio = app.getSystemService(AudioManager::class.java)
+    private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+        .setAudioAttributes(sound)
+        .setWillPauseWhenDucked(true)
+        .setOnAudioFocusChangeListener({ onFocus(it) }, main)
+        .build()
+    private var listening = false
+    /** Paused only for as long as something else is heard. */
+    private var interrupted = false
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = pause()
+    }
+
+    private fun onFocus(change: Int) {
+        when (change) {
+            AudioManager.AUDIOFOCUS_GAIN -> if (interrupted) resume()
+            AudioManager.AUDIOFOCUS_LOSS -> pause()
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> if (speaking) { hush(); interrupted = true }
+        }
+    }
+
+    /** Asks to be the one that is heard; false while there is a call. */
+    private fun listen(): Boolean {
+        if (listening && !interrupted) return true
+        if (audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        interrupted = false
+        if (listening) return true
+        ContextCompat.registerReceiver(app, unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED)
+        listening = true
+        return true
+    }
+
+    private fun leave() {
+        interrupted = false
+        if (!listening) return
+        listening = false
+        audio.abandonAudioFocusRequest(focus)
+        app.unregisterReceiver(unplugged)
+    }
+
     fun start(fromPage: Int) {
         active = true
         withEngine { load(fromPage, 0) }
     }
 
     fun pause() {
+        hush()
+        leave()
+    }
+
+    private fun hush() {
         generation++
         tts?.stop()
         speaking = false
@@ -139,10 +202,8 @@ class ReadAloud(
     }
 
     fun stop() {
-        generation++
-        tts?.stop()
+        pause()
         active = false
-        speaking = false
         current = null
         sentences = emptyList()
     }
@@ -178,6 +239,9 @@ class ReadAloud(
                     return@post
                 }
                 ready = true
+                language = null
+                usual = runCatching { tts?.defaultVoice }.getOrNull()
+                tts?.setAudioAttributes(sound)
                 tts?.setSpeechRate(rate)
                 tts?.setOnUtteranceProgressListener(listener)
                 pendingStart?.invoke()
@@ -217,17 +281,45 @@ class ReadAloud(
         }
     }
 
-    private fun speakFrom(at: Int) {
+    private fun speakFrom(at: Int, again: Boolean = false) {
         val engine = tts ?: return
         val gen = ++generation
         engine.stop()
         index = at
         current = sentences.getOrNull(at)
+        if (!listen()) { speaking = false; return }
         speaking = true
+        val ofPage = LanguageGuess.of(sentences.joinToString(" ") { it.text })
+        val most = TextToSpeech.getMaxSpeechInputLength()
         for (i in at until sentences.size) {
-            engine.speak(sentences[i].text, if (i == at) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "$gen:$page:$i")
+            val text = sentences[i].text
+            speakIn(engine, LanguageGuess.of(text) ?: ofPage)
+            val said = engine.speak(text.take(most), if (i == at) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "$gen:$page:$i")
+            if (said == TextToSpeech.SUCCESS) continue
+            // The engine is gone, for example because it was updated: once more with a new one.
+            engine.shutdown()
+            tts = null
+            ready = false
+            speaking = false
+            if (!again) withEngine { speakFrom(i, again = true) }
+            return
         }
     }
+
+    /** Sentences from now on are said in the voice for [code], or in the usual one when it speaks that or there is none. */
+    private fun speakIn(engine: TextToSpeech, code: String?) {
+        val own = usual?.locale
+        val wanted = code?.takeUnless { own != null && (own.language == it || same(own, Locale(it))) }
+        if (wanted == language) return
+        // The way it is spoken where the user lives, if that is known.
+        val phone = LocaleListCompat.getDefault()
+        val here = wanted?.let { w -> (0 until phone.size()).mapNotNull { phone[it] }.firstOrNull { it.language == w } ?: Locale(w) }
+        val there = here != null && runCatching { engine.isLanguageAvailable(here) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
+        if (there) engine.language = here else if (language != null) usual?.let { engine.voice = it } ?: run { engine.language = Locale.getDefault() }
+        language = if (there) wanted else null
+    }
+
+    private fun same(a: Locale, b: Locale) = runCatching { a.isO3Language == b.isO3Language }.getOrDefault(false)
 
     private val listener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) {

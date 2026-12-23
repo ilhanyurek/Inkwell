@@ -900,6 +900,7 @@
     <string name="tool_file_unreadable">%1$s చదవడం సాధ్యపడలేదు.</string>
     <string name="ocr_too_long">వచనం కాపీ చేయడానికి చాలా పొడవుగా ఉంది. షేర్ చేయండి లేదా ఫైల్‌గా సేవ్ చేయండి.</string>
     <string name="tool_too_large">ఈ ఫైల్ ఈ ఫోన్ మెమరీకి చాలా పెద్దది.</string>
+    <string name="scan_page_deleted">పేజీ తొలగించబడింది</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

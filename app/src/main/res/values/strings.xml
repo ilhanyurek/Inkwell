@@ -939,4 +939,5 @@
     <string name="tool_file_unreadable">%1$s could not be read.</string>
     <string name="ocr_too_long">The text is too long to copy. Share it or save it as a file.</string>
     <string name="tool_too_large">This file is too large for the memory of this phone.</string>
+    <string name="scan_page_deleted">Page deleted</string>
 </resources>
