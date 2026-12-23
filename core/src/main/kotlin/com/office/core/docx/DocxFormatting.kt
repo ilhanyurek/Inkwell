@@ -394,6 +394,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             caps = on(props["caps"]) == true,
             smallCaps = on(props["smallCaps"]) == true,
             language = props["lang"]?.attr("val"),
+            spacingPt = props["spacing"]?.attr("val")?.toFloatOrNull()?.div(20f)?.takeIf { it in -20f..100f } ?: 0f,
         )
     }
 

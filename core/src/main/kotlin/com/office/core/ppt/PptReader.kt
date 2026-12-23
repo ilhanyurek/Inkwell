@@ -1,5 +1,7 @@
 package com.office.core.ppt
 
+import com.office.core.drawing.Fill
+import com.office.core.drawing.ShapeLook
 import com.office.core.ole.Bin
 import com.office.core.ole.Cfb
 import com.office.core.pptx.Frame
@@ -8,6 +10,8 @@ import com.office.core.pptx.Slide
 import com.office.core.pptx.SlideParagraph
 import com.office.core.pptx.SlideRun
 import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
+import com.office.core.pptx.listLook
 import com.office.core.text.Alignment
 
 /**
@@ -420,7 +424,8 @@ object PptReader {
                 }
                 if (runs.isEmpty()) runs += SlideRun("", sizePt = masterCf.size ?: defaultSize(block.type, level))
                 val bodyLike = block.type in setOf(1, 7, 8)
-                out += SlideParagraph(runs, level, (pf.bullet ?: bodyLike) && line.isNotBlank(), pf.alignment ?: Alignment.START)
+                val marked = (pf.bullet ?: bodyLike) && line.isNotBlank()
+                out += SlideParagraph(runs, level, if (marked) runs[0].copy(text = "•", underline = false) else null, pf.alignment ?: Alignment.START, listLook(level, marked))
                 start = end + 1
             }
             return out
@@ -530,14 +535,14 @@ object PptReader {
             val shapeType = fsp.instance
             val result: SlideShape? = when {
                 paragraphs.any { p -> p.runs.any { it.text.isNotBlank() } } -> SlideShape.TextBox(
-                    frame, paragraphs, fill,
+                    frame, paragraphs, ShapeLook(fill = fill?.let { Fill.Solid(it) }),
                     isTitle = textType == 0 || textType == 6 || placeholder in setOf(0x0D, 0x0F, 0x11, 0x01, 0x03),
-                    verticalCenter = textType == 0 || textType == 6,
+                    place = TextPlace(anchor = if (textType == 0 || textType == 6) 1 else 0, shrinks = true),
                 )
                 pib != null && (shapeType == 75 || props[0x0104] != null) -> blips.getOrNull(pib - 1)?.let { (bytes, path) ->
                     SlideShape.Picture(frame, bytes, path)
                 }
-                fill != null -> SlideShape.Rect(frame, fill)
+                fill != null -> SlideShape.Figure(frame, ShapeLook(fill = Fill.Solid(fill)))
                 else -> null
             }
             return Shape(frame, result, placeholder, textType, paragraphs, null)
@@ -602,7 +607,7 @@ object PptReader {
                     .joinToString("\n") { s -> s.text.joinToString("\n") { p -> p.runs.joinToString("") { it.text } } }
             }.orEmpty()
             val all = shapes.mapNotNull { it.shape } + own.mapNotNull { it.shape }
-            return Slide(all, background, note.trim(), "ppt/slides/slide${index + 1}.xml")
+            return Slide(all, Fill.Solid(background), note.trim(), "ppt/slides/slide${index + 1}.xml")
         }
 
         /** Without a usable persist directory: every slide container in stream order, text only. */
@@ -614,7 +619,7 @@ object PptReader {
                 if (r.type == SLIDE) runCatching {
                     val list = ArrayList<Shape>()
                     drawingShapes(r, Ctx(DEFAULT_SCHEME, emptyList(), skipPlaceholders = false), list)
-                    slides += Slide(list.mapNotNull { it.shape }, DEFAULT_SCHEME[0], "", "ppt/slides/slide${slides.size + 1}.xml")
+                    slides += Slide(list.mapNotNull { it.shape }, Fill.Solid(DEFAULT_SCHEME[0]), "", "ppt/slides/slide${slides.size + 1}.xml")
                 }
                 p = r.end
             }

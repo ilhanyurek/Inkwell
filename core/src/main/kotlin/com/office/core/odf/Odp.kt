@@ -1,11 +1,15 @@
 package com.office.core.odf
 
+import com.office.core.drawing.Fill
+import com.office.core.drawing.ShapeLook
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
 import com.office.core.pptx.SlideParagraph
 import com.office.core.pptx.SlideRun
 import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
+import com.office.core.pptx.listLook
 import com.office.core.text.Alignment
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlText
@@ -46,7 +50,7 @@ object OdpReader {
                 ?.joinToString("\n") { f -> f.descendants("p").joinToString("\n") { it.text() } }.orEmpty().trim()
             val bg = page.attr("draw:style-name")?.let { pageBackgrounds[it] }
                 ?: master?.attr("draw:style-name")?.let { pageBackgrounds[it] }
-            Slide(shapes, bg, notes, path = "page${i + 1}")
+            Slide(shapes, bg?.let { Fill.Solid(it) }, notes, path = "page${i + 1}")
         }
         return Presentation(width, height, slides)
     }
@@ -87,7 +91,7 @@ object OdpReader {
                         box != null -> {
                             val paragraphs = paragraphs(box, styles, el.attr("presentation:style-name") ?: el.attr("draw:style-name"), cls)
                             if (paragraphs.any { it.text.isNotBlank() }) {
-                                out += SlideShape.TextBox(f, paragraphs, isTitle = cls == "title", verticalCenter = cls == "title" || cls == "subtitle")
+                                out += SlideShape.TextBox(f, paragraphs, isTitle = cls == "title", place = TextPlace(anchor = if (cls == "title" || cls == "subtitle") 1 else 0, shrinks = true))
                             }
                         }
                         el.child("table") != null -> {
@@ -101,8 +105,9 @@ object OdpReader {
                     val graphic = el.attr("draw:style-name")
                     val fill = graphicFill(container, styles, graphic, backgrounds)
                     val paragraphs = paragraphs(el, styles, graphic, null)
-                    if (paragraphs.any { it.text.isNotBlank() }) out += SlideShape.TextBox(f, paragraphs, fill = fill, verticalCenter = true)
-                    else if (fill != null) out += SlideShape.Rect(f, fill)
+                    val look = ShapeLook(fill = fill?.let { Fill.Solid(it) })
+                    if (paragraphs.any { it.text.isNotBlank() }) out += SlideShape.TextBox(f, paragraphs, look, place = TextPlace(anchor = 1))
+                    else if (fill != null) out += SlideShape.Figure(f, look)
                 }
                 "g" -> collect(el, pkg, styles, backgrounds, out, masterPage)
             }
@@ -156,13 +161,13 @@ object OdpReader {
                         "span", "a" -> walk(n, n.attr("text:style-name") ?: span)
                         "s" -> runs += SlideRun(" ".repeat((n.attr("text:c")?.toIntOrNull() ?: 1).coerceIn(1, 100)), sizePt = size)
                         "tab" -> runs += SlideRun("\t", sizePt = size)
-                        "line-break" -> runs += SlideRun(" ", sizePt = size)
+                        "line-break" -> runs += SlideRun("\n", sizePt = size)
                         else -> walk(n, span)
                     }
                 }
             }
         }
         walk(p, null)
-        return SlideParagraph(runs, level = level, bullet = bullet, alignment = ps?.align ?: Alignment.START)
+        return SlideParagraph(runs, level, if (bullet && runs.isNotEmpty()) runs[0].copy(text = "•", underline = false) else null, ps?.align ?: Alignment.START, listLook(level, bullet))
     }
 }

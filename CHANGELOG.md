@@ -27,6 +27,8 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Word documents become PDF files the way Word prints them: the same pages, headers and footers, footnotes, table styles, columns and tab stops
 - The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
 - Going to another open file and back no longer reads the file again
+- Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
+- Two fingers or a double tap enlarge a slide. The slide show uses the whole screen, keeps it on and leaves out hidden slides
 
 ### Fixed
 - The small pictures of PDF pages show only the marks of their own page
@@ -44,6 +46,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Word documents keep list numbers, section ends, tracked changes and line breaks when they are saved, and show line spacing, borders and right-to-left text as Word does
 - Photos taken with the phone turned stand upright in documents
 - What you type while a file is being saved is no longer lost or counted as saved
+- Pictures in the old Windows formats (WMF and EMF), such as logos, clip art and charts, are shown in documents, spreadsheets and slides
 - Quick changes to slides one after the other are all kept, undo knows what was saved, and after "Save as" you go on in the new file
 - A new document that you saved comes back after the app is closed, and opening it from the list does not open it a second time
 - Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet

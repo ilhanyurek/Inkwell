@@ -135,7 +135,11 @@ class FixtureTest {
         assertTrue(texts(1).containsAll(listOf("Agenda", "Introduction", "Numbers", "Next steps")))
         assertEquals("Speaker note for agenda", pres.slides[1].notes)
         assertTrue(pres.slides[2].shapes.any { it is SlideShape.Picture })
-        assertTrue(texts(2).any { it.contains("Q2") && it.contains("Q3") })
+        val table = pres.slides[2].shapes.filterIsInstance<SlideShape.Table>().single().layout
+        fun cell(r: Int, c: Int) = table.rows[r].cells[c].items.filterIsInstance<com.office.core.docx.LayoutItem.Para>().joinToString("\n") { p -> p.runs.joinToString("") { it.text } }
+        assertTrue((0 until table.rows.size).any { r -> table.rows[r].cells.indices.map { cell(r, it) }.let { row -> row.any { "Q2" in it } && row.any { "Q3" in it } } })
+        // The style that python-pptx gives to tables: a header in the first accent colour and white text.
+        assertEquals(0xFF4F81BD, table.rows[0].cells[0].fill)
         // Edit the agenda body text and save; formatting and other parts stay.
         val pkg = ZipPackage.read(ByteArrayInputStream(fixture("deck.pptx")))
         val agendaBody = pres.slides[1].shapes.filterIsInstance<SlideShape.TextBox>().first { b -> b.paragraphs.any { it.text == "Numbers" } }

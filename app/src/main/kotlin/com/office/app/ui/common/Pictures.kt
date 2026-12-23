@@ -7,12 +7,13 @@ import android.media.ExifInterface
 import com.office.core.docx.PictureView
 import com.office.core.image.Tiff
 
-/** Decodes pictures from documents: whatever Android can read, plus TIFF, which it cannot. */
+/** Decodes pictures from documents: whatever Android can read, plus TIFF and the metafiles of Windows, which it cannot. */
 object Pictures {
 
     /** [bytes] as a bitmap at most about [maxPx] wide (and high), or null when it is not a picture we can read. */
     fun decode(bytes: ByteArray, maxPx: Int = 1600): Bitmap? = runCatching {
         val limit = maxPx.coerceAtLeast(64)
+        if (Metafile.isOne(bytes)) return Metafile.draw(bytes, limit)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth > 0 && bounds.outHeight > 0) {
@@ -66,7 +67,7 @@ object Pictures {
     }
 
     /** True when [bytes] is a picture only our own decoder can read. */
-    fun needsConversion(bytes: ByteArray): Boolean = Tiff.isTiff(bytes)
+    fun needsConversion(bytes: ByteArray): Boolean = Tiff.isTiff(bytes) || Metafile.isOne(bytes)
 
     private fun tiff(bytes: ByteArray, limit: Int): Bitmap? {
         val img = Tiff.decode(bytes) ?: return null

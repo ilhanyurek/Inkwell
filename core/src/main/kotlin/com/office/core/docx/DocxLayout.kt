@@ -88,6 +88,8 @@ data class LayoutCell(
     val vAlign: Int,
     val items: List<LayoutItem>,
     val padding: CellPadding = CellPadding(),
+    /** Which way the text runs: 0 across, 90 downwards, 270 upwards. */
+    val turned: Int = 0,
 ) {
     val text: String get() = items.joinToString("\n") { item ->
         when (item) {
@@ -489,6 +491,7 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
                         padding = if (mar == null) padding else CellPadding(
                             side(mar, "left") ?: padding.left, side(mar, "top") ?: padding.top, side(mar, "right") ?: padding.right, side(mar, "bottom") ?: padding.bottom,
                         ),
+                        turned = when (tcPr?.child("textDirection")?.attr("val")) { "btLr", "lr" -> 270; "tbRl", "tbRlV", "rl", "rlV", "tbLrV" -> 90; else -> 0 },
                     )
                 }
                 LayoutRow(height, trH?.attr("hRule") == "exact", cells, on(trPr?.child("tblHeader")), on(trPr?.child("cantSplit")))

@@ -3,6 +3,7 @@ package com.office.core
 import com.office.core.docx.DocxReader
 import com.office.core.formula.FormulaEngine
 import com.office.core.pptx.PptxReader
+import com.office.core.drawing.Fill
 import com.office.core.pptx.SlideShape
 import com.office.core.sheet.CellRef
 import com.office.core.templates.TemplateKind
@@ -67,12 +68,12 @@ class TemplatesTest {
             assertEquals(kind.name, 5, deck.slides.size)
             for (slide in deck.slides) {
                 assertTrue(kind.name, slide.background != null)
-                assertTrue(kind.name, slide.shapes.any { it is SlideShape.Rect })
+                assertTrue(kind.name, slide.shapes.any { it is SlideShape.Figure })
             }
             val first = deck.slides[0].shapes.filterIsInstance<SlideShape.TextBox>().map { box -> box.paragraphs.joinToString(" ") { it.text } }
             assertEquals(listOf("slides_title", "your_name  ·  10.12.2026"), first)
         }
         val midnight = PptxReader.read(ByteArrayInputStream(build(TemplateKind.SLIDES_MIDNIGHT)))
-        assertEquals(0xFF10141FL, midnight.slides[1].background)
+        assertEquals(Fill.Solid(0xFF10141F), midnight.slides[1].background)
     }
 }

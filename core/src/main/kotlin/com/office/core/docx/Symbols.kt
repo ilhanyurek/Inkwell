@@ -1,7 +1,7 @@
 package com.office.core.docx
 
 /** Characters of the picture fonts that Word comes with, as the signs everybody else has for them. */
-internal object Symbols {
+object Symbols {
     private val WINGDINGS = mapOf(
         0x21 to "✏", 0x22 to "✂", 0x28 to "☎", 0x2A to "✉", 0x36 to "⌛", 0x3F to "✍", 0x41 to "✌", 0x43 to "👍", 0x44 to "👎", 0x45 to "☜", 0x46 to "☞",
         0x47 to "☝", 0x48 to "☟", 0x4A to "☺", 0x4B to "😐", 0x4C to "☹", 0x4E to "☠", 0x51 to "✈", 0x52 to "☼", 0x54 to "❄", 0x58 to "✠", 0x59 to "✡",

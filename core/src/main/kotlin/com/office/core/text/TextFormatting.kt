@@ -20,6 +20,8 @@ data class RunLook(
     val hidden: Boolean = false,
     /** The language of the text, such as "tr-TR". */
     val language: String? = null,
+    /** Room added between the letters, in points; negative where they stand closer. */
+    val spacingPt: Float = 0f,
 )
 
 /** A line on one side of a paragraph; null colour stands for the automatic one. Lengths are in points. */

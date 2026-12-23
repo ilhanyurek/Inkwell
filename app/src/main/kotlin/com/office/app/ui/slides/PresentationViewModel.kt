@@ -4,8 +4,6 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.office.app.AppContainer
@@ -14,8 +12,8 @@ import com.office.app.data.Draft
 import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
 import com.office.app.ui.common.startLoading
-import com.office.core.doc.EncryptedFileException
 import com.office.core.FileKind
+import com.office.core.doc.EncryptedFileException
 import com.office.core.odf.Odf
 import com.office.core.odf.OdpReader
 import com.office.core.ole.Cfb
@@ -27,14 +25,14 @@ import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
 import com.office.core.pptx.SlideShape
 import com.office.core.zip.ZipPackage
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.OutputStream
 
 class PresentationViewModel(private val container: AppContainer, initialUri: Uri, name: String) : ViewModel() {
     /** Where the slides are saved; after "Save as" the new file. */
@@ -50,7 +48,9 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
         private set
     var busy by mutableStateOf(false)
         private set
-    private val images = HashMap<String, ImageBitmap?>()
+
+    /** The slides as they are shown. */
+    val images = SlideImages()
 
     /** The package as currently edited; text edits rewrite only the affected slide parts. */
     private var pkg: ZipPackage? = null
@@ -271,13 +271,6 @@ class PresentationViewModel(private val container: AppContainer, initialUri: Uri
             }
             busy = false
             onDone(r.exceptionOrNull())
-        }
-    }
-
-    /** Decodes slide pictures once, downsampled; unsupported formats (EMF/WMF) yield null. */
-    fun image(pic: SlideShape.Picture): ImageBitmap? = synchronized(images) {
-        images.getOrPut(pic.contentPath) {
-            com.office.app.ui.common.Pictures.decode(pic.image, 1600)?.asImageBitmap()
         }
     }
 

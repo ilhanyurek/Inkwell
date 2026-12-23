@@ -1,0 +1,605 @@
+package com.office.app.export
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
+import android.text.style.LeadingMarginSpan
+import android.text.style.LineHeightSpan
+import android.text.style.MetricAffectingSpan
+import android.text.style.ReplacementSpan
+import com.office.app.ui.common.Pictures
+import com.office.core.docx.BorderLine
+import com.office.core.docx.LayoutCell
+import com.office.core.docx.LayoutItem
+import com.office.core.docx.LayoutRun
+import com.office.core.docx.PageField
+import com.office.core.docx.PageSetup
+import com.office.core.docx.PicturePlace
+import com.office.core.docx.TableLayout
+import com.office.core.text.Alignment
+import com.office.core.text.ParaBorder
+import com.office.core.text.ParaLook
+import com.office.core.text.RunLook
+import com.office.core.text.TabStop
+import java.util.IdentityHashMap
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Lays paragraphs, tables and pictures out and draws them, on the pages of a document as well as in the boxes of a slide.
+ * All lengths and places are in points.
+ */
+internal abstract class Typesetter(
+    private val spaceBetween: (ParaLook, ParaLook) -> Float,
+    /** The way between two tab stops that nobody has set. */
+    private val defaultTab: Float = 36f,
+    /** Text on slides: no space above the first and below the last paragraph, and wide lines have their space above them. */
+    private val onSlide: Boolean = false,
+) {
+    /** Where a picture goes that is placed on the page or next to text that begins at ([x], [y]) and is [width] wide. */
+    fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float): RectF {
+        val place = p.place!!
+        val (w, h) = p.shownWidth to p.shownHeight
+        fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?) = when (align) {
+            null -> from + offset
+            Alignment.CENTER -> from + (size - own) / 2
+            Alignment.END -> from + size - own
+            else -> from
+        }
+        val left = when (place.xFrom) {
+            PicturePlace.From.PAGE -> along(0f, setup.width, w, place.x, place.xAlign)
+            PicturePlace.From.MARGIN -> along(setup.left, setup.width - setup.left - setup.right, w, place.x, place.xAlign)
+            PicturePlace.From.TEXT -> along(x, width, w, place.x, place.xAlign)
+        }
+        val top = when (place.yFrom) {
+            PicturePlace.From.PAGE -> along(0f, setup.height, h, place.y, place.yAlign)
+            PicturePlace.From.MARGIN -> along(setup.top, setup.height - setup.top - setup.bottom, h, place.y, place.yAlign)
+            PicturePlace.From.TEXT -> y + if (place.yAlign == null) place.y else 0f
+        }
+        return RectF(left, top, left + w, top + h)
+    }
+
+    // --- content of a cell, a header, a footer or a note --------------------------------------------
+
+    /** Items one below the other, all on the same page. */
+    inner class Stack(items: List<LayoutItem>, val width: Float, numbers: (PageField) -> String, ink: Int = INK, /** The room that a table may take. */ tables: Float = width) {
+        private inner class Piece(val y: Float, val height: Float, val text: TextBlock?, val table: TableBlock?, val item: LayoutItem)
+
+        private val pieces = ArrayList<Piece>()
+        private val pictures = ArrayList<Pair<LayoutItem.Picture, Float>>()
+        val height: Float
+        val empty: Boolean get() = pieces.isEmpty() && pictures.isEmpty()
+
+        init {
+            var y = 0f
+            for ((i, item) in items.withIndex()) {
+                val a = (items.getOrNull(i - 1) as? LayoutItem.Para)?.look
+                val b = (item as? LayoutItem.Para)?.look
+                val gap = if (onSlide && i == 0) 0f else if (a != null && b != null) spaceBetween(a, b) else (a?.spaceAfter ?: 0f) + (b?.spaceBefore ?: 0f)
+                when (item) {
+                    is LayoutItem.Para -> {
+                        y += gap
+                        val t = TextBlock(item, width, ink, numbers, opening = i == 0)
+                        pieces += Piece(y, t.height, t, null, item)
+                        y += t.height
+                        if (i == items.lastIndex && !onSlide) y += item.look.spaceAfter
+                    }
+                    is LayoutItem.Table -> {
+                        y += gap
+                        val t = TableBlock(item.layout, width, numbers, tables)
+                        pieces += Piece(y, t.height, null, t, item)
+                        y += t.height
+                    }
+                    is LayoutItem.Picture -> {
+                        pictures += item to y + gap
+                        if (item.place?.wrap == PicturePlace.Wrap.LINES || item.place?.wrap == PicturePlace.Wrap.SIDES && item.place?.yFrom == PicturePlace.From.TEXT && item.shownWidth > width - 72f)
+                            y += gap + (item.place?.y ?: 0f).coerceAtLeast(0f) + item.shownHeight
+                    }
+                    LayoutItem.PageBreak -> {}
+                }
+            }
+            height = y
+        }
+
+        /** How far the longest line reaches. */
+        val widest: Float get() = pieces.maxOfOrNull { it.text?.widest ?: width } ?: 0f
+
+        /** How far down something is written; empty paragraphs at the end reach further. */
+        val written: Float get() = pieces.lastOrNull { p -> (p.item as? LayoutItem.Para)?.runs?.all { it.picture == null && it.text.isBlank() } != true }?.let { it.y + it.height } ?: 0f
+
+        /** A word did not fit into a line of its own. */
+        val tears: Boolean get() = pieces.any { it.text?.tears == true }
+
+        /** The places where a line, a picture or the row of a table begins and ends. */
+        fun parts(at: Float): List<Pair<Float, Float>> = pieces.flatMap { p ->
+            p.text?.let { t -> (0 until t.lines).map { (at + p.y + t.bottom(it - 1)) to (at + p.y + t.bottom(it)) } } ?: p.table!!.parts(at + p.y)
+        }
+
+        fun draw(c: Canvas, x: Float, y: Float) {
+            for ((i, p) in pieces.withIndex()) {
+                val look = (p.item as? LayoutItem.Para)?.look
+                if (look != null && (look.fill != null || look.borders != null)) {
+                    val joins = { o: Piece? -> (o?.item as? LayoutItem.Para)?.look?.let { it.fill == look.fill && it.borders == look.borders && it.indentLeft == look.indentLeft } == true }
+                    val up = joins(pieces.getOrNull(i - 1))
+                    frame(c, look, x, width, y + if (up) pieces[i - 1].let { it.y + it.height } else p.y, y + p.y + p.height, !up, !joins(pieces.getOrNull(i + 1)), up)
+                }
+                p.text?.draw(c, x, y + p.y)
+                p.table?.draw(c, x, y + p.y, 0f, p.table.height)
+            }
+        }
+
+        /** Pictures with a place of their own; the page they stand on is known only now. */
+        fun floats(c: Canvas, setup: PageSetup, y: Float, behind: Boolean) {
+            for ((p, at) in pictures) if (p.place?.behind == behind) placed(p, setup, setup.left, width, y + at).let { picture(c, p, it.left, it.top, it.width(), it.height()) }
+        }
+
+        fun floatsAt(c: Canvas, x: Float, y: Float) {
+            for ((p, at) in pictures) picture(c, p, x + (p.place?.takeIf { it.xAlign == null && it.xFrom == PicturePlace.From.TEXT }?.x ?: 0f).coerceIn(0f, max(0f, width - p.shownWidth)), y + at + (p.place?.takeIf { it.yFrom == PicturePlace.From.TEXT }?.y ?: 0f), p.shownWidth, p.shownHeight)
+        }
+    }
+
+    // --- tables -----------------------------------------------------------------------------------
+
+    /** A table next to text that is [room] wide; it may be wider than that, but not than [limit]. */
+    inner class TableBlock(private val t: TableLayout, room: Float, numbers: (PageField) -> String, limit: Float) {
+        private inner class Box(val c: LayoutCell, val row: Int, val x: Float, val w: Float, var content: Stack) {
+            /** The height the row needs because of it. */
+            val need: Float
+                get() = c.padding.top + c.padding.bottom + if (c.turned == 0) content.height else if (t.rows[row].heightPt != null) 0f else min(content.widest + 1f, 200f)
+            val bottom: Float get() = ys[min(row + c.rowSpan, ys.lastIndex)]
+        }
+
+        private val scale = if (t.widthPt > max(room, limit) + 0.5f) max(room, limit) / t.widthPt else 1f
+        private val xs = t.columnsPt.runningFold(0f) { a, b -> a + b * scale }
+        private val width = xs.last()
+        private val shift = when (t.alignment) {
+            Alignment.CENTER -> (room - width) / 2
+            Alignment.END -> room - width
+            else -> t.indentPt
+        }
+        private val boxes = ArrayList<Box>()
+        private val lines by lazy { boxes.flatMap { b -> if (b.c.turned == 0) b.content.parts(offset(b)) else listOf(ys[b.row] to b.bottom) } }
+        private var ys = FloatArray(0)
+        val height: Float get() = ys.last()
+
+        /** The rows that are shown again on every page. */
+        val headHeight: Float
+
+        /** The least that has to fit on a page for the table to begin there. */
+        val least: Float
+
+        init {
+            for ((r, row) in t.rows.withIndex()) for (c in row.cells) {
+                if (c.rowSpan == 0) continue
+                val x = xs.getOrElse(c.col) { width }
+                val w = (xs.getOrElse(c.col + c.span) { width } - x).coerceAtLeast(1f)
+                boxes += Box(c, r, x, w, Stack(c.items, if (c.turned == 0) (w - c.padding.left - c.padding.right).coerceAtLeast(4f) else 20000f, numbers, inkOn(c.fill)))
+            }
+            val heights = FloatArray(t.rows.size) { r ->
+                val row = t.rows[r]
+                val content = boxes.filter { it.row == r && it.c.rowSpan == 1 }.maxOfOrNull { it.need } ?: 0f
+                val own = row.heightPt
+                if (own != null && row.exact) own else max(own ?: 0f, max(content, 2f))
+            }
+            for (b in boxes) if (b.c.rowSpan > 1) {
+                val end = min(b.row + b.c.rowSpan, heights.size)
+                val missing = b.need - (b.row until end).sumOf { heights[it].toDouble() }.toFloat()
+                if (missing > 0f) heights[end - 1] += missing
+            }
+            ys = FloatArray(heights.size + 1).also { for (i in heights.indices) it[i + 1] = it[i] + heights[i] }
+            // Text that lies on its side has lines as long as its cell is high.
+            for (b in boxes) if (b.c.turned != 0) b.content = Stack(b.c.items, (b.bottom - ys[b.row] - b.c.padding.top - b.c.padding.bottom).coerceAtLeast(4f), numbers, inkOn(b.c.fill))
+            val heads = t.rows.takeWhile { it.header }.size
+            headHeight = if (heads == t.rows.size) 0f else ys[heads]
+            val firstRow = ys[min(heads + 1, heights.size)]
+            least = if (t.rows.getOrNull(heads)?.whole == true) firstRow else cut(0f, firstRow).takeIf { it > ys[heads] }?.let { firstCut(ys[heads]) } ?: firstRow
+        }
+
+        private fun firstCut(after: Float): Float = parts(0f).map { it.second }.filter { it > after + 0.5f }.sorted().firstOrNull { free(it) } ?: height
+
+        fun parts(at: Float): List<Pair<Float, Float>> = lines.map { (a, b) -> at + a to at + b } + (0 until ys.size - 1).filter { t.rows[it].whole }.map { at + ys[it] to at + ys[it + 1] }
+
+        private fun offset(b: Box): Float {
+            val top = ys[b.row]
+            val free = b.bottom - top - b.c.padding.top - b.c.padding.bottom - b.content.height
+            return top + b.c.padding.top + when (b.c.vAlign) { 1 -> free / 2; 2 -> free; else -> 0f }.coerceAtLeast(0f)
+        }
+
+        private fun free(at: Float) = parts(0f).none { (a, b) -> a < at - 0.4f && b > at + 0.4f }
+
+        /** The lowest place above [from] + [room] where the table can be divided, or 0. */
+        fun cut(from: Float, room: Float): Float {
+            val limit = from + room
+            val rows = ys.filter { it > from + 0.5f && it <= limit + 0.5f }
+            val within = parts(0f).map { it.second }.filter { it > from + 0.5f && it <= limit }
+            return (rows + within).sortedDescending().firstOrNull(::free) ?: 0f
+        }
+
+        /** Draws what is between [from] and [to] with that part's top at [y]. */
+        fun draw(c: Canvas, x: Float, y: Float, from: Float, to: Float) {
+            c.save()
+            c.translate(x + shift, y - from)
+            val fill = Paint()
+            val shown = boxes.mapNotNull { b ->
+                val top = max(ys[b.row], from)
+                val bottom = min(b.bottom, to)
+                if (bottom - top > 0.3f) Triple(b, top, bottom) else null
+            }
+            for ((b, top, bottom) in shown) b.c.fill?.let { fill.color = it.toInt(); c.drawRect(b.x, top, b.x + b.w, bottom, fill) }
+            for ((b, top, bottom) in shown) {
+                val whole = top == ys[b.row] && bottom == b.bottom && !t.rows[b.row].exact
+                c.save()
+                if (!whole) c.clipRect(b.x, top, b.x + b.w, bottom)
+                if (b.c.turned == 0) {
+                    val at = offset(b)
+                    b.content.draw(c, b.x + b.c.padding.left, at)
+                    b.content.floatsAt(c, b.x + b.c.padding.left, at)
+                } else {
+                    val p = b.c.padding
+                    if (b.c.turned == 90) c.translate(b.x + b.w - p.right, ys[b.row] + p.top) else c.translate(b.x + p.left, b.bottom - p.bottom)
+                    c.rotate(b.c.turned.toFloat())
+                    val free = b.w - p.left - p.right - b.content.height
+                    b.content.draw(c, 0f, when (b.c.vAlign) { 1 -> free / 2; 2 -> free; else -> 0f })
+                }
+                c.restore()
+            }
+            for ((b, top, bottom) in shown) {
+                b.c.top?.let { line(c, it, b.x, top, b.x + b.w, top) }
+                b.c.bottom?.let { line(c, it, b.x, bottom, b.x + b.w, bottom) }
+                b.c.left?.let { line(c, it, b.x, top, b.x, bottom) }
+                b.c.right?.let { line(c, it, b.x + b.w, top, b.x + b.w, bottom) }
+            }
+            c.restore()
+        }
+    }
+
+    // --- paragraphs -------------------------------------------------------------------------------
+
+    inner class TextBlock(
+        p: LayoutItem.Para, width: Float, ink: Int, numbers: (PageField) -> String,
+        /** Room to leave at the sides of the single lines. */
+        besideLeft: FloatArray? = null, besideRight: FloatArray? = null,
+        /** Nothing stands above it in its box. */
+        opening: Boolean = false,
+    ) {
+        private val layout: StaticLayout
+        private val left: Float
+        private val noteAt = ArrayList<Pair<Int, Int>>()
+        val lines: Int get() = layout.lineCount
+        val height: Float get() = layout.height / SCALE
+
+        fun bottom(line: Int): Float = if (line < 0) 0f else layout.getLineBottom(line) / SCALE
+
+        /** How far the longest line reaches, with the indents at both sides. */
+        val widest: Float get() = (0 until lines).maxOf { layout.getLineMax(it) } / SCALE + aside
+
+        private val aside: Float
+
+        /** A word goes on in the next line without a place where it may be divided. */
+        val tears: Boolean get() = (0 until lines - 1).any { i ->
+            val at = layout.getLineEnd(i)
+            at < layout.text.length && layout.text[at - 1].stays() && layout.text[at].stays()
+        }
+
+        /** The scripts that write without spaces may go on in the next line anywhere. */
+        private fun Char.stays() = isLetterOrDigit() && code < 0x0E00
+
+        /** The least that may stand alone at the bottom of a page. */
+        val least: Float
+
+        fun notes(line: Int): List<Int> = noteAt.filter { layout.getLineForOffset(it.first) == line }.map { it.second }
+
+        init {
+            val look = p.look
+            val rest = look.indentLeft
+            val first = look.indentLeft + look.firstLine
+            // Text may begin left of the margin.
+            val edge = min(0f, min(rest, first))
+            val sb = SpannableStringBuilder()
+            val pieces = ArrayList<Piece>()
+            fun add(r: LayoutRun, text: String) {
+                val start = sb.length
+                val face = Face.of(r.look)
+                val size = r.look.sizePt ?: DEFAULT_SIZE
+                val shown = r.picture
+                if (shown != null) {
+                    val fit = min(1f, (width - rest - look.indentRight).coerceAtLeast(20f) / shown.shownWidth)
+                    sb.append('\uFFFC')
+                    sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, shown.shownHeight * fit), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    pieces += Piece(start, sb.length, shown.shownHeight * fit, 0f, true)
+                    return
+                }
+                // A tab is as wide as the way to the next stop, which is worked out below.
+                sb.append(text.replace('\t', TAB))
+                sb.setSpan(LookSpan(r.look, face, size * SCALE, ink), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                pieces += Piece(start, sb.length, face.ascent * size, face.descent * size, false)
+                r.note?.let { noteAt += start to it }
+            }
+            // The text begins next to its number or bullet, however long its first word is.
+            p.label?.let { add(it, it.text.trimEnd('\t') + if (it.text.endsWith('\t')) "$JOIN\t$JOIN" else "") }
+            val label = sb.length
+            for (r in p.runs) add(r, r.field?.let(numbers) ?: r.text.replace('\u2028', '\n'))
+            if (sb.isEmpty()) {
+                sb.append('\u200B')
+                val face = Face.of(RunLook())
+                pieces += Piece(0, 1, face.ascent * p.emptySizePt, face.descent * p.emptySizePt, false)
+            } else if (sb.last() == '\n') sb.append('\u200B')
+
+            val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = DEFAULT_SIZE * SCALE; color = ink }
+            // Only the first line has the indent of the first line, also after a line break.
+            var at = 0
+            while (at < sb.length) {
+                val end = sb.indexOf("\n", at).let { if (it < 0) sb.length else it + 1 }
+                val margin = if (at == 0) first else rest
+                tabs(sb, at, if (sb[end - 1] == '\n') end - 1 else end, margin, rest, width - look.indentRight, look, paint, label)
+                sb.setSpan(LeadingMarginSpan.Standard(((margin - edge) * SCALE).toInt(), ((rest - edge) * SCALE).toInt()), at, end, Spanned.SPAN_PARAGRAPH)
+                at = end
+            }
+            sb.setSpan(LineSpan(pieces, look, onSlide, opening), 0, sb.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE)
+
+            // From right to left the indents change sides.
+            left = if (look.rtl) look.indentRight else edge
+            aside = edge + look.indentRight
+            // A tab stop may be beyond the margin; the text goes there with it.
+            val stops = if (sb.indexOf(TAB, label) >= 0 && sb.indexOf('\n') < 0 && p.alignment == Alignment.START) look.tabs.lastOrNull()?.at ?: 0f else 0f
+            val beyond = stops > width - look.indentRight && first + Layout.getDesiredWidth(sb, paint) / SCALE <= stops + 1f
+            val wide = ((if (beyond) stops + 1f else width - look.indentRight) - edge).coerceAtLeast(8f)
+            val builder = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, (wide * SCALE).toInt())
+                .setIncludePad(false)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+                .setTextDirection(if (look.rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                .setAlignment(
+                    when (p.alignment) {
+                        Alignment.CENTER -> Layout.Alignment.ALIGN_CENTER
+                        Alignment.END -> Layout.Alignment.ALIGN_OPPOSITE
+                        else -> Layout.Alignment.ALIGN_NORMAL
+                    },
+                )
+            if (p.alignment == Alignment.JUSTIFY) builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+            if (besideLeft != null && besideRight != null) {
+                builder.setIndents(IntArray(besideLeft.size) { (besideLeft[it] * SCALE).toInt() }, IntArray(besideRight.size) { (besideRight[it] * SCALE).toInt() })
+            }
+            layout = builder.build()
+            least = if (look.keepLines || lines <= (if (look.widowControl) 3 else 1)) height else bottom(if (look.widowControl) 1 else 0)
+        }
+
+        /** Gives every tab between [from] and [to] the width that takes it to its stop. */
+        private fun tabs(sb: SpannableStringBuilder, from: Int, to: Int, margin: Float, rest: Float, right: Float, look: ParaLook, paint: TextPaint, label: Int) {
+            var at = sb.indexOf(TAB.toString(), from)
+            if (at < 0 || at >= to) return
+            fun wide(a: Int, b: Int) = if (a >= b) 0f else Layout.getDesiredWidth(sb, a, b, paint) / SCALE
+            var x = margin + wide(from, at)
+            while (at in 0 until to) {
+                val line = right - rest
+                while (x > right && line > 36f) x -= line
+                val hanging = if (x < rest - 0.5f) rest else Float.MAX_VALUE
+                val own = look.tabs.firstOrNull { it.at > x + 0.5f }
+                val stop = when {
+                    own != null && own.at <= hanging -> own
+                    hanging != Float.MAX_VALUE -> TabStop(hanging)
+                    // Text on a slide goes on right behind a number that is too wide for its place.
+                    onSlide && at < label -> TabStop(x)
+                    else -> TabStop((floor((x + 0.5f) / defaultTab) + 1) * defaultTab)
+                }
+                val next = sb.indexOf(TAB.toString(), at + 1).let { if (it < 0 || it > to) to else it }
+                val behind = wide(at + 1, next)
+                val gap = when (stop.kind) {
+                    TabStop.Kind.LEFT -> stop.at - x
+                    TabStop.Kind.RIGHT -> stop.at - x - behind
+                    TabStop.Kind.CENTER -> stop.at - x - behind / 2
+                    TabStop.Kind.DECIMAL -> {
+                        val point = (at + 1 until next).firstOrNull { sb[it] == ',' || sb[it] == '.' } ?: next
+                        stop.at - x - wide(at + 1, point)
+                    }
+                }.coerceAtLeast(1f)
+                sb.setSpan(GapSpan((gap * SCALE).toInt(), stop.leader), at, at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                x += gap + behind
+                at = if (next < to) next else -1
+            }
+        }
+
+        fun draw(c: Canvas, x: Float, y: Float, from: Int = 0, to: Int = lines) {
+            c.save()
+            c.translate(x + left, y)
+            c.scale(1 / SCALE, 1 / SCALE)
+            val top = layout.getLineTop(from)
+            c.translate(0f, -top.toFloat())
+            if (from > 0 || to < lines) c.clipRect(-1000 * SCALE, top.toFloat(), layout.width + 1000 * SCALE, layout.getLineBottom(to - 1).toFloat())
+            layout.draw(c)
+            c.restore()
+        }
+    }
+
+    /** How far a piece of a paragraph reaches above and below the line. */
+    private class Piece(val start: Int, val end: Int, val ascent: Float, val descent: Float, val picture: Boolean)
+
+    /** Makes the lines as high as Word does with the font of the document, whatever font is there in its place. */
+    private class LineSpan(private val pieces: List<Piece>, private val look: ParaLook, private val above: Boolean, private val opening: Boolean) : LineHeightSpan {
+        override fun chooseHeight(text: CharSequence, start: Int, end: Int, spanstartv: Int, lineHeight: Int, fm: Paint.FontMetricsInt) {
+            val here = pieces.filter { it.start < end && it.end > start }.ifEmpty { pieces.takeLast(1) }
+            var up = here.filter { !it.picture }.maxOfOrNull { it.ascent } ?: 0f
+            var down = here.filter { !it.picture }.maxOfOrNull { it.descent } ?: 0f
+            val font = up + down
+            val picture = here.filter { it.picture }.maxOfOrNull { it.ascent } ?: 0f
+            val exact = look.lineExactPt
+            when {
+                exact != null && !look.lineAtLeast && picture == 0f -> { up = exact * 0.8f; down = exact * 0.2f }
+                exact != null -> { up = max(up, picture); up += max(0f, exact - up - down) }
+                else -> {
+                    val times = look.lineMultiple ?: 1f
+                    if (times < 1f) up -= font * (1 - times) else if (!above) down += font * (times - 1) else if (!opening || start > 0) up += font * (times - 1)
+                    up = max(up, picture)
+                }
+            }
+            fm.ascent = -(up * SCALE).roundToInt()
+            fm.descent = (down * SCALE).roundToInt()
+            fm.top = fm.ascent
+            fm.bottom = fm.descent
+            fm.leading = 0
+        }
+    }
+
+    private class LookSpan(private val look: RunLook, private val face: Face, private val size: Float, private val ink: Int) : MetricAffectingSpan() {
+        override fun updateMeasureState(p: TextPaint) {
+            p.typeface = face.typeface
+            p.textSize = if (look.vertical != 0) size * 0.65f else size
+            p.textScaleX = face.wide
+            if (look.vertical > 0) p.baselineShift -= (size * 0.35f).toInt()
+            if (look.vertical < 0) p.baselineShift += (size * 0.14f).toInt()
+            if (look.smallCaps) p.fontFeatureSettings = "smcp"
+            if (look.spacingPt != 0f) p.letterSpacing = look.spacingPt * SCALE / (p.textSize * face.wide)
+        }
+
+        override fun updateDrawState(p: TextPaint) {
+            updateMeasureState(p)
+            val back = look.highlight
+            p.color = look.color?.toInt() ?: if (back != null) inkOn(back) else ink
+            p.isUnderlineText = look.underline
+            p.isStrikeThruText = look.strike
+            if (back != null) p.bgColor = back.toInt()
+        }
+    }
+
+    /** The empty way to a tab stop, or the dots that lead there. */
+    private class GapSpan(private val width: Int, private val leader: Char?) : ReplacementSpan() {
+        override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?) = width
+
+        override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+            if (leader == null) { canvas.drawText(" ", x, y.toFloat(), paint); return }
+            val one = paint.measureText(leader.toString()).coerceAtLeast(1f)
+            val n = floor(width / one).toInt() - 1
+            // The dots of neighbouring lines stand below each other.
+            if (n > 0) canvas.drawText(leader.toString().repeat(n), x + width - (n + 0.5f) * one, y.toFloat(), paint)
+        }
+    }
+
+    private inner class PictureSpan(private val shown: LayoutItem.Picture, private val width: Float, private val height: Float) : ReplacementSpan() {
+        override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+            if (fm != null) { fm.ascent = -(height * SCALE).toInt(); fm.top = fm.ascent; fm.descent = 0; fm.bottom = 0 }
+            return (width * SCALE).toInt()
+        }
+
+        override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) =
+            picture(canvas, shown, x, y - height * SCALE, width * SCALE, height * SCALE, SCALE)
+    }
+
+    // --- drawing ----------------------------------------------------------------------------------
+
+    private val bitmaps = IdentityHashMap<ByteArray, Bitmap?>()
+
+    /** Dots of a picture for every point on paper. */
+    protected abstract val dots: Float
+
+    fun picture(c: Canvas, p: LayoutItem.Picture, x: Float, y: Float, w: Float, h: Float, scale: Float = 1f) {
+        val bytes = p.bytes
+        val bitmap = if (bytes == null) null else bitmaps.getOrPut(bytes) { Pictures.decode(bytes, (max(w, h) / scale * dots).toInt().coerceIn(32, 3000), p.view) }
+        val r = RectF(x, y, x + w, y + h)
+        if (bitmap == null) {
+            c.drawRect(r, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.LTGRAY; strokeWidth = 0.75f * scale })
+            return
+        }
+        c.save()
+        if (p.view.turned % 90f != 0f) c.rotate(p.view.turned, r.centerX(), r.centerY())
+        c.drawBitmap(bitmap, null, r, Paint(Paint.FILTER_BITMAP_FLAG))
+        c.restore()
+    }
+
+    fun line(c: Canvas, b: BorderLine, x1: Float, y1: Float, x2: Float, y2: Float) =
+        c.drawLine(x1, y1, x2, y2, Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = b.widthPt; color = b.color?.toInt() ?: INK; strokeCap = Paint.Cap.SQUARE })
+
+    /** The background of a paragraph and the lines around it. */
+    fun frame(c: Canvas, look: ParaLook, x: Float, width: Float, top: Float, bottom: Float, open: Boolean, close: Boolean, between: Boolean) {
+        val b = look.borders
+        val l = x + min(look.indentLeft, look.indentLeft + look.firstLine) - (b?.left?.spacePt ?: 0f)
+        val r = x + width - look.indentRight + (b?.right?.spacePt ?: 0f)
+        val t = if (open) top - (b?.top?.spacePt ?: 0f) else top
+        val e = if (close) bottom + (b?.bottom?.spacePt ?: 0f) else bottom
+        look.fill?.let { c.drawRect(l, t, r, e, Paint().apply { color = it.toInt() }) }
+        fun side(s: ParaBorder?, x1: Float, y1: Float, x2: Float, y2: Float) { s?.let { line(c, BorderLine(it.widthPt, it.color), x1, y1, x2, y2) } }
+        if (open) side(b?.top, l, t, r, t)
+        if (between) side(b?.between, l, t, r, t)
+        if (close) side(b?.bottom, l, e, r, e)
+        side(b?.left, l, t, l, e)
+        side(b?.right, r, t, r, e)
+    }
+
+    /** What stands in for a font of Word on this phone: how much its letters are narrowed to take the same room, and how high the lines of the original are. */
+    class Face(val typeface: Typeface, val wide: Float, val ascent: Float, val descent: Float) {
+        companion object {
+            private class Font(val family: String, val wide: Float, val ascent: Float, val descent: Float)
+
+            private val FONTS = listOf(
+                listOf("calibri", "carlito", "candara", "corbel") to Font("sans-serif", 0.92f, 0.952f, 0.269f),
+                listOf("aptos") to Font("sans-serif", 0.98f, 0.939f, 0.282f),
+                listOf("arial narrow", "sans narrow") to Font("sans-serif-condensed", 0.93f, 0.935f, 0.212f),
+                listOf("verdana", "dejavu sans") to Font("sans-serif", 1.13f, 1.005f, 0.21f),
+                listOf("tahoma") to Font("sans-serif", 0.98f, 1f, 0.207f),
+                listOf("segoe ui") to Font("sans-serif", 1f, 1.079f, 0.251f),
+                listOf("century gothic") to Font("sans-serif", 1.06f, 1.006f, 0.22f),
+                listOf("trebuchet") to Font("sans-serif", 0.97f, 0.939f, 0.222f),
+                listOf("gill sans") to Font("sans-serif", 0.92f, 0.918f, 0.23f),
+                listOf("franklin gothic") to Font("sans-serif", 0.95f, 0.913f, 0.22f),
+                listOf("tw cen") to Font("sans-serif", 0.85f, 0.862f, 0.227f),
+                listOf("impact", "bahnschrift condensed") to Font("sans-serif-condensed", 1f, 1.009f, 0.21f),
+                listOf("arial black") to Font("sans-serif-black", 1.05f, 1.1f, 0.309f),
+                listOf("courier", "consolas", "mono", "menlo", "lucida console") to Font("monospace", 1f, 0.833f, 0.3f),
+                listOf("comic") to Font("casual", 1f, 1.102f, 0.291f),
+                listOf("script", "brush", "handwriting") to Font("cursive", 1f, 0.95f, 0.3f),
+                listOf("cambria", "caladea", "constantia") to Font("serif", 0.86f, 0.95f, 0.222f),
+                listOf("garamond") to Font("serif", 0.78f, 0.862f, 0.263f),
+                listOf("georgia") to Font("serif", 0.93f, 0.917f, 0.219f),
+                listOf("palatino", "antiqua", "century", "bookman", "minion") to Font("serif", 0.9f, 0.923f, 0.283f),
+                listOf("arial", "helvetica", "liberation sans", "arimo") to Font("sans-serif", 1f, 0.905f, 0.245f),
+                listOf("noto serif") to Font("serif", 1f, 1.069f, 0.293f),
+                listOf("sans") to Font("sans-serif", 1f, 0.928f, 0.245f),
+                listOf("times", "serif", "tinos", "roman") to Font("serif", 0.84f, 0.891f, 0.258f),
+            )
+            private val WORD = FONTS.last().second
+            private val OTHER = Font("sans-serif", 1f, 0.928f, 0.245f)
+            private val faces = HashMap<Triple<String?, Boolean, Boolean>, Face>()
+
+            fun of(look: RunLook): Face = synchronized(faces) {
+                faces.getOrPut(Triple(look.font, look.bold, look.italic)) {
+                    val name = look.font?.lowercase()
+                    // Without a name Word takes Times New Roman.
+                    val font = if (name == null) WORD else FONTS.firstOrNull { (names, _) -> names.any { it in name } }?.second ?: OTHER
+                    val style = if (look.bold && look.italic) Typeface.BOLD_ITALIC else if (look.bold) Typeface.BOLD else if (look.italic) Typeface.ITALIC else Typeface.NORMAL
+                    Face(Typeface.create(font.family, style), font.wide, font.ascent, font.descent)
+                }
+            }
+        }
+    }
+
+    companion object {
+        /** Android measures text in whole pixels; ten to a point are fine enough. */
+        const val SCALE = 10f
+        const val DEFAULT_SIZE = 10f
+
+        /** Stands for a tab: Android would move a real one to stops of its own. A line may end behind it. */
+        const val TAB = '\u2001'
+
+        /** No line may end where this stands; it is not seen. */
+        private const val JOIN = '\u2060'
+        val INK = Color.rgb(17, 17, 17)
+
+        /** Text without a colour of its own is white on a dark background. */
+        fun inkOn(fill: Long?): Int {
+            if (fill == null) return INK
+            val c = fill.toInt()
+            val light = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255
+            return if (light < 0.38) Color.WHITE else INK
+        }
+    }
+}

@@ -1,6 +1,7 @@
 package com.office.core
 
 import com.office.core.ppt.PptReader
+import com.office.core.drawing.Fill
 import com.office.core.pptx.SlideShape
 import org.junit.Test
 import org.junit.Assert.assertEquals
@@ -32,7 +33,7 @@ class PptTest {
         val pic = third.filterIsInstance<SlideShape.Picture>().single()
         assertEquals(914400L, pic.frame.x)
         assertEquals(1828800L, pic.frame.width)
-        assertTrue(third.any { it is SlideShape.Rect && it.fill == 0xFF2F56B8 } || third.any { it is SlideShape.TextBox && it.fill == 0xFF2F56B8 })
+        assertTrue(third.any { it is SlideShape.Figure && it.look.fill == Fill.Solid(0xFF2F56B8) } || third.any { it is SlideShape.TextBox && it.look.fill == Fill.Solid(0xFF2F56B8) })
         val free = third.filterIsInstance<SlideShape.TextBox>().first { b -> b.paragraphs.any { it.text == "Free text" } }
         assertTrue(free.paragraphs[0].runs[0].italic)
         assertEquals(28f, free.paragraphs[0].runs[0].sizePt!!, 0.01f)

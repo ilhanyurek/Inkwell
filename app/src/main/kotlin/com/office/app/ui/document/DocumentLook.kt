@@ -12,6 +12,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.office.core.text.ParaBorder
 import com.office.core.text.RunLook
@@ -49,6 +51,7 @@ internal fun lookSpanStyle(look: RunLook, baseSp: Float, background: Color): Spa
             else -> null
         },
         fontFeatureSettings = if (look.smallCaps) "smcp" else null,
+        letterSpacing = if (look.spacingPt == 0f) TextUnit.Unspecified else (look.spacingPt / (look.sizePt ?: 11f)).em,
     )
 }
 
