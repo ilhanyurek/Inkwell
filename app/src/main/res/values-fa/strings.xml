@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">این ارائه خوانده نشد.</string>
     <string name="error_cannot_read_sheet">این صفحه‌گسترده خوانده نشد.</string>
     <string name="error_no_app">هیچ برنامه‌ای نمی‌تواند این فایل را باز کند.</string>
-    <string name="error_pdf_merge">ادغام PDFها ممکن نشد.</string>
     <string name="error_save_failed">ذخیره نشد. برای انتخاب مکانی دیگر «ذخیره با نام» را امتحان کنید.</string>
     <string name="error_unsupported_format">این نوع فایل پشتیبانی نمی‌شود.</string>
     <string name="exported">صادر شد</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">نمایش گزینه‌ها</string>
     <string name="link_open_title">این پیوند باز شود؟</string>
     <string name="link_no_app">هیچ برنامه‌ای نمی‌تواند این پیوند را باز کند.</string>
+    <string name="tool_not_saved">نتیجه آماده است اما هنوز ذخیره نشده.</string>
+    <string name="tool_crop_nothing_left">با این حاشیه‌ها چیزی از صفحه باقی نمی‌ماند.</string>
+    <string name="tool_merge_no_password">PDF جدید رمز ندارد.</string>
+    <string name="tool_file_unreadable">%1$s خوانده نشد.</string>
+    <string name="ocr_too_long">متن برای کپی کردن خیلی طولانی است. آن را هم‌رسانی یا به‌صورت فایل ذخیره کنید.</string>
+    <string name="tool_too_large">این فایل برای حافظهٔ این گوشی خیلی بزرگ است.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">ఈ ప్రెజెంటేషన్‌ను చదవడం సాధ్యపడలేదు.</string>
     <string name="error_cannot_read_sheet">ఈ స్ప్రెడ్‌షీట్‌ను చదవడం సాధ్యపడలేదు.</string>
     <string name="error_no_app">ఈ ఫైల్‌ను తెరవగల యాప్ ఏదీ లేదు.</string>
-    <string name="error_pdf_merge">PDFలను విలీనం చేయడం సాధ్యపడలేదు.</string>
     <string name="error_save_failed">సేవ్ చేయడం సాధ్యపడలేదు. వేరే లొకేషన్ ఎంచుకోవడానికి \"ఇలా సేవ్ చేయండి\"ని ప్రయత్నించండి.</string>
     <string name="error_unsupported_format">ఈ ఫైల్ రకానికి సపోర్ట్ లేదు.</string>
     <string name="exported">ఎగుమతి చేయబడింది</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">ఎంపికలను చూపించు</string>
     <string name="link_open_title">ఈ లింక్‌ను తెరవాలా?</string>
     <string name="link_no_app">ఈ లింక్‌ను ఏ యాప్ తెరవలేదు.</string>
+    <string name="tool_not_saved">ఫలితం సిద్ధంగా ఉంది, కానీ ఇంకా సేవ్ కాలేదు.</string>
+    <string name="tool_crop_nothing_left">ఈ మార్జిన్‌లతో పేజీలో ఏమీ మిగలదు.</string>
+    <string name="tool_merge_no_password">కొత్త PDFకి పాస్‌వర్డ్ లేదు.</string>
+    <string name="tool_file_unreadable">%1$s చదవడం సాధ్యపడలేదు.</string>
+    <string name="ocr_too_long">వచనం కాపీ చేయడానికి చాలా పొడవుగా ఉంది. షేర్ చేయండి లేదా ఫైల్‌గా సేవ్ చేయండి.</string>
+    <string name="tool_too_large">ఈ ఫైల్ ఈ ఫోన్ మెమరీకి చాలా పెద్దది.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

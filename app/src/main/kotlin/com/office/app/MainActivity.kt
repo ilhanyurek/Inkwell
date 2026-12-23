@@ -1,5 +1,6 @@
 package com.office.app
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.office.app.ui.AppNavHost
+import com.office.app.ui.common.toast
 import com.office.app.ui.ink.PenWatch
 import com.office.app.ui.ink.SPen
 import com.office.app.ui.theme.OfficeTheme
@@ -86,7 +88,16 @@ class MainActivity : AppCompatActivity() {
     @Suppress("DEPRECATION")
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
         awayForResult = true
-        super.startActivityForResult(intent, requestCode, options)
+        try {
+            super.startActivityForResult(intent, requestCode, options)
+        } catch (e: ActivityNotFoundException) {
+            awayForResult = false
+            // Without a request the caller deals with it.
+            if (requestCode < 0) throw e
+            // No file picker or camera on this phone: whoever asked hears that nothing was chosen.
+            toast(this, getString(R.string.error_no_app))
+            window.decorView.post { activityResultRegistry.dispatchResult(requestCode, RESULT_CANCELED, null) }
+        }
     }
 
     @Deprecated("Deprecated in Java")

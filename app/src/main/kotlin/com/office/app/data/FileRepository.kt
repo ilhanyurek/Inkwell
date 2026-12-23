@@ -333,8 +333,10 @@ class FileRepository(private val context: Context) {
     /** Deletes copies and exports of earlier days; called once at start, before anything is opened. */
     suspend fun tidyCache() = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
-        for ((folder, days) in listOf("open" to 1, "online" to 1, "exports" to 7)) {
-            File(context.cacheDir, folder).walkBottomUp().filter { it.isFile && now - it.lastModified() > days * 86_400_000L }.forEach { it.delete() }
+        for ((folder, days) in listOf("open" to 1, "online" to 1, "tools" to 1, "exports" to 7)) {
+            val top = File(context.cacheDir, folder)
+            // A folder is only deleted once it is empty.
+            top.walkBottomUp().filter { it != top && now - it.lastModified() > days * 86_400_000L }.forEach { it.delete() }
         }
     }
 
@@ -342,8 +344,8 @@ class FileRepository(private val context: Context) {
 
     /** A file to hand to other apps, named like the one it is made from; with [extension] in place of its own if given. */
     fun exportFile(name: String, extension: String? = null): File {
-        val clean = name.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001F]"), "_").trim().take(120).ifEmpty { "Inkwell" }
-        return File(exportsDir(), if (extension == null) clean else clean.substringBeforeLast('.').ifEmpty { "Inkwell" } + "." + extension)
+        val clean = safeFileName(name)
+        return File(exportsDir(), if (extension == null) clean else safeFileName(clean.substringBeforeLast('.') + "." + extension))
     }
 
     fun takePersistablePermission(uri: Uri) {
@@ -377,4 +379,14 @@ class FileRepository(private val context: Context) {
             "media",
         )
     }
+}
+
+/** [name] without the signs file systems do not take, and not longer than they allow in any script. Its ending stays. */
+fun safeFileName(name: String): String {
+    val clean = name.replace(Regex("[/\\\\:*?\"<>|\\u0000-\\u001F\\u007F]"), "_").trim()
+    val ending = clean.substringAfterLast('.', "").takeIf { it.length in 1..10 && it.all(Char::isLetterOrDigit) }?.let { ".$it" }.orEmpty()
+    val stem = StringBuilder(clean.removeSuffix(ending).trimEnd('.', ' '))
+    // Names may have 255 bytes; letters of many languages take two or three of them, and something may be added.
+    while (stem.toString().toByteArray().size > 180) stem.setLength(stem.offsetByCodePoints(stem.length, -1))
+    return stem.toString().trimEnd().ifEmpty { "Inkwell" } + ending
 }

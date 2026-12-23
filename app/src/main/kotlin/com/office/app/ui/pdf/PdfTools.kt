@@ -6,21 +6,22 @@ import com.office.app.ui.ink.PdfPages
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
-import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.PDResources
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
-import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
-import com.tom_roush.pdfbox.text.PDFTextStripper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
+import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotation
+import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** A point on a rendered page, normalised to 0..1 from the top-left of what the user sees. */
 data class PagePoint(val x: Float, val y: Float)
@@ -80,28 +81,15 @@ object PdfTools {
 
     private val USAGE_RIGHTS = listOf("UR", "UR3").map(COSName::getPDFName)
 
-    suspend fun merge(files: FileRepository, inputs: List<Uri>, output: Uri): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            // Complete before anything is written: a file that cannot be read must not leave a broken PDF behind.
-            val whole = files.exportFile("merge-${System.nanoTime()}.pdf")
-            val streams = ArrayList<java.io.InputStream>()
-            try {
-                val merger = PDFMergerUtility()
-                inputs.forEach { uri -> merger.addSource(files.openInput(uri).also { streams += it }) }
-                whole.outputStream().use {
-                    merger.destinationStream = it
-                    merger.mergeDocuments(MemoryUsageSetting.setupMixed(64L * 1024 * 1024))
-                }
-                files.writeFile(output, whole)
-            } finally {
-                streams.forEach { runCatching { it.close() } }
-                whole.delete()
-            }
-        }
-    }
-
     /** How much of a file is kept in memory; the rest of a larger one waits in a file beside it. */
-    private const val IN_MEMORY = 48L * 1024 * 1024
+    internal const val IN_MEMORY = 48L * 1024 * 1024
+
+    /** [picture], which hides all that is behind it, as a JPEG for [doc]. */
+    internal fun photo(doc: PDDocument, picture: android.graphics.Bitmap, quality: Float): PDImageXObject {
+        // Of a bitmap that could be transparent the library only keeps coarse colours, and adds a mask.
+        picture.setHasAlpha(false)
+        return JPEGFactory.createFromImage(doc, picture, quality)
+    }
 
     /** Opens a PDF of any size. */
     internal fun load(file: File, password: String = ""): PDDocument =
@@ -256,7 +244,7 @@ object PdfTools {
                         page.rotation = 0
                         page.mediaBox = PDRectangle(0f, 0f, w, h)
                         page.cropBox = PDRectangle(0f, 0f, w, h)
-                        val image = com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromImage(doc, picture, 0.9f)
+                        val image = photo(doc, picture, 0.9f)
                         PDPageContentStream(doc, page, PDPageContentStream.AppendMode.OVERWRITE, true).use { cs -> cs.drawImage(image, 0f, 0f, w, h) }
                         picture.recycle()
                     }
@@ -303,11 +291,10 @@ object PdfTools {
     /** The text of every page, line by line. */
     suspend fun pageTexts(file: File): List<String> = withContext(Dispatchers.IO) {
         load(file).use { doc ->
-            val stripper = PDFTextStripper()
-            (1..doc.numberOfPages).map { n ->
-                stripper.startPage = n
-                stripper.endPage = n
-                runCatching { stripper.getText(doc) }.getOrDefault("")
+            val text = PageText()
+            (0 until doc.numberOfPages).map { i ->
+                ensureActive()
+                text.read(doc, i)
             }
         }
     }
@@ -326,16 +313,6 @@ object PdfTools {
             if (f.exists()) runCatching { return PDType0Font.load(doc, f) }
         }
         return PDType1Font.HELVETICA
-    }
-
-    /** Helvetica only covers WinAnsi; map Turkish letters to their closest ASCII forms. */
-    internal fun asciiFallback(s: String): String = buildString {
-        for (c in s) append(
-            when (c) {
-                'ı' -> 'i'; 'İ' -> 'I'; 'ş' -> 's'; 'Ş' -> 'S'; 'ğ' -> 'g'; 'Ğ' -> 'G'
-                else -> if (c.code < 256) c else '?'
-            },
-        )
     }
 
     /** A point in user space as a [PagePoint] on the displayed page. */

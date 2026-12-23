@@ -3,7 +3,6 @@ package com.office.app.ui.pdf
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.text.Normalizer
 import kotlin.math.abs
@@ -115,7 +114,7 @@ internal object PdfWords {
             line += next
         }
 
-        val stripper = object : PDFTextStripper() {
+        val stripper = object : PageText() {
             override fun writeString(text: String, positions: MutableList<TextPosition>) {
                 val word = ArrayList<TextPosition>()
                 for (p in positions) {

@@ -10,8 +10,13 @@ import java.io.OutputStream
  */
 object PptxWriter {
 
-    /** A slide picture: PNG or JPEG bytes and its pixel size. */
-    class Picture(val bytes: ByteArray, val widthPx: Int, val heightPx: Int, val jpeg: Boolean)
+    /**
+     * A slide picture: its size in pixels and PNG or JPEG bytes. [load] is asked for them when they are written, so that
+     * the pictures of a long presentation are not all in memory at once.
+     */
+    class Picture(val widthPx: Int, val heightPx: Int, val jpeg: Boolean, val load: () -> ByteArray) {
+        constructor(bytes: ByteArray, widthPx: Int, heightPx: Int, jpeg: Boolean) : this(widthPx, heightPx, jpeg, { bytes })
+    }
 
     private const val P = "http://schemas.openxmlformats.org/presentationml/2006/main"
     private const val A = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -27,7 +32,6 @@ object PptxWriter {
     fun writePictures(pictures: List<Picture>, out: OutputStream, widthEmu: Long = 12192000L, heightEmu: Long = 6858000L) {
         require(pictures.isNotEmpty()) { "No slides" }
         val parts = ArrayList<Pair<String, String>>()
-        val binary = ArrayList<Pair<String, ByteArray>>()
 
         val slideOverrides = StringBuilder()
         pictures.indices.forEach { i ->
@@ -54,8 +58,6 @@ object PptxWriter {
 
         pictures.forEachIndexed { i, pic ->
             val ext = if (pic.jpeg) "jpeg" else "png"
-            val media = "ppt/media/image${i + 1}.$ext"
-            binary += media to pic.bytes
             // Fit the picture inside the slide, keeping its aspect ratio.
             val scale = minOf(widthEmu.toDouble() / pic.widthPx, heightEmu.toDouble() / pic.heightPx)
             val cx = (pic.widthPx * scale).toLong()
@@ -65,7 +67,8 @@ object PptxWriter {
             parts += "ppt/slides/slide${i + 1}.xml" to DECL + """<p:sld xmlns:a="$A" xmlns:r="$R" xmlns:p="$P"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/><p:pic><p:nvPicPr><p:cNvPr id="2" name="Page ${i + 1}"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="$x" y="$y"/><a:ext cx="$cx" cy="$cy"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"""
             parts += "ppt/slides/_rels/slide${i + 1}.xml.rels" to DECL + """<Relationships xmlns="$REL"><Relationship Id="rId1" Type="$ODR/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="$ODR/image" Target="../media/image${i + 1}.$ext"/></Relationships>"""
         }
-        ZipPackage.write(out, parts.map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) } + binary)
+        val media = pictures.asSequence().mapIndexed { i, pic -> "ppt/media/image${i + 1}.${if (pic.jpeg) "jpeg" else "png"}" to pic.load() }
+        ZipPackage.write(out, parts.asSequence().map { (k, v) -> k to v.toByteArray(Charsets.UTF_8) } + media)
     }
 
     internal val THEME = """<a:theme xmlns:a="$A" name="Inkwell"><a:themeElements><a:clrScheme name="Inkwell"><a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F2937"/></a:dk2><a:lt2><a:srgbClr val="F3F4F6"/></a:lt2><a:accent1><a:srgbClr val="2F5BC4"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2><a:accent3><a:srgbClr val="9BBB59"/></a:accent3><a:accent4><a:srgbClr val="8064A2"/></a:accent4><a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6><a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink></a:clrScheme><a:fontScheme name="Inkwell"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Inkwell"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="25400"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="38100"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>"""

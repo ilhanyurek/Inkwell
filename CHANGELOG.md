@@ -57,6 +57,12 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - A paragraph you are editing on a PDF page is no longer lost when you go back, save, share or print
 - Changing a word on a PDF page keeps the font, the bold words and the colours of the rest. It also works on turned pages, with text that runs up or down, and in Arabic, Hindi, Chinese, Japanese and other scripts
 - Lists, addresses and tables on a PDF page are edited line by line or cell by cell instead of as one paragraph, and tables are read aloud row by row
+- The PDF tools ask for the password of each protected file, and what they make from it keeps that password
+- Watermarks and page numbers stand upright on turned pages and can be written in every script. Margins are cut from the page as you see it and may have a decimal comma
+- What a tool has made is kept until it is saved, also when the save dialog was closed or the storage was full, and long work can be cancelled
+- Compressing a PDF leaves pictures with transparency or print colours as they are. Photos and scans keep their full colours when they become a PDF, and photos come out of one unchanged
+- Comparing two PDFs also works for long documents and shows the places that differ
+- Text of pages that lie on their side is found, copied and converted in whole words
 - Several files shared to Inkwell at once are all opened
 - Pinned files stay in the recent list however many files you open after them
 - The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher

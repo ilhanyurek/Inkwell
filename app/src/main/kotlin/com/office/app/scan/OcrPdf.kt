@@ -3,6 +3,7 @@ package com.office.app.scan
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import com.office.app.ui.pdf.PageText
 import com.office.app.ui.pdf.PdfLook
 import com.office.app.ui.pdf.PdfText
 import com.office.app.ui.pdf.PdfTools
@@ -18,10 +19,8 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDDeviceGray
-import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.RenderingMode
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.util.Matrix
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -107,7 +106,7 @@ object OcrPdf {
         else PDRectangle(SHORT_SIDE * image.width / image.height, SHORT_SIDE)
         val page = PDPage(box)
         doc.addPage(page)
-        val xo = if (blackAndWhite) bilevel(doc, image) else JPEGFactory.createFromImage(doc, image, 0.8f)
+        val xo = if (blackAndWhite) bilevel(doc, image) else PdfTools.photo(doc, image, 0.8f)
         PDPageContentStream(doc, page).use { it.drawImage(xo, 0f, 0f, box.width, box.height) }
         if (ocr != null && font != null && !ocr.isEmpty) {
             addText(doc, page, font, ocr, PageFrame(0f, 0f, box.width, box.height, 0, image.width, image.height))
@@ -116,11 +115,7 @@ object OcrPdf {
     }
 
     /** True when page [index] of [doc] already has real text (a typed PDF, or one that was made searchable). */
-    fun hasText(doc: PDDocument, index: Int): Boolean {
-        val stripper = PDFTextStripper().apply { startPage = index + 1; endPage = index + 1 }
-        val text = runCatching { stripper.getText(doc) }.getOrDefault("")
-        return text.count { it.isLetterOrDigit() } >= 20
-    }
+    fun hasText(doc: PDDocument, index: Int): Boolean = PageText().read(doc, index).count { it.isLetterOrDigit() } >= 20
 
     /** Renders page [index] for recognition: about 300 dpi, at most 3000 pixels on the long side. */
     private fun renderForOcr(renderer: PdfRenderer, index: Int): Bitmap = renderer.openPage(index).use { page ->
@@ -173,12 +168,10 @@ object OcrPdf {
             PdfTools.load(drawn).use { doc ->
                 val n = doc.numberOfPages
                 val texts = arrayOfNulls<String>(n)
-                val stripper = PDFTextStripper()
+                val text = PageText()
                 for (i in 0 until n) {
                     ensureActive()
-                    stripper.startPage = i + 1
-                    stripper.endPage = i + 1
-                    val own = runCatching { stripper.getText(doc) }.getOrDefault("").trim()
+                    val own = text.read(doc, i).trim()
                     if (own.count { it.isLetterOrDigit() } >= 20) texts[i] = own
                 }
                 val todo = (0 until n).filter { texts[it] == null }

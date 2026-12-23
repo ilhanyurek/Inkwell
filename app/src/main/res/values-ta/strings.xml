@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">இந்த விளக்கக்காட்சியைப் படிக்க முடியவில்லை.</string>
     <string name="error_cannot_read_sheet">இந்த விரிதாளைப் படிக்க முடியவில்லை.</string>
     <string name="error_no_app">இந்தக் கோப்பைத் திறக்கக்கூடிய ஆப்ஸ் எதுவும் இல்லை.</string>
-    <string name="error_pdf_merge">PDFகளை ஒன்றிணைக்க முடியவில்லை.</string>
     <string name="error_save_failed">சேமிக்க முடியவில்லை. வேறு இடத்தைத் தேர்வுசெய்ய \"இவ்வாறு சேமி\" என்பதை முயலுங்கள்.</string>
     <string name="error_unsupported_format">இந்தக் கோப்பு வகை ஆதரிக்கப்படவில்லை.</string>
     <string name="exported">ஏற்றுமதி செய்யப்பட்டது</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">தேர்வுகளைக் காட்டு</string>
     <string name="link_open_title">இந்த இணைப்பைத் திறக்கவா?</string>
     <string name="link_no_app">இந்த இணைப்பைத் திறக்கக்கூடிய செயலி எதுவும் இல்லை.</string>
+    <string name="tool_not_saved">முடிவு தயார், ஆனால் இன்னும் சேமிக்கப்படவில்லை.</string>
+    <string name="tool_crop_nothing_left">இந்த ஓரங்களால் பக்கத்தில் எதுவும் மிஞ்சாது.</string>
+    <string name="tool_merge_no_password">புதிய PDF-க்குக் கடவுச்சொல் இல்லை.</string>
+    <string name="tool_file_unreadable">%1$s படிக்க முடியவில்லை.</string>
+    <string name="ocr_too_long">உரை நகலெடுக்க மிக நீளமானது. பகிரவும் அல்லது கோப்பாகச் சேமிக்கவும்.</string>
+    <string name="tool_too_large">இந்தக் கோப்பு இந்தத் தொலைபேசியின் நினைவகத்துக்கு மிகப் பெரியது.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

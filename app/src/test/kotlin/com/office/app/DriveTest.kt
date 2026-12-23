@@ -21,6 +21,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.office.app.data.FileInfo
 import com.office.app.data.FileUnreachableException
 import com.office.app.data.GoogleDrive
+import com.office.app.tools.PdfOps
+import com.office.app.ui.tools.Picked
+import com.office.app.ui.tools.ToolError
+import com.office.app.ui.tools.WorkingCopies
 import com.office.core.FileKind
 import com.office.core.docx.DocxReader
 import kotlinx.coroutines.flow.first
@@ -184,16 +188,18 @@ class DriveTest {
 
     @Test
     fun pdfsOfDriveAreMerged(): Unit = runBlocking {
-        val whole = File(app.cacheDir, "whole.pdf").apply { createNewFile() }
-        val r = com.office.app.ui.pdf.PdfTools.merge(c.files, listOf(put("a.pdf", "form.pdf"), put("Plan.gdraw", "form.pdf")), Uri.fromFile(whole))
-        assertTrue(r.exceptionOrNull()?.toString().orEmpty(), r.isSuccess)
+        val dir = File(app.cacheDir, "tools/drive").apply { mkdirs() }
+        val copies = WorkingCopies(c.files, dir)
+        val picked = listOf(put("a.pdf", "form.pdf"), put("Plan.gdraw", "form.pdf")).map { Picked(it, c.files.info(it).name, null) }
+        val whole = File(dir, "whole.pdf")
+        PdfOps.merge(picked.map { copies.of(it).file }, whole)
         val pages = com.tom_roush.pdfbox.pdmodel.PDDocument.load(File(fixtures, "form.pdf")).use { it.numberOfPages }
         assertEquals(2 * pages, com.tom_roush.pdfbox.pdmodel.PDDocument.load(whole).use { it.numberOfPages })
-        // One that cannot be read: nothing is written.
-        whole.writeText("before")
+        // One that cannot be read says so.
         drive.offline = true
-        assertTrue(com.office.app.ui.pdf.PdfTools.merge(c.files, listOf(put("a.pdf", "form.pdf"), put("b.pdf", "form.pdf")), Uri.fromFile(whole)).isFailure)
-        assertEquals("before", whole.readText())
+        val error = runCatching { copies.of(Picked(put("b.pdf", "form.pdf"), "b.pdf", null)) }.exceptionOrNull()
+        assertEquals(R.string.error_cannot_open, (error as? ToolError)?.message0)
+        dir.deleteRecursively()
     }
 
     @Test

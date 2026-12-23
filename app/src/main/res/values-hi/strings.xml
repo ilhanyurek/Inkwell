@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">यह प्रेज़ेंटेशन पढ़ा नहीं जा सका।</string>
     <string name="error_cannot_read_sheet">यह स्प्रेडशीट पढ़ी नहीं जा सकी।</string>
     <string name="error_no_app">इस फ़ाइल को खोलने वाला कोई ऐप नहीं है।</string>
-    <string name="error_pdf_merge">PDF को मर्ज नहीं किया जा सका।</string>
     <string name="error_save_failed">सेव नहीं हो सका। कोई दूसरी जगह चुनने के लिए \"इस रूप में सेव करें\" आज़माएं।</string>
     <string name="error_unsupported_format">यह फ़ाइल टाइप काम नहीं करता।</string>
     <string name="exported">निर्यात किया गया</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">विकल्प दिखाएँ</string>
     <string name="link_open_title">यह लिंक खोलें?</string>
     <string name="link_no_app">कोई ऐप यह लिंक नहीं खोल सकता।</string>
+    <string name="tool_not_saved">नतीजा तैयार है, पर अभी सेव नहीं हुआ है।</string>
+    <string name="tool_crop_nothing_left">इन मार्जिन से पेज का कुछ भी नहीं बचता।</string>
+    <string name="tool_merge_no_password">नई PDF पर कोई पासवर्ड नहीं है।</string>
+    <string name="tool_file_unreadable">%1$s को पढ़ा नहीं जा सका।</string>
+    <string name="ocr_too_long">टेक्स्ट कॉपी करने के लिए बहुत लंबा है। इसे शेयर करें या फ़ाइल के रूप में सेव करें।</string>
+    <string name="tool_too_large">यह फ़ाइल इस फ़ोन की मेमोरी के लिए बहुत बड़ी है।</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

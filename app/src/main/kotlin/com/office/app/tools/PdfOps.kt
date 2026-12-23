@@ -11,9 +11,13 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.office.app.export.PdfExporter
 import com.office.app.ui.pdf.PagePlace
+import com.office.app.ui.pdf.PagePoint
+import com.office.app.ui.pdf.PageText
 import com.office.app.ui.pdf.PdfArrange
 import com.office.app.ui.pdf.PdfLook
 import com.office.app.ui.pdf.PdfMarks
+import com.office.app.ui.pdf.PdfTextStyle
+import com.office.app.ui.pdf.PdfTextWriter
 import com.office.app.ui.pdf.PdfTools
 import com.office.app.ui.common.Pictures
 import com.office.app.ui.slides.SlideRenderer
@@ -30,6 +34,9 @@ import com.office.core.text.TextRun
 import com.office.core.util.TextDiff
 import com.office.core.rtf.Rtf
 import com.office.core.zip.ZipPackage
+import com.tom_roush.pdfbox.cos.COSArray
+import com.tom_roush.pdfbox.cos.COSBase
+import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.multipdf.PDFMergerUtility
@@ -40,19 +47,22 @@ import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
-import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
-import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
-import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.tom_roush.pdfbox.util.Matrix as PdfMatrix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.security.SecureRandom
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** File-to-file operations behind the Tools tab. Inputs are local copies; all functions run on IO. */
 object PdfOps {
@@ -88,11 +98,12 @@ object PdfOps {
 
     // --- Organize -----------------------------------------------------------------------------
 
+    /** Puts [inputs], which must be readable without a password, one after the other. */
     suspend fun merge(inputs: List<File>, output: File) = withContext(Dispatchers.IO) {
         val merger = PDFMergerUtility()
         inputs.forEach { merger.addSource(it) }
         merger.destinationFileName = output.absolutePath
-        merger.mergeDocuments(MemoryUsageSetting.setupMainMemoryOnly())
+        merger.mergeDocuments(MemoryUsageSetting.setupMixed(PdfTools.IN_MEMORY).setTempDir(output.absoluteFile.parentFile))
     }
 
     /**
@@ -131,9 +142,12 @@ object PdfOps {
     suspend fun split(file: File, every: Int, dir: File, password: String? = null): List<File> = withContext(Dispatchers.IO) {
         val base = file.nameWithoutExtension
         val parts = ArrayList<File>()
+        val pages = pageCount(file, password)
+        val digits = ((pages + every - 1) / every).toString().length
         suspend fun cut(from: File, count: Int, password: String?) {
+            ensureActive()
             if (count <= every) {
-                parts += File(dir, "$base-${parts.size + 1}.pdf").also { extractPages(from, (0 until count).toList(), it, password) }
+                parts += File(dir, "$base-${number(parts.size + 1, digits)}.pdf").also { extractPages(from, (0 until count).toList(), it, password) }
                 return
             }
             val half = ((count + every - 1) / every / 2) * every
@@ -147,20 +161,26 @@ object PdfOps {
                 }
             }
         }
-        cut(file, pageCount(file, password), password)
+        cut(file, pages, password)
         parts
     }
+
+    /** With zeros in front, so that a folder sorted by name has the pages in their order. */
+    private fun number(n: Int, digits: Int) = "$n".padStart(digits, '0')
 
     // --- Optimize -----------------------------------------------------------------------------
 
     /**
-     * Re-encodes page images as JPEG, downscaled to [maxSide] pixels at [quality]. Images with transparency are
-     * left alone. Returns false when the result would not be smaller, in which case [output] is a plain copy.
+     * Re-encodes page images as JPEG, downscaled to [maxSide] pixels at [quality]. Images with transparency and those
+     * made for printing are left alone. Returns false when the result would not be smaller; [output] is a plain copy then.
      */
     suspend fun compress(file: File, maxSide: Int, quality: Float, output: File, password: String? = null): Boolean = withContext(Dispatchers.IO) {
         load(file, password).use { doc ->
-            val done = HashMap<Any, PDImageXObject>()
-            for (page in doc.pages) compressResources(doc, page.resources, maxSide, quality, done, 0)
+            val done = HashMap<Any, PDImageXObject?>()
+            for (page in doc.pages) {
+                ensureActive()
+                compressResources(doc, page.resources, maxSide, quality, done, 0)
+            }
             doc.save(output)
         }
         if (output.length() >= file.length()) {
@@ -169,7 +189,8 @@ object PdfOps {
         } else true
     }
 
-    private fun compressResources(doc: PDDocument, res: PDResources?, maxSide: Int, quality: Float, done: HashMap<Any, PDImageXObject>, depth: Int) {
+    /** [done] holds what became of each image, null when it stays as it is: a logo is on every page. */
+    private fun compressResources(doc: PDDocument, res: PDResources?, maxSide: Int, quality: Float, done: HashMap<Any, PDImageXObject?>, depth: Int) {
         if (res == null || depth > 4) return
         for (name in res.xObjectNames.toList()) {
             val x = runCatching { res.getXObject(name) }.getOrNull() ?: continue
@@ -177,21 +198,43 @@ object PdfOps {
                 is PDFormXObject -> compressResources(doc, x.resources, maxSide, quality, done, depth + 1)
                 is PDImageXObject -> {
                     val key = x.cosObject
-                    val already = done[key]
-                    if (already != null) { res.put(name, already); continue }
-                    if (x.cosObject.getDictionaryObject(COSName.SMASK) != null || x.isStencil || x.bitsPerComponent == 1) continue
-                    val bmp = runCatching { x.image }.getOrNull() ?: continue
-                    val scale = minOf(1f, maxSide.toFloat() / maxOf(bmp.width, bmp.height))
-                    val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
-                    val opaque = if (scaled.hasAlpha()) scaled.copy(Bitmap.Config.RGB_565, false) else scaled
-                    val jpeg = runCatching { JPEGFactory.createFromImage(doc, opaque, quality) }.getOrNull() ?: continue
-                    if (jpeg.cosObject.length < x.cosObject.length) {
-                        res.put(name, jpeg)
-                        done[key] = jpeg
-                    }
+                    if (key !in done) done[key] = if (x.bitsPerComponent == 1 || !plain(x)) null else runCatching { smaller(doc, x, maxSide, quality) }.getOrNull()
+                    done[key]?.let { res.put(name, it) }
                 }
             }
         }
+    }
+
+    /** [x] as a JPEG, or null when that is not smaller. */
+    private fun smaller(doc: PDDocument, x: PDImageXObject, maxSide: Int, quality: Float): PDImageXObject? {
+        val bmp = x.image ?: return null
+        if (transparent(x)) return null
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(bmp.width, bmp.height))
+        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true) else bmp
+        val jpeg = PdfTools.photo(doc, scaled, quality)
+        if (scaled !== bmp) scaled.recycle()
+        return jpeg.takeIf { it.cosObject.length < x.cosObject.length }
+    }
+
+    /** True when something behind [x] shows through. Many programs, this one too, have written masks that hide nothing. */
+    private fun transparent(x: PDImageXObject): Boolean = x.cosObject.containsKey(COSName.SMASK) && x.image.let { it == null || usesAlpha(it) }
+
+    /** True for pictures in the colours of a screen without other effects, which look the same when they are written anew. */
+    private fun plain(x: PDImageXObject): Boolean {
+        val d = x.cosObject
+        if (x.isStencil || d.containsKey(COSName.MASK) || d.containsKey(COSName.DECODE)) return false
+        val space = d.getDictionaryObject(COSName.COLORSPACE, COSName.CS)
+        fun screen(c: COSBase?): Boolean = when (c) {
+            is COSName -> c == COSName.DEVICERGB || c == COSName.DEVICEGRAY || c == COSName.RGB || c == COSName.G
+            is COSArray -> when (c.getObject(0)) {
+                COSName.ICCBASED -> (c.getObject(1) as? COSDictionary)?.getInt(COSName.N, 0) in setOf(1, 3)
+                COSName.INDEXED, COSName.I -> screen(c.getObject(1))
+                COSName.CALRGB, COSName.CALGRAY -> true
+                else -> c.size() == 1 && screen(c.getObject(0) as? COSName)
+            }
+            else -> false
+        }
+        return screen(space)
     }
 
     /** Loads leniently and writes the document again, which rebuilds a broken cross-reference table. */
@@ -215,9 +258,10 @@ object PdfOps {
         output: File,
     ) = withContext(Dispatchers.IO) {
         PDDocument().use { doc ->
-            for (uri in images) {
-                val bmp = decodeImage(context, uri, 2400) ?: continue
-                val img = if (documentFilter) scanFilter(bmp) else bmp
+            for ((n, uri) in images.withIndex()) {
+                ensureActive()
+                val bmp = decodeImage(context, uri, 2400) ?: throw UnreadablePicture(n)
+                val img = if (documentFilter) scanFilter(bmp).also { bmp.recycle() } else bmp
                 val landscape = img.width > img.height
                 val box = when (size) {
                     PageSize.A4 -> if (landscape) PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width) else PDRectangle.A4
@@ -229,7 +273,7 @@ object PdfOps {
                 }
                 val page = PDPage(box)
                 doc.addPage(page)
-                val xo = if (usesAlpha(img)) LosslessFactory.createFromImage(doc, img) else JPEGFactory.createFromImage(doc, img, 0.85f)
+                val xo = if (usesAlpha(img)) LosslessFactory.createFromImage(doc, img) else PdfTools.photo(doc, img, 0.85f)
                 val availW = box.width - marginPt * 2
                 val availH = box.height - marginPt * 2
                 val s = minOf(availW / img.width, availH / img.height)
@@ -238,11 +282,14 @@ object PdfOps {
                 PDPageContentStream(doc, page).use { cs ->
                     cs.drawImage(xo, (box.width - w) / 2, (box.height - h) / 2, w, h)
                 }
+                img.recycle()
             }
-            require(doc.numberOfPages > 0) { "No readable images" }
             doc.save(output)
         }
     }
+
+    /** The picture at place [index] of those that were chosen is damaged or of a kind Android does not know. */
+    class UnreadablePicture(val index: Int) : Exception("Unreadable picture")
 
     /** True when some pixel is actually transparent (PNG screenshots usually are fully opaque). */
     private fun usesAlpha(b: Bitmap): Boolean {
@@ -301,14 +348,18 @@ object PdfOps {
     // --- Convert from PDF -----------------------------------------------------------------------
 
     /** Renders pages with the platform renderer, with all that lies on them; [onPage] receives each page bitmap and must not keep it. */
-    suspend fun renderPages(file: File, pages: List<Int>?, longSidePx: Int, onPage: (Int, Bitmap) -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun renderPages(file: File, pages: List<Int>?, longSidePx: Int, onPage: (Int, Bitmap) -> Unit) =
+        render(file, pages, { w, h -> longSidePx.toFloat() / maxOf(w, h) }, onPage)
+
+    /** [scale] says how many pixels a point gets on a page of a size in points. */
+    private suspend fun render(file: File, pages: List<Int>?, scale: (Int, Int) -> Float, onPage: (Int, Bitmap) -> Unit) = withContext(Dispatchers.IO) {
         PdfLook.drawnIn(file, pages) { drawn ->
             ParcelFileDescriptor.open(drawn, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
                 PdfRenderer(pfd).use { r ->
                     for (i in pages ?: (0 until r.pageCount).toList()) {
                         ensureActive()
                         r.openPage(i).use { page ->
-                            val s = longSidePx.toFloat() / maxOf(page.width, page.height)
+                            val s = scale(page.width, page.height)
                             val bmp = Bitmap.createBitmap((page.width * s).toInt().coerceAtLeast(1), (page.height * s).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
                             bmp.eraseColor(android.graphics.Color.WHITE)
                             page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -324,17 +375,12 @@ object PdfOps {
     /** Writes each page as an image via [sink] (file name, bytes). [dpi] is relative to 72 dpi page units. */
     suspend fun pdfToImages(file: File, dpi: Int, format: ImageFormat, sink: (String, ByteArray) -> Unit) {
         val base = file.nameWithoutExtension
-        val longSide = withContext(Dispatchers.IO) {
-            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { r -> r.openPage(0).use { maxOf(it.width, it.height) } }
-            }
-        }
-        val px = (longSide * dpi / 72f).toInt().coerceIn(200, 6000)
-        renderPages(file, null, px) { i, bmp ->
+        val digits = pageCount(file).toString().length
+        render(file, null, { w, h -> (dpi / 72f).coerceIn(200f / maxOf(w, h), 6000f / maxOf(w, h)) }) { i, bmp ->
             val bytes = ByteArrayOutputStream().also {
                 if (format == ImageFormat.PNG) bmp.compress(Bitmap.CompressFormat.PNG, 100, it) else bmp.compress(Bitmap.CompressFormat.JPEG, 90, it)
             }.toByteArray()
-            sink("$base-${i + 1}.${if (format == ImageFormat.PNG) "png" else "jpg"}", bytes)
+            sink("$base-${number(i + 1, digits)}.${if (format == ImageFormat.PNG) "png" else "jpg"}", bytes)
         }
     }
 
@@ -342,11 +388,10 @@ object PdfOps {
         load(file, password).use { doc ->
             // What a form was filled in with is part of its text.
             runCatching { PdfLook.everything(doc) }
-            val stripper = PDFTextStripper()
-            (1..doc.numberOfPages).joinToString("\n\n") { n ->
-                stripper.startPage = n
-                stripper.endPage = n
-                runCatching { stripper.getText(doc) }.getOrDefault("").trim()
+            val text = PageText()
+            (0 until doc.numberOfPages).joinToString("\n\n") { i ->
+                ensureActive()
+                text.read(doc, i).trim()
             }
         }
     }
@@ -356,11 +401,10 @@ object PdfOps {
         val paragraphs = ArrayList<Paragraph>()
         load(file, password).use { doc ->
             runCatching { PdfLook.everything(doc) }
-            val stripper = PDFTextStripper().apply { paragraphStart = "\n\u0000"; paragraphEnd = "" }
+            val reader = PageText().apply { paragraphStart = "\n\u0000"; paragraphEnd = "" }
             for (n in 1..doc.numberOfPages) {
-                stripper.startPage = n
-                stripper.endPage = n
-                val text = runCatching { stripper.getText(doc) }.getOrDefault("")
+                ensureActive()
+                val text = reader.read(doc, n - 1)
                 if (doc.numberOfPages > 1) paragraphs += Paragraph(listOf(TextRun(pageLabel(n))), ParagraphStyle.HEADING2)
                 text.split('\u0000').map { block -> block.lines().joinToString(" ") { it.trim() }.replace(Regex(" +"), " ").trim() }
                     .filter { it.isNotEmpty() }
@@ -385,58 +429,65 @@ object PdfOps {
     suspend fun pdfToPowerPoint(file: File, output: File) {
         val pictures = ArrayList<PptxWriter.Picture>()
         var aspect = 16f / 9f
-        renderPages(file, null, 1920) { i, bmp ->
-            if (i == 0) aspect = bmp.width.toFloat() / bmp.height
-            val bytes = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
-            pictures += PptxWriter.Picture(bytes, bmp.width, bmp.height, jpeg = true)
-        }
-        val width = 12192000L
-        withContext(Dispatchers.IO) {
-            output.outputStream().use { PptxWriter.writePictures(pictures, it, width, (width / aspect).toLong()) }
+        val made = File(output.absoluteFile.parentFile, "slides_${System.nanoTime()}")
+        try {
+            made.mkdirs()
+            renderPages(file, null, 1920) { i, bmp ->
+                if (i == 0) aspect = bmp.width.toFloat() / bmp.height
+                val picture = File(made, "$i.jpg")
+                picture.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+                pictures += PptxWriter.Picture(bmp.width, bmp.height, jpeg = true) { picture.readBytes() }
+            }
+            val width = 12192000L
+            withContext(Dispatchers.IO) {
+                output.outputStream().use { PptxWriter.writePictures(pictures, it, width, (width / aspect).toLong()) }
+            }
+        } finally {
+            made.deleteRecursively()
         }
     }
 
     // --- Edit & secure --------------------------------------------------------------------------
 
-    private suspend fun stamp(file: File, output: File, password: String?, draw: (PDDocument, PDPage, Int, Int, PDPageContentStream) -> Unit) =
+    /** Writes one line of text; see [PdfTextWriter.line]. */
+    private fun interface LineWriter {
+        fun line(text: String, style: PdfTextStyle, x: Float, y: Float, angle: Int)
+    }
+
+    private suspend fun stamp(file: File, output: File, password: String?, draw: LineWriter.(PDPage, Int, Int, PDPageContentStream) -> Unit) =
         withContext(Dispatchers.IO) {
             load(file, password).use { doc ->
                 val count = doc.numberOfPages
+                val fonts = PdfTextWriter.Fonts(doc)
                 doc.pages.forEachIndexed { i, page ->
-                    PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs -> draw(doc, page, i, count, cs) }
+                    ensureActive()
+                    PDPageContentStream(doc, page, PDPageContentStream.AppendMode.APPEND, true, true).use { cs ->
+                        LineWriter { text, style, x, y, angle -> PdfTextWriter.line(doc, cs, fonts, text, style, x, y, angle) }.draw(page, i, count, cs)
+                    }
                 }
                 doc.save(output)
             }
         }
 
-    private fun fontFor(doc: PDDocument, text: String) = PdfTools.loadFont(doc).let { f ->
-        f to (if (f is PDType1Font) PdfTools.asciiFallback(text) else text)
-    }
+    /** The width and height of [page] as it is shown. */
+    private fun shown(page: PDPage): Pair<Float, Float> = page.cropBox.let { b -> if (page.rotation % 180 == 0) b.width to b.height else b.height to b.width }
 
-    private fun alpha(cs: PDPageContentStream, opacity: Float) {
-        cs.setGraphicsStateParameters(PDExtendedGraphicsState().apply { nonStrokingAlphaConstant = opacity; strokingAlphaConstant = opacity })
-    }
-
-    private fun rgb(color: Int) = floatArrayOf(((color shr 16) and 0xFF) / 255f, ((color shr 8) and 0xFF) / 255f, (color and 0xFF) / 255f)
-
-    /** Draws [text] across the middle of every page at [angle] degrees. */
+    /** Draws [text] across the middle of every page, turned by [angle] degrees against the clock on the page as it is shown. */
     suspend fun watermark(file: File, text: String, sizePt: Float, opacity: Float, angle: Float, color: Int, output: File, password: String? = null) {
-        val fonts = HashMap<PDDocument, Pair<com.tom_roush.pdfbox.pdmodel.font.PDFont, String>>()
-        stamp(file, output, password) { doc, page, _, _, cs ->
-            val (font, safe) = fonts.getOrPut(doc) { fontFor(doc, text) }
+        val style = PdfTextStyle(sizePt, bold = false, italic = false, rgb = color and 0xFFFFFF, align = 1, family = 0)
+        stamp(file, output, password) { page, _, _, cs ->
             val box = page.cropBox
-            val width = font.getStringWidth(safe) / 1000f * sizePt
-            val c = rgb(color)
-            alpha(cs, opacity)
-            cs.beginText()
-            cs.setFont(font, sizePt)
-            cs.setNonStrokingColor(c[0], c[1], c[2])
-            val m = PdfMatrix.getTranslateInstance(box.lowerLeftX + box.width / 2, box.lowerLeftY + box.height / 2)
-            m.rotate(Math.toRadians(angle.toDouble()))
-            m.translate(-width / 2, -sizePt / 3)
-            cs.setTextMatrix(m)
-            cs.showText(safe)
-            cs.endText()
+            val turn = angle.roundToInt() + page.rotation
+            // The middle of the letters is a third of their size above the line they stand on.
+            val below = sizePt / 3
+            val slope = Math.toRadians(turn.toDouble())
+            cs.setGraphicsStateParameters(PDExtendedGraphicsState().apply { nonStrokingAlphaConstant = opacity; strokingAlphaConstant = opacity })
+            line(
+                text, style,
+                box.lowerLeftX + box.width / 2 + sin(slope).toFloat() * below,
+                box.lowerLeftY + box.height / 2 - cos(slope).toFloat() * below,
+                turn,
+            )
         }
     }
 
@@ -450,33 +501,28 @@ object PdfOps {
         output: File,
         password: String? = null,
     ) {
-        stamp(file, output, password) { doc, page, i, count, cs ->
+        val align = if (position.name.endsWith("LEFT")) 0 else if (position.name.endsWith("CENTER")) 1 else 2
+        val style = PdfTextStyle(sizePt, bold = false, italic = false, rgb = 0x333333, align = align, family = 0)
+        stamp(file, output, password) { page, i, count, _ ->
             val n = start + i
             val label = when (format) {
                 NumberFormat.PLAIN -> "$n"
                 NumberFormat.OF_TOTAL -> "$n / ${count + start - 1}"
                 NumberFormat.PAGE_WORD -> "$pageWord $n"
             }
-            val (font, safe) = fontFor(doc, label)
-            val box = page.cropBox
-            val w = font.getStringWidth(safe) / 1000f * sizePt
+            val (width, height) = shown(page)
             val margin = 28f
-            val x = when (position) {
-                Position.TOP_LEFT, Position.BOTTOM_LEFT -> box.lowerLeftX + margin
-                Position.TOP_CENTER, Position.BOTTOM_CENTER -> box.lowerLeftX + (box.width - w) / 2
-                else -> box.upperRightX - margin - w
-            }
-            val y = if (position.name.startsWith("TOP")) box.upperRightY - margin - sizePt else box.lowerLeftY + margin
-            cs.beginText()
-            cs.setFont(font, sizePt)
-            cs.setNonStrokingColor(0.2f, 0.2f, 0.2f)
-            cs.newLineAtOffset(x, y)
-            cs.showText(safe)
-            cs.endText()
+            val along = when (align) { 0 -> margin; 1 -> width / 2; else -> width - margin }
+            val down = if (position.name.startsWith("TOP")) margin + sizePt else height - margin
+            val (x, y) = PdfTools.toUserSpace(page, PagePoint(along / width, down / height))
+            line(label, style, x, y, page.rotation)
         }
     }
 
-    /** AES-256 encryption. [ownerPassword] defaults to the user password. */
+    /**
+     * AES-256 encryption. Whoever opens a file with the password of its owner may do everything, so what is not allowed
+     * would mean nothing if that were the same one; the file gets another for its owner then, which nobody knows.
+     */
     suspend fun protect(
         file: File,
         userPassword: String,
@@ -497,7 +543,8 @@ object PdfOps {
                 setCanFillInForm(allowEdit)
                 setCanAssembleDocument(allowEdit)
             }
-            val policy = StandardProtectionPolicy(userPassword, userPassword, perms).apply { encryptionKeyLength = 256 }
+            val owner = if (allowPrint && allowCopy && allowEdit) userPassword else ByteArray(24).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(Locale.ROOT, it) }
+            val policy = StandardProtectionPolicy(owner, userPassword, perms).apply { encryptionKeyLength = 256 }
             doc.protect(policy)
             doc.save(output)
         }
@@ -505,20 +552,24 @@ object PdfOps {
 
     suspend fun unlock(file: File, password: String, output: File) = PdfTools.decrypt(file, password, output)
 
-    /** Trims [marginsPt] (left, top, right, bottom) off the visible area of the chosen pages (all when null). */
+    /** Trims [marginsPt] (left, top, right, bottom) off the visible area of the chosen pages (all when null), as they are shown. */
     suspend fun crop(file: File, pages: Set<Int>?, marginsPt: FloatArray, output: File, password: String? = null) = withContext(Dispatchers.IO) {
         load(file, password).use { doc ->
+            val (left, top, right, bottom) = marginsPt.toList()
             doc.pages.forEachIndexed { i, page ->
                 if (pages != null && i !in pages) return@forEachIndexed
-                val b = page.cropBox
-                val (l, t, r, bo) = marginsPt.toList()
-                val w = (b.width - l - r).coerceAtLeast(10f)
-                val h = (b.height - t - bo).coerceAtLeast(10f)
-                page.cropBox = PDRectangle(b.lowerLeftX + l, b.lowerLeftY + bo, w, h)
+                val (width, height) = shown(page)
+                if (width - left - right < 10f || height - top - bottom < 10f) throw NothingLeft()
+                val (x0, y0) = PdfTools.toUserSpace(page, PagePoint(left / width, top / height))
+                val (x1, y1) = PdfTools.toUserSpace(page, PagePoint(1 - right / width, 1 - bottom / height))
+                page.cropBox = PDRectangle(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
             }
             doc.save(output)
         }
     }
+
+    /** The margins to trim are as large as a page. */
+    class NothingLeft : Exception("Nothing would be left of the page")
 
     /** Burns form fields and annotations (highlights, notes, stamps) into the page so they can no longer change. */
     suspend fun flatten(file: File, output: File, password: String? = null) = withContext(Dispatchers.IO) {
@@ -565,14 +616,14 @@ object PdfOps {
                     when (val x = runCatching { res.getXObject(name) }.getOrNull()) {
                         is PDFormXObject -> walk(x.resources, depth + 1)
                         is PDImageXObject -> {
+                            ensureActive()
                             if (!seen.add(x.cosObject)) continue
-                            val bmp = runCatching { x.image }.getOrNull() ?: continue
+                            val photo = runCatching { jpeg(x) }.getOrNull()
+                            val bytes = photo ?: runCatching { x.image }.getOrNull()?.let { bmp ->
+                                ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+                            } ?: continue
                             n++
-                            val png = bmp.hasAlpha() || x.suffix == "png"
-                            val bytes = ByteArrayOutputStream().also {
-                                bmp.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)
-                            }.toByteArray()
-                            sink("${file.nameWithoutExtension}-image$n.${if (png) "png" else "jpg"}", bytes)
+                            sink("${file.nameWithoutExtension}-image$n.${if (photo != null) "jpg" else "png"}", bytes)
                         }
                         else -> {}
                     }
@@ -581,6 +632,12 @@ object PdfOps {
             doc.pages.forEach { walk(it.resources, 0) }
         }
         n
+    }
+
+    /** The file of a photo as it was put into the PDF, or null when it is stored in another way or shown in other colours. */
+    private fun jpeg(x: PDImageXObject): ByteArray? {
+        if (x.stream.filters.lastOrNull() != COSName.DCT_DECODE || !plain(x) || transparent(x)) return null
+        return x.createInputStream(listOf(COSName.DCT_DECODE.name)).use { it.readBytes() }.takeIf { it.size > 2 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte() }
     }
 
     /** Line differences between the texts of two PDFs, page by page. */

@@ -25,9 +25,11 @@ import java.text.Normalizer
 import java.util.IdentityHashMap
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** How a paragraph's text is drawn. */
 data class PdfTextStyle(
@@ -144,10 +146,10 @@ data class PdfTextBlock(
 /** Chinese, Japanese and the like, whose words are not set apart by spaces. */
 private fun isWide(c: Char): Boolean = c.code in 0x2E80..0x9FFF || c.code in 0xF900..0xFAFF || c.code in 0xFF00..0xFFEF
 
-/** The page turned so that text running at [angle] degrees is upright. */
+/** The page turned so that text running at [angle] degrees, from 0 up to 360, is upright. */
 internal class TextFrame(val angle: Int) {
-    private val cos = when (angle) { 0 -> 1f; 180 -> -1f; else -> 0f }
-    private val sin = when (angle) { 90 -> 1f; 270 -> -1f; else -> 0f }
+    private val cos = when (angle) { 0 -> 1f; 180 -> -1f; 90, 270 -> 0f; else -> cos(Math.toRadians(angle.toDouble())).toFloat() }
+    private val sin = when (angle) { 90 -> 1f; 270 -> -1f; 0, 180 -> 0f; else -> sin(Math.toRadians(angle.toDouble())).toFloat() }
 
     fun x(px: Float, py: Float) = px * cos + py * sin
     fun y(px: Float, py: Float) = -px * sin + py * cos

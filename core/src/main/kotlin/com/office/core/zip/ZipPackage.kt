@@ -156,11 +156,14 @@ class ZipPackage(val entries: Map<String, ByteArray>) {
             return parts.joinToString("/")
         }
 
-        fun write(output: OutputStream, entries: List<Pair<String, ByteArray>>) {
+        /** OpenDocument requires "mimetype" first and uncompressed; it is written that way when present. */
+        fun write(output: OutputStream, entries: List<Pair<String, ByteArray>>) =
+            write(output, entries.sortedBy { if (it.first == "mimetype") 0 else 1 }.asSequence())
+
+        /** Writes [entries] one after the other, so that large ones need not all be in memory at once. */
+        fun write(output: OutputStream, entries: Sequence<Pair<String, ByteArray>>) {
             val zip = ZipOutputStream(output)
-            // OpenDocument requires "mimetype" first and uncompressed; it is written that way when present.
-            val ordered = entries.sortedBy { if (it.first == "mimetype") 0 else 1 }
-            for ((name, data) in ordered) {
+            for ((name, data) in entries) {
                 val entry = ZipEntry(name)
                 if (name == "mimetype") {
                     entry.method = ZipEntry.STORED

@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">Не удалось прочитать презентацию.</string>
     <string name="error_cannot_read_sheet">Не удалось прочитать таблицу.</string>
     <string name="error_no_app">Нет приложения, которое может открыть этот файл.</string>
-    <string name="error_pdf_merge">Не удалось объединить PDF.</string>
     <string name="error_save_failed">Не удалось сохранить. Выберите другое место через «Сохранить как».</string>
     <string name="error_unsupported_format">Этот тип файлов не поддерживается.</string>
     <string name="exported">Экспортировано</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">Показать варианты</string>
     <string name="link_open_title">Открыть эту ссылку?</string>
     <string name="link_no_app">Нет приложения, которое может открыть эту ссылку.</string>
+    <string name="tool_not_saved">Результат готов, но ещё не сохранён.</string>
+    <string name="tool_crop_nothing_left">С такими полями от страницы ничего не останется.</string>
+    <string name="tool_merge_no_password">У нового PDF нет пароля.</string>
+    <string name="tool_file_unreadable">Не удалось прочитать %1$s.</string>
+    <string name="ocr_too_long">Текст слишком длинный для копирования. Поделитесь им или сохраните в файл.</string>
+    <string name="tool_too_large">Этот файл слишком велик для памяти этого телефона.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d совпадение</item>
         <item quantity="few">%d совпадения</item>

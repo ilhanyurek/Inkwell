@@ -341,4 +341,16 @@ class PdfViewerTest {
         }
         assertEquals("Yes", fields("open")["agree"])
     }
+
+    @Test
+    fun aPageOfTheOverviewOpensWhereverItIsTouched() {
+        open()
+        for ((page, right) in listOf(3 to true, 1 to false)) {
+            rule.onNodeWithTag("pdf_pages").performClick()
+            wait("pdf_thumb_$page")
+            rule.onNodeWithTag("pdf_thumb_$page").performTouchInput { click(androidx.compose.ui.geometry.Offset(if (right) width - 3f else 3f, 60f)) }
+            until { !there("pdf_thumb_$page") }
+            until { there("pdf_page_$page") }
+        }
+    }
 }

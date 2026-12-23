@@ -67,9 +67,13 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Takes the glyphs of [block] out of its page and writes the new text in their place. */
-internal class PdfTextWriter(private val doc: PDDocument, private val block: PdfTextBlock, private val paragraph: TextParagraph?) {
-
-    private val page: PDPage = doc.getPage(block.page)
+internal class PdfTextWriter(
+    private val doc: PDDocument,
+    private val block: PdfTextBlock,
+    private val paragraph: TextParagraph?,
+    private val fonts: Fonts = Fonts(doc),
+) {
+    private val page: PDPage by lazy { doc.getPage(block.page) }
     private val frame = TextFrame(block.angle)
 
     /** [origins] tells for each letter of [newText] which letter of the old text it was or looks like. */
@@ -83,6 +87,9 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
             if (text.isNotBlank()) write(cs, layout(text, origins, style), style)
         }
     }
+
+    /** Writes [text] at the place of the block and leaves what is there. */
+    private fun add(cs: PDPageContentStream, text: String) = write(cs, layout(text, IntArray(text.length), block.style), block.style)
 
     private fun cover(cs: PDPageContentStream, background: Int) {
         val pad = block.style.sizePt * 0.15f
@@ -177,7 +184,7 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
         // The fonts: what cannot be written with its own gets one that has all the letters needed.
         val lacking = LinkedHashMap<Pair<Look, Boolean>, StringBuilder>()
         for (p in lines.flatten().flatMap { it.third }) if (own(p) == null) lacking.getOrPut(Look(p.look) to p.shaped) { StringBuilder() }.append(p.text)
-        val substitutes = lacking.mapValues { (key, needed) -> (if (key.second) null else Fonts(doc).like(key.first, needed.toString())) ?: DrawnPen(doc, key.first) }
+        val substitutes = lacking.mapValues { (key, needed) -> (if (key.second) null else fonts.like(key.first, needed.toString())) ?: fonts.drawn(key.first, needed.toString()) }
         fun piece(p: Part) = Piece(p.text, own(p) ?: substitutes.getValue(Look(p.look) to p.shaped), p.look, p.rise)
 
         val rows = ArrayList<Row>()
@@ -280,14 +287,14 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
     // --- fonts --------------------------------------------------------------------------------------
 
     /** What a font has to look like. */
-    private data class Look(val bold: Boolean, val italic: Boolean, val family: Int) {
+    data class Look(val bold: Boolean, val italic: Boolean, val family: Int) {
         constructor(s: PdfTextStyle) : this(s.bold, s.italic, s.family)
     }
 
     /** Writes letters that belong together with a font: how much larger than the text it has to be, and its codes for them. */
-    private data class Signs(val font: PDFont, val unit: Float, val codes: String?)
+    data class Signs(val font: PDFont, val unit: Float, val codes: String?)
 
-    private abstract class Pen(val heavy: Boolean, val slant: Float) {
+    abstract class Pen(val heavy: Boolean, val slant: Float) {
         abstract fun can(text: String): Boolean
         /** The width of [text] at a size of 1. */
         abstract fun width(text: String): Float
@@ -456,8 +463,18 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
         }
     }
 
-    /** Finds fonts for text that cannot be written with the ones of the page. */
-    private class Fonts(private val doc: PDDocument) {
+    /** Finds fonts for text that cannot be written with the ones of the page. Each of them gets into the file only once. */
+    class Fonts(private val doc: PDDocument) {
+        private val loaded = HashMap<String, PDFont?>()
+        private val drawn = HashMap<Pair<Look, String>, Pen>()
+
+        private fun once(name: String, load: () -> PDFont?): PDFont? {
+            if (name !in loaded) loaded[name] = runCatching(load).getOrNull()
+            return loaded[name]
+        }
+
+        /** For words whose letters are all in [text], when no font has them. */
+        fun drawn(look: Look, text: String): Pen = drawn.getOrPut(look to text) { DrawnPen(doc, look) }
 
         /** The font most like [look] that has all letters of [text], or null when there is none. */
         fun like(look: Look, text: String): Pen? {
@@ -465,7 +482,7 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
             val std = standard(look)
             if (shows(std, text)) return FontPen(std)
             fun first(vararg names: String): PDFont? = names.firstNotNullOfOrNull { n ->
-                File("/system/fonts", n).takeIf { it.exists() }?.let { f -> runCatching { PDType0Font.load(doc, f) }.getOrNull() }
+                once(n) { File("/system/fonts", n).takeIf { it.exists() }?.let { PDType0Font.load(doc, it) } }
             }?.takeIf { shows(it, text) }
             val bold = look.bold
             val italic = look.italic
@@ -480,10 +497,10 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
                     first("Roboto-Regular.ttf", "NotoSans-Regular.ttf", "DroidSans.ttf")?.let { return FontPen(it, heavy = bold, slant = if (italic) SLANT else 0f) }
                 }
             }
-            val any = PdfTools.loadFont(doc)
-            if (shows(any, text)) return FontPen(any, heavy = bold, slant = if (italic) SLANT else 0f)
+            val any = once("") { PdfTools.loadFont(doc) }
+            if (any != null && shows(any, text)) return FontPen(any, heavy = bold, slant = if (italic) SLANT else 0f)
             PdfText.bundledFont?.let { open ->
-                runCatching { open(bold).use { PDType0Font.load(doc, it) } }.getOrNull()?.takeIf { shows(it, text) }?.let { return FontPen(it, slant = if (italic) SLANT else 0f) }
+                once(if (bold) "own bold" else "own") { open(bold).use { PDType0Font.load(doc, it) } }?.takeIf { shows(it, text) }?.let { return FontPen(it, slant = if (italic) SLANT else 0f) }
             }
             return null
         }
@@ -716,18 +733,34 @@ internal class PdfTextWriter(private val doc: PDDocument, private val block: Pdf
         return result
     }
 
-    private companion object {
-        const val SLANT = 0.2f
+    companion object {
+        /**
+         * Writes [text] on one line of a page in any script. [x] and [y] say where its baseline is, in the coordinates of
+         * the page: the middle, the start or the end of it, as [style] is aligned. It is turned by [angle] degrees against
+         * the clock.
+         */
+        fun line(doc: PDDocument, cs: PDPageContentStream, fonts: Fonts, text: String, style: PdfTextStyle, x: Float, y: Float, angle: Int) {
+            val turned = (angle % 360 + 360) % 360
+            val frame = TextFrame(turned)
+            val (along, up) = frame.x(x, y) to frame.y(x, y)
+            val place = PdfTextBlock(
+                page = -1, index = 0, text = "", x0 = along, y0 = up, x1 = along, y1 = up, firstBaseline = up, lineSpacing = 0f, lineCount = 1,
+                style = style, fontName = "", left = 0f, top = 0f, right = 0f, bottom = 0f, angle = turned, room = Float.MAX_VALUE,
+            )
+            PdfTextWriter(doc, place, null, fonts).add(cs, text.replace(Regex("\\s+"), " ").trim())
+        }
+
+        private const val SLANT = 0.2f
         /** Places of glyphs are compared in steps of a quarter of a point. */
-        const val GRID = 4f
+        private const val GRID = 4f
 
         /** What a stream says about how its bytes are packed. */
-        val ENCODED = setOf(COSName.LENGTH, COSName.FILTER, COSName.DECODE_PARMS, COSName.F, COSName.getPDFName("DL"))
+        private val ENCODED = setOf(COSName.LENGTH, COSName.FILTER, COSName.DECODE_PARMS, COSName.F, COSName.getPDFName("DL"))
 
-        fun hex(v: Int, digits: Int): String = Integer.toHexString(v).uppercase(Locale.ROOT).padStart(digits, '0')
+        private fun hex(v: Int, digits: Int): String = Integer.toHexString(v).uppercase(Locale.ROOT).padStart(digits, '0')
 
         /** True when [font] has a real glyph for every character of [text]. */
-        fun shows(font: PDFont, text: String): Boolean {
+        private fun shows(font: PDFont, text: String): Boolean {
             if (font is PDType3Font) return false
             val bytes = runCatching { font.encode(text) }.getOrNull() ?: return false
             // What is not in the file, such as the standard fonts, the viewer has.

@@ -32,6 +32,8 @@ class StandInDocuments : DocumentsProvider() {
     var offline = false
     /** How often the content of a file was asked for. */
     var reads = 0
+    /** Whoever wants to read a file waits for this. */
+    @Volatile var hold: java.util.concurrent.CountDownLatch? = null
     /** What the copy of a Google document can be had as; null leaves it to the type of the document. */
     var exports: Array<String>? = null
 
@@ -110,7 +112,7 @@ class StandInDocuments : DocumentsProvider() {
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
         if (mode !in modes) throw IllegalArgumentException("Unsupported mode: $mode")
-        if (mode == "r") reads++
+        if (mode == "r") { reads++; hold?.await() }
         if (offline || isGoogle(file(documentId))) throw FileNotFoundException(documentId)
         val flags = if (mode == "w") ParcelFileDescriptor.MODE_WRITE_ONLY or ParcelFileDescriptor.MODE_CREATE else ParcelFileDescriptor.parseMode(mode)
         return ParcelFileDescriptor.open(file(documentId), flags)

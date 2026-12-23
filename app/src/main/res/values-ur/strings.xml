@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">یہ پریزنٹیشن پڑھی نہیں جا سکی۔</string>
     <string name="error_cannot_read_sheet">یہ اسپریڈشیٹ پڑھی نہیں جا سکی۔</string>
     <string name="error_no_app">کوئی ایپ یہ فائل نہیں کھول سکتی۔</string>
-    <string name="error_pdf_merge">PDF فائلیں ضم نہیں ہو سکیں۔</string>
     <string name="error_save_failed">محفوظ نہیں ہو سکا۔ کوئی اور جگہ چننے کے لیے \"بطور محفوظ کریں\" آزمائیں۔</string>
     <string name="error_unsupported_format">یہ فائل کی قسم تعاون یافتہ نہیں ہے۔</string>
     <string name="exported">برآمد ہو گیا</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">اختیارات دکھائیں</string>
     <string name="link_open_title">یہ لنک کھولیں؟</string>
     <string name="link_no_app">کوئی ایپ یہ لنک نہیں کھول سکتی۔</string>
+    <string name="tool_not_saved">نتیجہ تیار ہے لیکن ابھی محفوظ نہیں ہوا۔</string>
+    <string name="tool_crop_nothing_left">ان حاشیوں سے صفحے کا کچھ بھی باقی نہیں رہتا۔</string>
+    <string name="tool_merge_no_password">نئی PDF پر کوئی پاس ورڈ نہیں ہے۔</string>
+    <string name="tool_file_unreadable">%1$s نہیں پڑھی جا سکی۔</string>
+    <string name="ocr_too_long">متن کاپی کرنے کے لیے بہت لمبا ہے۔ اسے شیئر کریں یا فائل کے طور پر محفوظ کریں۔</string>
+    <string name="tool_too_large">یہ فائل اس فون کی میموری کے لیے بہت بڑی ہے۔</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

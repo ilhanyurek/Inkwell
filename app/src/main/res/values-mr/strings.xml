@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">हे प्रेझेंटेशन वाचता आले नाही.</string>
     <string name="error_cannot_read_sheet">ही स्प्रेडशीट वाचता आली नाही.</string>
     <string name="error_no_app">ही फाइल उघडू शकेल असे कोणतेही ॲप नाही.</string>
-    <string name="error_pdf_merge">PDF एकत्र करता आले नाहीत.</string>
     <string name="error_save_failed">सेव्ह करता आले नाही. दुसरी जागा निवडण्यासाठी \"म्हणून सेव्ह करा\" वापरून पहा.</string>
     <string name="error_unsupported_format">हा फाइल प्रकार समर्थित नाही.</string>
     <string name="exported">निर्यात केले</string>
@@ -895,6 +894,12 @@
     <string name="pdf_form_choices">पर्याय दाखवा</string>
     <string name="link_open_title">ही लिंक उघडायची?</string>
     <string name="link_no_app">कोणतेही अ‍ॅप ही लिंक उघडू शकत नाही.</string>
+    <string name="tool_not_saved">निकाल तयार आहे, पण अजून जतन केलेला नाही.</string>
+    <string name="tool_crop_nothing_left">या समासांमुळे पानाचे काहीच उरत नाही.</string>
+    <string name="tool_merge_no_password">नवीन PDF ला पासवर्ड नाही.</string>
+    <string name="tool_file_unreadable">%1$s वाचता आली नाही.</string>
+    <string name="ocr_too_long">मजकूर कॉपी करण्यासाठी खूप मोठा आहे. तो शेअर करा किंवा फाइल म्हणून जतन करा.</string>
+    <string name="tool_too_large">ही फाइल या फोनच्या मेमरीसाठी खूप मोठी आहे.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

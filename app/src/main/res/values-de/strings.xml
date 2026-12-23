@@ -45,7 +45,6 @@
     <string name="error_cannot_read_presentation">Diese Präsentation konnte nicht gelesen werden.</string>
     <string name="error_cannot_read_sheet">Diese Tabelle konnte nicht gelesen werden.</string>
     <string name="error_no_app">Keine App kann diese Datei öffnen.</string>
-    <string name="error_pdf_merge">Die PDFs konnten nicht zusammengeführt werden.</string>
     <string name="error_save_failed">Speichern fehlgeschlagen. Wählen Sie mit „Speichern unter“ einen anderen Ort.</string>
     <string name="error_unsupported_format">Dieser Dateityp wird nicht unterstützt.</string>
     <string name="exported">Exportiert</string>
@@ -302,7 +301,6 @@
     <string name="tool_pages_optional">Seiten (leer = alle)</string>
     <string name="tool_pages_hint">z. B. 1-3, 5, 8-</string>
     <string name="tool_pages_invalid">Seiten zwischen 1 und %1$d eingeben</string>
-    <string name="tool_page_count">%1$d Seiten</string>
     <string name="tool_page_label">Seite %1$d</string>
     <string name="tool_split_mode">Modus</string>
     <string name="tool_split_mode_extract">Seiten in eine PDF übernehmen</string>
@@ -895,6 +893,13 @@
     <string name="pdf_form_choices">Auswahl anzeigen</string>
     <string name="link_open_title">Diesen Link öffnen?</string>
     <string name="link_no_app">Keine App kann diesen Link öffnen.</string>
+    <string name="tool_not_saved">Das Ergebnis ist fertig, aber noch nicht gespeichert.</string>
+    <string name="tool_crop_nothing_left">Bei diesen Rändern bleibt von der Seite nichts übrig.</string>
+    <string name="tool_merge_no_password">Das neue PDF hat kein Passwort.</string>
+    <string name="tool_file_unreadable">%1$s konnte nicht gelesen werden.</string>
+    <string name="ocr_too_long">Der Text ist zu lang zum Kopieren. Teilen Sie ihn oder speichern Sie ihn als Datei.</string>
+    <string name="tool_too_large">Diese Datei ist zu groß für den Speicher dieses Geräts.</string>
+    <string name="tool_page_count">Seiten: %1$d</string>
     <plurals name="pdf_results">
         <item quantity="one">%d Treffer</item>
         <item quantity="other">%d Treffer</item>

@@ -124,7 +124,6 @@ import com.office.app.ui.notes.NewNoteSheet
 import com.office.app.ui.notes.NotesPlace
 import com.office.app.ui.notes.NotesTab
 import com.office.app.ui.notes.rememberPdfNote
-import com.office.app.ui.pdf.PdfTools
 import com.office.app.ui.settings.SettingsScreen
 import com.office.app.ui.theme.LocalKindColors
 import com.office.app.ui.tools.ToolId
@@ -279,26 +278,6 @@ private fun HomeTab(
     val drafts = remember(allDrafts) { allDrafts.filter { d -> d.uri == null || !container.privateFiles.isPrivate(d.uri) } }
     val notes by container.notes.notes.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
-    var mergeInputs by remember { mutableStateOf<List<Uri>>(emptyList()) }
-
-    val mergeOutput = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { out ->
-        val inputs = mergeInputs
-        mergeInputs = emptyList()
-        if (out != null && inputs.size >= 2) {
-            scope.launch {
-                val result = PdfTools.merge(container.files, inputs, out)
-                if (result.isSuccess) onOpen(out) else toast(context, context.getString(R.string.error_pdf_merge))
-            }
-        }
-    }
-    val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.size < 2) {
-            if (uris.isNotEmpty()) toast(context, context.getString(R.string.pdf_merge_need_two))
-        } else {
-            mergeInputs = uris
-            mergeOutput.launch(context.getString(R.string.pdf_merged_file_name))
-        }
-    }
 
     val all = recents
     val openTabs = container.tabs.tabs
@@ -321,7 +300,7 @@ private fun HomeTab(
                     Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings_title))
                 }
                 HomeMenu(
-                    onMerge = { mergePicker.launch(arrayOf("application/pdf")) },
+                    onMerge = { onTool(ToolId.MERGE) },
                     onClearRecents = { scope.launch { container.recents.clear() } },
                     onTour = onTour,
                 )

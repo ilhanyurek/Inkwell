@@ -46,7 +46,6 @@
     <string name="error_cannot_read_presentation">Sunum okunamadı.</string>
     <string name="error_cannot_read_sheet">Tablo okunamadı.</string>
     <string name="error_no_app">Bu dosyayı açabilecek uygulama yok.</string>
-    <string name="error_pdf_merge">PDF dosyaları birleştirilemedi.</string>
     <string name="error_save_failed">Kaydedilemedi. Başka bir konum seçmek için \"Farklı kaydet\"i deneyin.</string>
     <string name="error_unsupported_format">Bu dosya türü desteklenmiyor.</string>
     <string name="exported">Dışa aktarıldı</string>
@@ -933,4 +932,10 @@
     <string name="pdf_form_choices">Seçenekleri göster</string>
     <string name="link_open_title">Bu bağlantı açılsın mı?</string>
     <string name="link_no_app">Bu bağlantıyı açabilecek bir uygulama yok.</string>
+    <string name="tool_not_saved">Sonuç hazır ama henüz kaydedilmedi.</string>
+    <string name="tool_crop_nothing_left">Bu kenar paylarıyla sayfadan geriye bir şey kalmıyor.</string>
+    <string name="tool_merge_no_password">Yeni PDF parola istemez.</string>
+    <string name="tool_file_unreadable">%1$s okunamadı.</string>
+    <string name="ocr_too_long">Metin kopyalanamayacak kadar uzun. Paylaşın ya da dosya olarak kaydedin.</string>
+    <string name="tool_too_large">Bu dosya telefonun belleğine sığmayacak kadar büyük.</string>
 </resources>

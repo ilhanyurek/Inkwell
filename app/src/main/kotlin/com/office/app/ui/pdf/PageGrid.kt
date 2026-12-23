@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +129,9 @@ private fun Pages(vm: PdfViewerViewModel, current: Int, bookmarksOnly: Boolean, 
     fun itemAt(p: Offset): LazyGridItemInfo? = gridState.layoutInfo.visibleItemsInfo.firstOrNull {
         p.x >= it.offset.x && p.x < it.offset.x + it.size.width && p.y >= it.offset.y && p.y < it.offset.y + it.size.height
     }
+    // The places of the pages are counted from inside the space around them.
+    val space = 12.dp
+    val inside = with(LocalDensity.current) { Offset(space.toPx(), space.toPx()) }
 
     fun dragTo() {
         val key = dragged ?: return
@@ -155,11 +159,11 @@ private fun Pages(vm: PdfViewerViewModel, current: Int, bookmarksOnly: Boolean, 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(112.dp),
         state = gridState,
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(space),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier.fillMaxSize()
-            .pointerInput(shown.toList()) { detectTapGestures { p -> (itemAt(p)?.key as? Int)?.let(onGoTo) } }
+            .pointerInput(shown.toList()) { detectTapGestures { p -> (itemAt(p - inside)?.key as? Int)?.let(onGoTo) } }
             .then(
             if (bookmarksOnly) {
                 Modifier
@@ -167,7 +171,7 @@ private fun Pages(vm: PdfViewerViewModel, current: Int, bookmarksOnly: Boolean, 
                 Modifier.pointerInput(count, order) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = { p ->
-                            dragged = itemAt(p)?.key as? Int
+                            dragged = itemAt(p - inside)?.key as? Int
                             dragOffset = Offset.Zero
                         },
                         onDrag = { change, amount ->

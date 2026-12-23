@@ -46,7 +46,6 @@
     <string name="error_cannot_read_presentation">This presentation could not be read.</string>
     <string name="error_cannot_read_sheet">This spreadsheet could not be read.</string>
     <string name="error_no_app">No app can open this file.</string>
-    <string name="error_pdf_merge">The PDFs could not be merged.</string>
     <string name="error_save_failed">Could not save. Try \"Save as\" to pick another location.</string>
     <string name="error_unsupported_format">This file type is not supported.</string>
     <string name="exported">Exported</string>
@@ -315,7 +314,7 @@
     <string name="tool_pages_optional">Pages (empty = all)</string>
     <string name="tool_pages_hint">e.g. 1-3, 5, 8-</string>
     <string name="tool_pages_invalid">Enter pages between 1 and %1$d</string>
-    <string name="tool_page_count">%1$d pages</string>
+    <string name="tool_page_count">Pages: %1$d</string>
     <string name="tool_page_label">Page %1$d</string>
     <string name="tool_split_mode">Mode</string>
     <string name="tool_split_mode_extract">Extract pages into one PDF</string>
@@ -934,4 +933,10 @@
     <string name="pdf_form_choices">Show the choices</string>
     <string name="link_open_title">Open this link?</string>
     <string name="link_no_app">No app can open this link.</string>
+    <string name="tool_not_saved">The result is ready but not saved yet.</string>
+    <string name="tool_crop_nothing_left">These margins leave nothing of the page.</string>
+    <string name="tool_merge_no_password">The new PDF has no password.</string>
+    <string name="tool_file_unreadable">%1$s could not be read.</string>
+    <string name="ocr_too_long">The text is too long to copy. Share it or save it as a file.</string>
+    <string name="tool_too_large">This file is too large for the memory of this phone.</string>
 </resources>
