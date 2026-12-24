@@ -345,8 +345,9 @@ object PptxSlides {
      * gives null for all others.
      */
     fun toPackage(pres: Presentation, known: (ByteArray) -> ByteArray? = { null }): ZipPackage {
-        val w = pres.width
-        val h = pres.height
+        // Slides are between one inch and 56 inches wide and high.
+        val w = pres.width.coerceIn(914_400, 51_206_400)
+        val h = pres.height.coerceIn(914_400, 51_206_400)
         val slides = pres.slides.ifEmpty { listOf(Slide(emptyList(), null, "")) }
         val notes = slides.withIndex().filter { it.value.notes.isNotBlank() }.map { it.index + 1 }.toSet()
         val media = SlideMedia(known)

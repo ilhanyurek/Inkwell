@@ -71,10 +71,17 @@ internal class OdfLook(val parts: List<XmlElement>) {
 
     fun graphic(name: String): String? = get("graphic-properties", name)
 
+    /** What is said about one [side], such as "left", or about all four at once: the nearest style counts, whichever way it says it. */
+    fun side(name: String, side: String, groups: List<String> = GRAPHIC): String? =
+        parts.firstNotNullOfOrNull { p -> groups.firstNotNullOfOrNull { g -> p.child(g)?.let { it.attributes["$name-$side"] ?: it.attributes[name] } } }
+
     /** The first [name]d element that one of them has among the properties of this [group]. */
     fun child(group: String, name: String): XmlElement? = parts.firstNotNullOfOrNull { p -> p.children(group).firstNotNullOfOrNull { it.child(name) } }
 
     operator fun plus(other: OdfLook): OdfLook = if (other.parts.isEmpty()) this else if (parts.isEmpty()) other else OdfLook(parts + other.parts)
 
-    companion object { val NONE = OdfLook(emptyList()) }
+    companion object {
+        val NONE = OdfLook(emptyList())
+        private val GRAPHIC = listOf("graphic-properties")
+    }
 }

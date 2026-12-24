@@ -326,7 +326,7 @@ private class OdpFile(private val book: OdfBook) {
             // A style that is based on none has the usual room around its text.
             val alone = style.parts.singleOrNull { it.localName == "style" }?.let { it.attr("style:family") == "graphic" && it.attr("style:parent-style-name") == null } == true
             val usual = if (alone) book.look("graphic", "standard", true) else OdfLook.NONE
-            fun room(side: String) = Odf.toPt(style.graphic("fo:padding-$side") ?: style.graphic("fo:padding") ?: usual.graphic("fo:padding-$side") ?: usual.graphic("fo:padding")) ?: 0f
+            fun room(side: String) = Odf.toPt(style.side("fo:padding", side) ?: usual.side("fo:padding", side)) ?: 0f
             val way = style.graphic("loext:writing-mode") ?: style.graphic("style:writing-mode") ?: style.get("paragraph-properties", "style:writing-mode")
             val columns = style.child("graphic-properties", "columns")
             val fit = style.graphic("draw:fit-to-size")
@@ -496,14 +496,14 @@ internal class OdfTables(
         val paint = looks.fill(look, width.toDouble(), height.toDouble(), master, group) ?: OdfLooks.color(said("fo:background-color")).takeIf { look.graphic("draw:fill") == null }?.let(Fill::Solid)
         val fill = if (paint is Fill.Image) looks.tone(paint) else paint?.main
         fun border(side: String): BorderLine? {
-            val v = look.parts.firstNotNullOfOrNull { p -> GROUPS.firstNotNullOfOrNull { g -> p.child(g)?.let { it.attributes["fo:border-$side"] ?: it.attributes["fo:border"] } } } ?: return null
+            val v = look.side("fo:border", side, GROUPS) ?: return null
             val words = v.trim().split(' ')
             if (words.isEmpty() || "none" in words || "hidden" in words) return null
             val wide = words.firstNotNullOfOrNull { Odf.toPt(it.takeIf { w -> w[0].isDigit() || w[0] == '.' }) } ?: 0.75f
  // The thinnest of all lines are written as next to nothing.
             return if (wide <= 0f) null else BorderLine(max(wide, 0.5f), words.firstNotNullOfOrNull(OdfLooks::color) ?: 0xFF000000)
         }
-        fun room(side: String, plain: Float) = Odf.toPt(look.parts.firstNotNullOfOrNull { p -> GROUPS.firstNotNullOfOrNull { g -> p.child(g)?.let { it.attributes["fo:padding-$side"] ?: it.attributes["fo:padding"] } } }) ?: plain
+        fun room(side: String, plain: Float) = Odf.toPt(look.side("fo:padding", side, GROUPS)) ?: plain
         val paragraphs = text.paragraphs(c, OdfParagraphs.Base(master, OdfParagraphs.ink(dark)) { look })
         val way = said("style:writing-mode")
         return LayoutCell(

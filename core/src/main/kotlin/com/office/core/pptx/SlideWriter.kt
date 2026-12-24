@@ -61,7 +61,7 @@ internal class SlideWriter(private val media: SlideMedia) {
         is SlideShape.Table -> {
             val f = shape.frame
             "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"$id\" name=\"Table $id\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>" +
-                "<p:xfrm><a:off x=\"${f.x}\" y=\"${f.y}\"/><a:ext cx=\"${f.width}\" cy=\"${f.height}\"/></p:xfrm>" +
+                "<p:xfrm>${box(f)}</p:xfrm>" +
                 "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">${table(shape.layout)}</a:graphicData></a:graphic></p:graphicFrame>"
         }
         // Only files that are written in this format already have them.
@@ -72,9 +72,12 @@ internal class SlideWriter(private val media: SlideMedia) {
 
     fun background(fill: Fill?): String = if (fill == null || fill == Fill.None) "" else "<p:bg><p:bgPr>${fill(fill)}<a:effectLst/></p:bgPr></p:bg>"
 
+    /** A file with a size below nothing would not be opened. */
+    private fun box(f: Frame) = "<a:off x=\"${f.x}\" y=\"${f.y}\"/><a:ext cx=\"${f.width.coerceAtLeast(0)}\" cy=\"${f.height.coerceAtLeast(0)}\"/>"
+
     private fun properties(f: Frame, look: ShapeLook, nothing: Boolean = true): String {
         val turn = (if (f.turned != 0f) " rot=\"${(f.turned * 60000).toInt()}\"" else "") + (if (f.flipH) " flipH=\"1\"" else "") + (if (f.flipV) " flipV=\"1\"" else "")
-        return "<p:spPr><a:xfrm$turn><a:off x=\"${f.x}\" y=\"${f.y}\"/><a:ext cx=\"${f.width}\" cy=\"${f.height}\"/></a:xfrm>${form(look.geometry)}" +
+        return "<p:spPr><a:xfrm$turn>${box(f)}</a:xfrm>${form(look.geometry)}" +
             (look.fill?.let(::fill) ?: if (nothing && !look.geometry.isLine) "<a:noFill/>" else "") + (look.stroke?.let(::line) ?: if (nothing) "<a:ln><a:noFill/></a:ln>" else "") + look.shadow?.let(::shadow).orEmpty() + "</p:spPr>"
     }
 
@@ -178,7 +181,9 @@ internal class SlideWriter(private val media: SlideMedia) {
         )
         k.tabEvery?.let { attributes.append(" defTabSz=\"${emu(it)}\"") }
         if (k.rtl) attributes.append(" rtl=\"1\"")
-        val space = (k.lineMultiple?.let { "<a:lnSpc><a:spcPct val=\"${share(it)}\"/></a:lnSpc>" } ?: k.lineExactPt?.let { "<a:lnSpc><a:spcPts val=\"${(it * 100).toInt()}\"/></a:lnSpc>" }).orEmpty() +
+        // "At least so high" is not known here. It only matters where it is more than the letters need anyway.
+        val exact = k.lineExactPt?.takeIf { !k.lineAtLeast || it > 1.2f * (p.runs.maxOfOrNull { r -> r.sizePt ?: 18f } ?: 18f) }
+        val space = (k.lineMultiple?.let { "<a:lnSpc><a:spcPct val=\"${share(it)}\"/></a:lnSpc>" } ?: exact?.let { "<a:lnSpc><a:spcPts val=\"${(it * 100).toInt()}\"/></a:lnSpc>" }).orEmpty() +
             "<a:spcBef><a:spcPts val=\"${(k.spaceBefore * 100).toInt()}\"/></a:spcBef><a:spcAft><a:spcPts val=\"${(k.spaceAfter * 100).toInt()}\"/></a:spcAft>"
         val marker = p.marker
         val lead = p.runs.firstOrNull { it.text.isNotEmpty() } ?: p.runs.firstOrNull()
