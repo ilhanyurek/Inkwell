@@ -3,17 +3,18 @@ package com.office.app.export
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
+import com.office.app.ui.slides.SlidePainter
+import com.office.app.ui.slides.SlidePictures
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.LayoutSection
 import com.office.core.docx.PageField
 import com.office.core.docx.PageSetup
 import com.office.core.docx.PaperDocument
 import com.office.core.docx.PicturePlace
+import com.office.core.pptx.SlideShape
 import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
 import com.office.core.text.ParaLook
-import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -26,58 +27,76 @@ internal class DocumentPages(
     /** Puts the number of the page on pages that have nothing else at the bottom, when there are several. */
     private val numbered: Boolean = false,
 ) : Typesetter(spaceBetween) {
-    class Page(val setup: PageSetup, val number: Int, val first: Boolean) {
-        /** What is under the text, the text, and the footnotes. */
+    internal inner class Page(val setup: PageSetup, val number: Int, val first: Boolean) {
+        /** What is under the text, and the text. */
         val behind = ArrayList<(Canvas) -> Unit>()
         val ops = ArrayList<(Canvas) -> Unit>()
 
+        /** Pictures and shapes at places of their own, with the numbers that say which one lies above the others. */
+        val under = ArrayList<Pair<Long, (Canvas) -> Unit>>()
+        val over = ArrayList<Pair<Long, (Canvas) -> Unit>>()
+        val around = Obstacles()
+
         /** How far the text is moved down because it does not fill the page. */
         var shift = 0f
-        val floats = ArrayList<RectF>()
         var top = setup.top
         var bottom = setup.height - setup.bottom
-        internal val notes = ArrayList<Any>()
+
+        /** The footnotes. */
+        val notes = ArrayList<Stack>()
         var notesHeight = 0f
     }
 
     /** Calls [page] for every page with its size and what draws it. */
     fun draw(page: (width: Int, height: Int, draw: (Canvas) -> Unit) -> Unit) {
         val counted = doc.sections.any { s -> s.items.any { it is LayoutItem.Para && it.runs.any { r -> r.field == PageField.COUNT } } }
-        var pages = Flow(0).pages()
-        if (counted) pages = Flow(pages.size).pages()
+        var pages = laid(0)
+        if (counted) pages = laid(pages.size)
         for (p in pages) page(p.setup.width.roundToInt(), p.setup.height.roundToInt()) { c -> drawPage(p, pages.size, c) }
     }
 
-    fun count(): Int = Flow(0).pages().size
+    fun count(): Int = laid(0).size
+
+    /** All pages, of which there are [count] when that is known. */
+    private fun laid(count: Int): List<Page> {
+        // Text also goes around things that belong to a paragraph further down on the same page: it is laid out again when there are some.
+        var early = emptyMap<Int, List<LayoutItem.Picture>>()
+        var pages = emptyList<Page>()
+        for (i in 0 until 4) {
+            val flow = Flow(count, early)
+            pages = flow.pages()
+            if (flow.found == early) break
+            early = flow.found
+        }
+        return pages
+    }
 
     private fun drawPage(p: Page, count: Int, c: Canvas) {
         val numbers = { f: PageField -> if (f == PageField.NUMBER) p.setup.number(p.number) else count.toString() }
         val width = p.setup.width - p.setup.left - p.setup.right
-        val header = furniture(p.setup.header(p.number, p.first), p.setup, numbers)
-        val footer = furniture(p.setup.footer(p.number, p.first), p.setup, numbers)
-        val footerTop = p.setup.height - p.setup.footerAt - footer.height
+        val header = header(p, numbers)
+        val (footer, footerTop) = footer(p, numbers)
         p.setup.fill?.let { c.drawRect(0f, 0f, p.setup.width, p.setup.height, Paint().apply { color = it.toInt() }) }
         if (p.setup.frame?.behind == true) around(p, header, footer, c)
-        header.floats(c, p.setup, p.setup.headerAt, behind = true)
-        footer.floats(c, p.setup, footerTop, behind = true)
-        c.save()
-        c.translate(0f, p.shift)
-        p.behind.forEach { it(c) }
-        c.restore()
+        // All of the text on the page lies above its header and footer.
         header.draw(c, p.setup.left, p.setup.headerAt)
         footer.draw(c, p.setup.left, footerTop)
         c.save()
         c.translate(0f, p.shift)
+        for ((_, op) in p.under.sortedBy { it.first }) op(c)
+        p.behind.forEach { it(c) }
         p.ops.forEach { it(c) }
         c.restore()
-        header.floats(c, p.setup, p.setup.headerAt, behind = false)
-        footer.floats(c, p.setup, footerTop, behind = false)
         if (p.notes.isNotEmpty()) {
             var y = p.bottom - p.notesHeight
             line(c, BorderLine(0.5f, null), p.setup.left, y + NOTE_GAP / 2, p.setup.left + min(144f, width), y + NOTE_GAP / 2)
             y += NOTE_GAP
-            for (n in p.notes) { (n as Stack).draw(c, p.setup.left, y); y += n.height }
+            for (n in p.notes) { n.draw(c, p.setup.left, y); y += n.height }
         }
+        c.save()
+        c.translate(0f, p.shift)
+        for ((_, op) in p.over.sortedBy { it.first }) op(c)
+        c.restore()
         if (numbered && count > 1 && footer.empty) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = Color.rgb(120, 120, 120); textAlign = Paint.Align.CENTER }
             c.drawText(p.setup.number(p.number), p.setup.width / 2, p.setup.height - 30f, paint)
@@ -113,13 +132,31 @@ internal class DocumentPages(
         side(c, b.left, x1, y2, x1, y1)
     }
 
-    /** A header or footer. */
-    private fun furniture(items: List<LayoutItem>, setup: PageSetup, numbers: (PageField) -> String) =
-        Stack(items, setup.width - setup.left - setup.right, numbers, inkOn(setup.fill), tables = setup.width - setup.left - EDGE)
+    private fun header(p: Page, numbers: (PageField) -> String) = furniture(p.setup.header(p.number, p.first), p.setup, numbers, p.setup.headerAt)
+
+    /** The footer with the place where it begins, which depends on how high it is. */
+    private fun footer(p: Page, numbers: (PageField) -> String): Pair<Stack, Float> {
+        val items = p.setup.footer(p.number, p.first)
+        val s = furniture(items, p.setup, numbers, 0f)
+        val top = p.setup.height - p.setup.footerAt - s.height
+        return (if (items.any { it.floats }) furniture(items, p.setup, numbers, top) else s) to top
+    }
+
+    private fun furniture(items: List<LayoutItem>, setup: PageSetup, numbers: (PageField) -> String, at: Float) =
+        Stack(items, setup.width - setup.left - setup.right, numbers, inkOn(setup.fill), tables = setup.width - setup.left - EDGE, page = setup, at = at)
+
+    private val painter by lazy { SlidePainter(SlidePictures(), dots) }
+
+    override fun shapes(c: Canvas, shapes: List<SlideShape>, numbers: (PageField) -> String, ink: Int) =
+        painter.shapes(c, shapes, ink) { items, width, color -> Stack(items, width, numbers, color) }
 
     // --- the way through the pages -----------------------------------------------------------------
 
-    private inner class Flow(private val count: Int) {
+    /** [early] are the pictures on the single pages that the text above their own paragraphs goes around as well. */
+    private inner class Flow(private val count: Int, private val early: Map<Int, List<LayoutItem.Picture>>) {
+        /** Those that turned out to be such ones. */
+        val found = HashMap<Int, List<LayoutItem.Picture>>()
+
         private val pages = ArrayList<Page>()
         private lateinit var setup: PageSetup
         private lateinit var page: Page
@@ -177,10 +214,13 @@ internal class DocumentPages(
             if (!first) ended()
             val number = if (first && setup.firstNumber != null) setup.firstNumber!! else (pages.lastOrNull()?.number ?: 0) + 1
             page = Page(setup, number, first)
-            val header = furniture(setup.header(number, first), setup, numbers)
-            val footer = furniture(setup.footer(number, first), setup, numbers)
+            val header = header(page, numbers)
+            val (footer, footerTop) = footer(page, numbers)
             if (!header.empty) page.top = max(page.top, setup.headerAt + header.height)
-            if (!footer.empty) page.bottom = min(page.bottom, setup.height - setup.footerAt - footer.height)
+            if (!footer.empty) page.bottom = min(page.bottom, footerTop)
+            header.reserve(page.around)
+            footer.reserve(page.around)
+            for (p in early[pages.size].orEmpty().map { grown(it, numbers, setup) }) page.around.add(placed(p, setup, setup.left, columnWidth, page.top), p.place!!)
             // However tall they are, some of the page is left for the text.
             if (page.bottom - page.top < 72f) { page.top = setup.top; page.bottom = max(setup.height - setup.bottom, setup.top + 72f) }
             pages += page
@@ -204,10 +244,12 @@ internal class DocumentPages(
             fun block(i: Int) = blocks.getOrPut(i) { (items[i] as LayoutItem.Para).let { TextBlock(it, columnWidth, inkOn(it.look.fill, ink), numbers) } }
             fun table(i: Int) = tables.getOrPut(i) { TableBlock((items[i] as LayoutItem.Table).layout, columnWidth, numbers, if (setup.columns == 1) setup.width - setup.left - EDGE else columnWidth, ink) }
             fun gap(i: Int): Float {
-                val a = (items.getOrNull(i - 1) as? LayoutItem.Para)?.look
+                val a = (items.above(i) as? LayoutItem.Para)?.look
                 val b = (items[i] as? LayoutItem.Para)?.look
                 return if (a != null && b != null) spaceBetween(a, b) else (a?.spaceAfter ?: 0f) + (b?.spaceBefore ?: 0f)
             }
+            // They go where the paragraph goes that they belong to.
+            val waiting = ArrayList<LayoutItem.Picture>()
             for ((i, item) in items.withIndex()) {
                 if (item is LayoutItem.PageBreak) {
                     if (breakPending) newPage()
@@ -224,26 +266,36 @@ internal class DocumentPages(
                             var j = i
                             while (j < items.size) {
                                 val it = items[j]
+                                if (it.floats) { j++; continue }
                                 if (j > i) need += gap(j)
                                 if (it is LayoutItem.Para && it.look.keepNext && j - i < 12) { need += block(j).height; j++ }
                                 else { need += if (it is LayoutItem.Para) block(j).least else if (it is LayoutItem.Table) max(table(j).least, table(j).together(0f)).takeIf { it < page.bottom - page.top - need } ?: table(j).least else 0f; break }
                             }
                             if (need > room && need < page.bottom - page.top) next()
                         }
-                        val above = (items.getOrNull(i - 1) as? LayoutItem.Para)?.look
-                        val below = (items.getOrNull(i + 1) as? LayoutItem.Para)?.look
-                        text(block(i), item, if (atTop) (if (wanted) item.look.spaceBefore else 0f) else gap(i), above, below)
+                        val above = (items.above(i) as? LayoutItem.Para)?.look
+                        val below = (items.below(i) as? LayoutItem.Para)?.look
+                        fun space() = if (atTop) (if (wanted) item.look.spaceBefore else 0f) else gap(i)
+                        if (waiting.isNotEmpty()) {
+                            if (!atTop && space() + block(i).least > room) next()
+                            // A paragraph that has to go below something takes them with it.
+                            val first = block(i).bottom(0)
+                            place(waiting) { max(0f, max(space(), page.around.clear(x, x + columnWidth, y + space(), first) - y) - item.look.spaceBefore) }
+                        }
+                        text(block(i), item, space(), above, below)
                     }
                     is LayoutItem.Table -> {
                         val t = table(i)
+                        if (waiting.isNotEmpty()) place(waiting) { 0f }
                         // Its last rows may have to stay with the text below it.
                         val more = if (t.keepNext && i < items.lastIndex) gap(i + 1) + when (items[i + 1]) { is LayoutItem.Para -> block(i + 1).least; is LayoutItem.Table -> table(i + 1).least; else -> 0f } else 0f
                         table(t, gap(i), more)
                     }
-                    is LayoutItem.Picture -> float(item)
+                    is LayoutItem.Picture -> if (item.place != null) waiting += item
                     LayoutItem.PageBreak -> {}
                 }
             }
+            if (waiting.isNotEmpty()) place(waiting) { 0f }
             lowest = max(lowest, y)
             y = lowest
         }
@@ -255,24 +307,36 @@ internal class DocumentPages(
             var block = made
             var space = gap
             if (!atTop && space + block.least > room) { next(); space = 0f }
-            val from0 = y
+            var from0 = y
             y += space
-            if (page.floats.isNotEmpty()) block = beside(p, block) ?: block
+            fun around(at: Float) = page.around.beside(p, made, x, columnWidth, at) { left, right -> TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, left, right) }
+            if (!page.around.none) block = around(y)
             var line = 0
             while (true) {
                 var to = line
                 var height = 0f
                 var notes = 0f
+                var end = Float.MAX_VALUE
+                if (!page.around.none) {
+                    // The line may have to go below something, or stop above it.
+                    val first = block.bottom(line) - block.bottom(line - 1)
+                    val at = page.around.clear(x, x + columnWidth, y, first)
+                    if (at > y && at + first > page.bottom - page.notesHeight + 0.5f && !atTop) { next(); if (line == 0) block = if (page.around.none) made else around(y); from0 = y; continue }
+                    if (at > y) { y = at; if (line == 0) from0 = y }
+                    end = page.around.next(x, x + columnWidth, y) - y
+                }
                 val free = room
                 while (to < block.lines) {
                     val h = block.bottom(to) - block.bottom(to - 1)
+                    if (to > line && height + h > end + 0.5f) break
                     val n = block.notes(to).sumOf { note(it).height.toDouble() }.toFloat().let { if (it > 0f && page.notes.isEmpty() && notes == 0f) it + NOTE_GAP else it }
                     if (height + h + notes + n > free + 0.5f) break
                     height += h
                     notes += n
                     to++
                 }
-                if (to < block.lines) {
+                val stopped = to < block.lines && height + (block.bottom(to) - block.bottom(to - 1)) > end + 0.5f
+                if (to < block.lines && !stopped) {
                     // No line stays alone at the end or the beginning of a page.
                     val look = p.look
                     if (look.keepLines && !atTop && line == 0) to = 0
@@ -281,7 +345,7 @@ internal class DocumentPages(
                         if (line == 0 && to == 1 && block.lines > 1 && !atTop) to = 0
                     }
                     if (to <= line) {
-                        if (!atTop) { next(); if (line == 0) block = made; continue }
+                        if (!atTop) { next(); if (line == 0) block = if (page.around.none) made else around(y); from0 = y; continue }
                         // It does not fit on any page.
                         to = line + 1
                     }
@@ -305,7 +369,7 @@ internal class DocumentPages(
                 atTop = false
                 line = to
                 if (line >= block.lines) break
-                next()
+                if (!stopped) next()
             }
         }
 
@@ -319,26 +383,11 @@ internal class DocumentPages(
             page.notesHeight += n.height
         }
 
-        /** The same paragraph with its lines made shorter where a picture stands beside them. */
-        private fun beside(p: LayoutItem.Para, block: TextBlock): TextBlock? {
-            val rects = page.floats.filter { it.bottom > y && it.top < y + block.height * 1.5f && it.right > x && it.left < x + columnWidth }
-            if (rects.isEmpty()) return null
-            val h = block.height / block.lines
-            val lines = ceil((rects.maxOf { it.bottom } - y) / h).toInt().coerceIn(1, 400)
-            val left = FloatArray(lines + 1)
-            val right = FloatArray(lines + 1)
-            for (i in 0 until lines) for (r in rects) {
-                if (r.bottom <= y + i * h || r.top >= y + (i + 1) * h) continue
-                if (r.centerX() < x + columnWidth / 2) left[i] = max(left[i], r.right - x) else right[i] = max(right[i], x + columnWidth - r.left)
-            }
-            return TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, left, right)
-        }
-
         /** With [more] below it that has to be on the page of its last rows. */
         private fun table(t: TableBlock, gap: Float, more: Float) {
             var space = if (atTop) 0f else gap
             // Beside a picture there is no room for a table.
-            page.floats.filter { it.bottom > y + space && it.top < y + space + 10f }.maxOfOrNull { it.bottom }?.let { y = max(y, it) }
+            if (!page.around.none) y = max(y, page.around.clearTable(x, x + columnWidth, y + space) - space)
             val head = t.headHeight
             if (!atTop && space + t.least > room) { next(); space = 0f }
             y += space
@@ -366,24 +415,31 @@ internal class DocumentPages(
             }
         }
 
-        /** A picture that does not stand in the text. */
-        private fun float(p: LayoutItem.Picture) {
-            val place = p.place ?: return
-            val width = columnWidth
-            if (place.wrap != PicturePlace.Wrap.NONE && place.yFrom == PicturePlace.From.TEXT && place.y >= 0f && !atTop && p.shownHeight + place.y > room && p.shownHeight < page.bottom - page.top) next()
-            val r = placed(p, setup, x, width, y)
-            val op = { c: Canvas -> picture(c, p, r.left, r.top, r.width(), r.height()) }
-            if (place.behind) page.behind += op else page.ops += op
-            when (place.wrap) {
-                PicturePlace.Wrap.NONE -> {}
-                PicturePlace.Wrap.LINES -> if (r.bottom > y) { y = min(r.bottom, page.bottom); atTop = false }
-                PicturePlace.Wrap.SIDES -> {
-                    val beside = max(r.left - x, x + width - r.right)
-                    if (beside < 72f) { if (r.bottom > y) { y = min(r.bottom, page.bottom); atTop = false } }
-                    else page.floats += RectF(r.left - 8f, r.top - 2f, r.right + 8f, r.bottom + 4f)
-                }
+        /** Puts pictures and shapes on the page that belong to a paragraph which begins [below] this place. */
+        private fun place(waiting: MutableList<LayoutItem.Picture>, below: () -> Float) {
+            val all = waiting.map { grown(it, numbers, setup) }
+            // They go to the next page together with their paragraph when there is no room for them here.
+            if (!atTop && all.any { p ->
+                    val place = p.place!!
+                    place.wrap != PicturePlace.Wrap.NONE && place.yFrom == PicturePlace.From.TEXT && place.yAlign == null && place.y >= 0f && p.shownHeight + place.y + below() > room && p.shownHeight < page.bottom - page.top
+                }) next()
+            val here = pages.size - 1
+            val on = numbersOf(page)
+            val color = ink
+            for ((i, p) in all.withIndex()) {
+                val place = p.place!!
+                val r = placed(p, setup, x, columnWidth, y + below())
+                val op = { c: Canvas -> picture(c, p, r.left, r.top, r.width(), r.height(), numbers = on, ink = color) }
+                (if (place.behind) page.under else page.over) += place.order to op
+                if (place.wrap == PicturePlace.Wrap.NONE) continue
+                val known = waiting[i] in early[here].orEmpty()
+                if (!known) page.around.add(r, place)
+                if (place.yFrom != PicturePlace.From.TEXT && r.top < y - 1f && r.bottom > page.top) found[here] = found[here].orEmpty() + waiting[i]
             }
+            waiting.clear()
         }
+
+        private fun numbersOf(p: Page) = { f: PageField -> if (f == PageField.NUMBER) p.setup.number(p.number) else count.toString() }
     }
 
     /** Dots of a picture for every point on paper: 200 to the inch, fewer when there are very many pictures. */
@@ -391,7 +447,7 @@ internal class DocumentPages(
         var area = 0.0
         fun add(items: List<LayoutItem>) {
             for (i in items) when (i) {
-                is LayoutItem.Picture -> area += i.widthPt.toDouble() * i.heightPt
+                is LayoutItem.Picture -> if (i.shapes.isEmpty() || i.shapes.any { it is SlideShape.Picture }) area += i.widthPt.toDouble() * i.heightPt
                 is LayoutItem.Para -> i.runs.forEach { r -> r.picture?.let { area += it.widthPt.toDouble() * it.heightPt } }
                 is LayoutItem.Table -> i.layout.rows.forEach { r -> r.cells.forEach { add(it.items) } }
                 LayoutItem.PageBreak -> {}

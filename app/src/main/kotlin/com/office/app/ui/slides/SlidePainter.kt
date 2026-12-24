@@ -17,6 +17,7 @@ import com.office.core.pptx.Frame
 import com.office.core.pptx.Slide
 import com.office.core.pptx.SlideParagraph
 import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
 import com.office.core.pptx.item
 import com.office.core.text.Alignment
 import kotlin.math.PI
@@ -43,6 +44,16 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         for (s in slide.shapes) shape(c, s, ink)
     }
 
+    private var writer: ((List<LayoutItem>, Float, Int) -> Stack)? = null
+
+    /** Draws the shapes of a document. [writer] lays the text out that is written in them, for a width and the colour of its letters. */
+    fun shapes(c: Canvas, shapes: List<SlideShape>, ink: Int, writer: (List<LayoutItem>, Float, Int) -> Stack) {
+        val outer = this.writer
+        this.writer = writer
+        for (s in shapes) shape(c, s, ink)
+        this.writer = outer
+    }
+
     private fun rectangle(w: Float, h: Float) = Path().apply { addRect(0f, 0f, w, h, Path.Direction.CW) }
 
     private fun shape(c: Canvas, s: SlideShape, ink: Int) {
@@ -57,6 +68,7 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
             when (s) {
                 is SlideShape.Figure -> outside(c, s.look, f, w, h)
                 is SlideShape.TextBox -> { outside(c, s.look, f, w, h); text(c, s, w, h, s.look.fill?.main?.let(::inkOn) ?: ink) }
+                is SlideShape.Words -> { outside(c, s.look, f, w, h); words(c, s, w, h, s.ink?.toInt() ?: s.look.fill?.main?.let(::inkOn) ?: ink) }
                 is SlideShape.Picture -> picture(c, s, w, h)
                 is SlideShape.Table -> TableBlock(s.layout, s.layout.widthPt, { "" }, s.layout.widthPt).let { it.draw(c, 0f, 0f, 0f, it.height) }
                 is SlideShape.Chart -> ChartPainter(this, paints).draw(c, s.chart, w, h)
@@ -149,11 +161,9 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
 
     // --- text --------------------------------------------------------------------------------------
 
-    private fun text(c: Canvas, box: SlideShape.TextBox, w: Float, h: Float, ink: Int) {
-        if (box.paragraphs.none { it.text.isNotBlank() }) return
-        val place = box.place
-        val f = box.frame
-        val o = box.look.geometry.outline(w.toDouble(), h.toDouble())
+    /** Calls [draw] with the room there is for the text of a shape, whose upper left corner is then where the canvas begins. */
+    private fun inside(c: Canvas, look: ShapeLook, f: Frame, place: TextPlace, w: Float, h: Float, draw: (width: Float, height: Float) -> Unit) {
+        val o = look.geometry.outline(w.toDouble(), h.toDouble())
         // The text stays readable in a mirrored shape; only the room for it moves.
         val inner = RectF(
             (if (f.flipH) w - o.right else o.left) + place.left, (if (f.flipV) h - o.bottom else o.top) + place.top,
@@ -168,7 +178,43 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
         c.translate(inner.centerX(), inner.centerY())
         if (turn != 0f) c.rotate(turn)
         c.translate(-width / 2, -height / 2)
-        if (place.warp?.let { WordArt(paints, width, height.coerceAtLeast(1f), ink) { s -> beside(s, f) }.draw(c, box.paragraphs, it, place.wrap) } == true) { c.restore(); return }
+        draw(width, height)
+        c.restore()
+    }
+
+    /** The text of a document in one of its shapes. */
+    private fun words(c: Canvas, s: SlideShape.Words, w: Float, h: Float, ink: Int) {
+        val make = writer ?: return
+        val place = s.place
+        inside(c, s.look, s.frame, place, w, h) { width, height ->
+            fun laid(k: Float): Stack = if (place.wrap) make(s.items, width / k, ink) else max(width / k, make(s.items, 20000f, ink).widest + 1f).let { make(s.items, it, ink) }
+            var k = 1f
+            var set = laid(k)
+            // Other fonts than those the document was made with may need a little more room.
+            while (set.written > height + 1f && k > 0.85f) {
+                k = max(0.85f, k * 0.97f)
+                set = laid(k)
+            }
+            val much = set.written * k > height + 1f
+            if (much) { k = 1f; set = laid(1f) }
+            c.save()
+            // Lines that do not fit are not shown, as in Word.
+            if (much && !place.fitted) c.clipRect(-1000f, -1000f, width + 1000f, set.parts(0f).map { it.second }.filter { it <= height + 3f }.maxOrNull() ?: height)
+            c.scale(k, k)
+            val free = height / k - set.height
+            set.draw(c, if (place.wrap) 0f else (width / k - set.width) / 2, when (place.anchor) { 1 -> free / 2; 2 -> free; else -> 0f }.let { if (much) max(0f, it) else it })
+            c.restore()
+        }
+    }
+
+    private fun text(c: Canvas, box: SlideShape.TextBox, w: Float, h: Float, ink: Int) {
+        if (box.paragraphs.none { it.text.isNotBlank() }) return
+        inside(c, box.look, box.frame, box.place, w, h) { width, height -> text(c, box, box.place, width, height, ink) }
+    }
+
+    private fun text(c: Canvas, box: SlideShape.TextBox, place: TextPlace, width: Float, height: Float, ink: Int) {
+        val f = box.frame
+        if (place.warp?.let { WordArt(paints, width, height.coerceAtLeast(1f), ink) { s -> beside(s, f) }.draw(c, box.paragraphs, it, place.wrap) } == true) return
 
         val columns = place.columns
         val gap = if (columns > 1) place.columnGap else 0f
@@ -206,7 +252,6 @@ internal class SlidePainter(private val pictures: SlidePictures, override val do
             }
             set.draw(c, x, y)
         }
-        c.restore()
     }
 
     /** Text that goes on in the next column where the one before is full. */

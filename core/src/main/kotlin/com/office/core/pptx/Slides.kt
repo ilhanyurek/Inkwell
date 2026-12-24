@@ -1,5 +1,6 @@
 package com.office.core.pptx
 
+import com.office.core.docx.LayoutItem
 import com.office.core.docx.TableLayout
 import com.office.core.drawing.Edges
 import com.office.core.drawing.Fill
@@ -153,6 +154,15 @@ sealed class SlideShape {
 
     /** A shape or a line without text. */
     data class Figure(override val frame: Frame, val look: ShapeLook) : SlideShape() {
+        override fun at(frame: Frame) = copy(frame = frame)
+    }
+
+    /** A shape of a Word document with what is written in it. */
+    data class Words(
+        override val frame: Frame, val look: ShapeLook, val place: TextPlace, val items: List<LayoutItem>,
+        /** The colour of letters that have none of their own. */
+        val ink: Long? = null,
+    ) : SlideShape() {
         override fun at(frame: Frame) = copy(frame = frame)
     }
 

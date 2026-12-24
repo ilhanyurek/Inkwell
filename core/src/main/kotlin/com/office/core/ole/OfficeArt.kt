@@ -250,7 +250,7 @@ internal class BlipStore(private val list: List<Rec>, private val apart: ByteArr
  * How the shapes of the old formats look. [scheme] gives the colours of the file by their number, [pictures] those that
  * shapes are filled with.
  */
-internal class ArtLook(private val pictures: BlipStore, private val scheme: (Int) -> Long?) {
+internal class ArtLook(private val pictures: (Int) -> Pair<ByteArray, String>?, private val scheme: (Int) -> Long?) {
 
     /** The colour that [v] stands for in the shape with these properties. */
     fun color(v: Int, p: ArtProps, deep: Int = 0): Long? {
@@ -296,7 +296,7 @@ internal class ArtLook(private val pictures: BlipStore, private val scheme: (Int
         val opacity = p.fixed(0x0182)
         val front = color(p[FILL_COLOR] ?: WHITE, p)
         val back = color(p[FILL_BACK] ?: WHITE, p)
-        val picture = p[0x0186]?.takeIf { it > 0 }?.let(pictures::get)
+        val picture = p[0x0186]?.takeIf { it > 0 }?.let(pictures)
         val changes = PictureChanges(opacity = opacity?.coerceIn(0f, 1f) ?: 1f)
         return when (val kind = p[0x0180] ?: 0) {
             // A small picture whose dark dots have the first colour of the shape and whose light ones have the second.

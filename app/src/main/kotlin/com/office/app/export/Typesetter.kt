@@ -30,6 +30,7 @@ import com.office.core.docx.PicturePlace
 import com.office.core.docx.TableLayout
 import com.office.core.drawing.Fill
 import com.office.core.drawing.Stroke
+import com.office.core.pptx.SlideShape
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
@@ -37,6 +38,7 @@ import com.office.core.text.ParaLook
 import com.office.core.text.RunLook
 import com.office.core.text.TabStop
 import java.util.IdentityHashMap
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -61,66 +63,199 @@ internal abstract class Typesetter(
     /** Where a picture goes that is placed on the page or next to text that begins at ([x], [y]) and is [width] wide. */
     fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float): RectF {
         val place = p.place!!
-        val (w, h) = p.shownWidth to p.shownHeight
-        fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?) = when (align) {
-            null -> from + offset
-            Alignment.CENTER -> from + (size - own) / 2
-            Alignment.END -> from + size - own
-            else -> from
-        }
         val left = when (place.xFrom) {
-            PicturePlace.From.PAGE -> along(0f, setup.width, w, place.x, place.xAlign)
-            PicturePlace.From.MARGIN -> along(setup.left, setup.width - setup.left - setup.right, w, place.x, place.xAlign)
-            PicturePlace.From.TEXT -> along(x, width, w, place.x, place.xAlign)
+            PicturePlace.From.PAGE -> along(0f, setup.width, p.shownWidth, place.x, place.xAlign)
+            PicturePlace.From.MARGIN -> along(setup.left, setup.width - setup.left - setup.right, p.shownWidth, place.x, place.xAlign)
+            PicturePlace.From.BEFORE -> along(0f, setup.left, p.shownWidth, place.x, place.xAlign)
+            PicturePlace.From.AFTER -> along(setup.width - setup.right, setup.right, p.shownWidth, place.x, place.xAlign)
+            PicturePlace.From.TEXT -> along(x, width, p.shownWidth, place.x, place.xAlign)
         }
         val top = when (place.yFrom) {
-            PicturePlace.From.PAGE -> along(0f, setup.height, h, place.y, place.yAlign)
-            PicturePlace.From.MARGIN -> along(setup.top, setup.height - setup.top - setup.bottom, h, place.y, place.yAlign)
-            PicturePlace.From.TEXT -> y + if (place.yAlign == null) place.y else 0f
+            PicturePlace.From.PAGE -> along(0f, setup.height, p.shownHeight, place.y, place.yAlign)
+            PicturePlace.From.MARGIN -> along(setup.top, setup.height - setup.top - setup.bottom, p.shownHeight, place.y, place.yAlign)
+            PicturePlace.From.BEFORE -> along(0f, setup.top, p.shownHeight, place.y, place.yAlign)
+            PicturePlace.From.AFTER -> along(setup.height - setup.bottom, setup.bottom, p.shownHeight, place.y, place.yAlign)
+            // What belongs to a line of the text is not moved off the paper.
+            PicturePlace.From.TEXT -> (y + if (place.yAlign == null) place.y else 0f).let { if (it + p.shownHeight > setup.height) max(min(it, 0f), setup.height - p.shownHeight) else it }
         }
-        return RectF(left, top, left + w, top + h)
+        return RectF(left, top, left + p.shownWidth, top + p.shownHeight)
+    }
+
+    private fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?) = when (align) {
+        null -> from + offset
+        Alignment.CENTER -> from + (size - own) / 2
+        Alignment.END -> from + size - own
+        else -> from
+    }
+
+    /** Things at places of their own that the text goes around. */
+    inner class Obstacles {
+        private inner class One(val box: RectF, val lines: Boolean) {
+            fun touches(x: Float, right: Float) = box.right > x + 0.5f && box.left < right - 0.5f
+
+            /** No line can stand beside it. */
+            fun closes(x: Float, right: Float) = touches(x, right) && (lines || max(box.left - x, right - box.right) < BESIDE)
+        }
+
+        private val all = ArrayList<One>()
+        val none: Boolean get() = all.isEmpty()
+
+        /** Something that stands at [r] with the room that its [place] leaves around it. */
+        fun add(r: RectF, place: PicturePlace) {
+            if (place.wrap != PicturePlace.Wrap.NONE) all += One(RectF(r.left - place.left, r.top - place.top, r.right + place.right, r.bottom + place.bottom), place.wrap == PicturePlace.Wrap.LINES)
+        }
+
+        /** The first place from [y] on where something [height] high has room between [x] and [right]. */
+        fun clear(x: Float, right: Float, y: Float, height: Float): Float {
+            var at = y
+            for (i in 0..all.size) at = all.filter { it.closes(x, right) && it.box.bottom > at + 0.5f && it.box.top < at + height - 0.5f }.maxOfOrNull { it.box.bottom } ?: break
+            return at
+        }
+
+        /** Where the next thing below [y] begins that no line can stand beside. */
+        fun next(x: Float, right: Float, y: Float): Float = all.filter { it.closes(x, right) && it.box.top >= y - 0.5f && it.box.bottom > y + 0.5f }.minOfOrNull { it.box.top } ?: Float.MAX_VALUE
+
+        /** The same as [clear] for a table, which stands beside nothing. */
+        fun clearTable(x: Float, right: Float, y: Float): Float {
+            var at = y
+            for (i in 0..all.size) at = all.filter { it.touches(x, right) && it.box.bottom > at + 0.5f && it.box.top < at + 10f }.maxOfOrNull { it.box.bottom } ?: break
+            return at
+        }
+
+        /** A paragraph that begins at [y] with its lines made shorter where something stands beside them. */
+        fun beside(p: LayoutItem.Para, block: TextBlock, x: Float, width: Float, y: Float, make: (FloatArray, FloatArray) -> TextBlock): TextBlock {
+            val right = x + width
+            val here = all.filter { it.touches(x, right) && !it.closes(x, right) && it.box.bottom > y }
+            if (here.isEmpty() || p.text.isEmpty() && p.runs.isEmpty()) return block
+            val h = block.height / block.lines
+            val end = here.maxOf { it.box.bottom }
+            val before = ArrayList<Float>()
+            val behind = ArrayList<Float>()
+            var at = y
+            while (at < end && before.size < 400) {
+                at = clear(x, right, at, h)
+                val now = here.filter { it.box.bottom > at + 0.5f && it.box.top < at + h - 0.5f }
+                val (left, other) = now.partition { it.box.left - x < right - it.box.right }
+                before += (left.maxOfOrNull { it.box.right - x } ?: 0f)
+                behind += (other.maxOfOrNull { right - it.box.left } ?: 0f)
+                at += h
+            }
+            if (before.all { it <= 0f } && behind.all { it <= 0f }) return block
+            // Those below have all of the width again.
+            return make((before + 0f).toFloatArray(), (behind + 0f).toFloatArray())
+        }
+    }
+
+    /** [p] with the size it has on a page of this kind. */
+    private fun sized(p: LayoutItem.Picture, setup: PageSetup): LayoutItem.Picture {
+        val place = p.place ?: return p
+        if (place.wide == null && place.high == null) return p
+        fun room(s: PicturePlace.Share, all: Float, before: Float, after: Float) = s.part * when (s.of) {
+            PicturePlace.From.PAGE -> all
+            PicturePlace.From.BEFORE -> before
+            PicturePlace.From.AFTER -> after
+            else -> all - before - after
+        }
+        val w = place.wide?.let { room(it, setup.width, setup.left, setup.right) }?.takeIf { it > 0f } ?: p.widthPt
+        val h = place.high?.let { room(it, setup.height, setup.top, setup.bottom) }?.takeIf { it > 0f } ?: p.heightPt
+        if (abs(w - p.widthPt) < 1f && abs(h - p.heightPt) < 1f || p.widthPt < 0.1f || p.heightPt < 0.1f) return p
+        val (kx, ky) = w / p.widthPt to h / p.heightPt
+        val shapes = p.shapes.map { s -> s.at(s.frame.copy(x = (s.frame.x * kx).toLong(), y = (s.frame.y * ky).toLong(), width = (s.frame.width * kx).toLong(), height = (s.frame.height * ky).toLong())) }
+        return LayoutItem.Picture(p.bytes, w, h, p.alignment, p.view, p.place, shapes)
+    }
+
+    /** A box that is as high as what is written in it. */
+    fun grown(asked: LayoutItem.Picture, numbers: (PageField) -> String, setup: PageSetup?): LayoutItem.Picture {
+        val p = if (setup == null) asked else sized(asked, setup)
+        val words = (p.shapes.singleOrNull() as? SlideShape.Words)?.takeIf { it.place.fitted && it.place.turned == 0f && it.look.geometry.isRectangle } ?: return p
+        val inside = words.place
+        val room = p.widthPt - inside.left - inside.right
+        val written = Stack(words.items, room.coerceAtLeast(4f), numbers)
+        val high = written.height + inside.top + inside.bottom
+        if (high <= p.heightPt + 0.5f) return p
+        return LayoutItem.Picture(null, p.widthPt, high, p.alignment, p.view, p.place, listOf(words.copy(frame = words.frame.copy(height = (high * EMU).toLong()))))
     }
 
     // --- content of a cell, a header, a footer or a note --------------------------------------------
 
-    /** Items one below the other, all on the same page. */
-    inner class Stack(items: List<LayoutItem>, val width: Float, numbers: (PageField) -> String, ink: Int = INK, /** The room that a table may take. */ tables: Float = width) {
-        private inner class Piece(val y: Float, val height: Float, val text: TextBlock?, val table: TableBlock?, val item: LayoutItem)
+    /**
+     * Items one below the other, all on the same page. Things at places of their own are counted from the corner of the text,
+     * or from the [page] when it is known, on which the text begins at [at].
+     */
+    inner class Stack(
+        items: List<LayoutItem>, val width: Float, private val numbers: (PageField) -> String, private val ink: Int = INK, /** The room that a table may take. */ tables: Float = width,
+        private val page: PageSetup? = null, private val at: Float = 0f,
+    ) {
+        private inner class Piece(val y: Float, val height: Float, val text: TextBlock?, val table: TableBlock?, val item: LayoutItem, val from: Int = 0, val to: Int = text?.lines ?: 0)
+        private inner class Aside(val picture: LayoutItem.Picture, val box: RectF)
 
         private val pieces = ArrayList<Piece>()
-        private val pictures = ArrayList<Pair<LayoutItem.Picture, Float>>()
+        private val floats = ArrayList<Aside>()
         val height: Float
-        val empty: Boolean get() = pieces.isEmpty() && pictures.isEmpty()
+        val empty: Boolean get() = pieces.isEmpty() && floats.isEmpty()
 
         init {
             var y = 0f
+            val around = Obstacles()
+            val waiting = ArrayList<LayoutItem.Picture>()
+            fun place(top: Float) {
+                for (p in waiting.map { grown(it, numbers, page) }) {
+                    val box = if (page != null) placed(p, page, page.left, width, at + top).apply { offset(-page.left, -at) } else placed(p, top)
+                    floats += Aside(p, box)
+                    around.add(box, p.place!!)
+                }
+                waiting.clear()
+            }
             for ((i, item) in items.withIndex()) {
-                val a = (items.getOrNull(i - 1) as? LayoutItem.Para)?.look
+                val a = (items.above(i) as? LayoutItem.Para)?.look
                 val b = (item as? LayoutItem.Para)?.look
                 val gap = if (onSlide && i == 0) 0f else if (a != null && b != null) spaceBetween(a, b) else (a?.spaceAfter ?: 0f) + (b?.spaceBefore ?: 0f)
                 when (item) {
                     is LayoutItem.Para -> {
                         y += gap
-                        val t = TextBlock(item, width, inkOn(item.look.fill, ink), numbers)
-                        pieces += Piece(y, t.height, t, null, item)
-                        y += t.height
-                        if (i == items.lastIndex && !onSlide) y += item.look.spaceAfter
+                        if (waiting.isNotEmpty()) place(y - min(gap, item.look.spaceBefore))
+                        fun block(left: FloatArray?, right: FloatArray?) = TextBlock(item, width, inkOn(item.look.fill, ink), numbers, left, right)
+                        var t = block(null, null)
+                        if (around.none) { pieces += Piece(y, t.height, t, null, item); y += t.height }
+                        else {
+                            t = around.beside(item, t, 0f, width, y, ::block)
+                            var line = 0
+                            while (line < t.lines) {
+                                y = around.clear(0f, width, y, t.bottom(line) - t.bottom(line - 1))
+                                val end = around.next(0f, width, y)
+                                var to = line + 1
+                                while (to < t.lines && y + t.bottom(to) - t.bottom(line - 1) <= end + 0.5f) to++
+                                val high = t.bottom(to - 1) - t.bottom(line - 1)
+                                pieces += Piece(y, high, t, null, item, line, to)
+                                y += high
+                                line = to
+                            }
+                        }
+                        if (items.below(i) == null && !onSlide) y += item.look.spaceAfter
                     }
                     is LayoutItem.Table -> {
                         y += gap
+                        if (waiting.isNotEmpty()) place(y)
                         val t = TableBlock(item.layout, width, numbers, tables, ink)
+                        y = around.clearTable(0f, width, y)
                         pieces += Piece(y, t.height, null, t, item)
                         y += t.height
                     }
-                    is LayoutItem.Picture -> {
-                        pictures += item to y + gap
-                        if (item.place?.wrap == PicturePlace.Wrap.LINES || item.place?.wrap == PicturePlace.Wrap.SIDES && item.place?.yFrom == PicturePlace.From.TEXT && item.shownWidth > width - 72f)
-                            y += gap + (item.place?.y ?: 0f).coerceAtLeast(0f) + item.shownHeight
-                    }
+                    is LayoutItem.Picture -> if (item.place != null) waiting += item
                     LayoutItem.PageBreak -> {}
                 }
             }
-            height = y
+            place(y)
+            // What stands in a cell or a box is part of it.
+            height = if (page != null) y else max(y, floats.filter { it.picture.place?.wrap != PicturePlace.Wrap.NONE }.maxOfOrNull { it.box.bottom } ?: 0f)
+        }
+
+        /** The place of a picture in a cell or a box, which stands for the page. */
+        private fun placed(p: LayoutItem.Picture, y: Float): RectF {
+            val place = p.place!!
+            val left = along(0f, width, p.shownWidth, place.x, place.xAlign)
+            val top = if (place.yFrom == PicturePlace.From.TEXT) y + (if (place.yAlign == null) place.y else 0f) else if (place.yAlign == null) place.y else 0f
+            return RectF(left, top, left + p.shownWidth, top + p.shownHeight)
         }
 
         /** How far the longest line reaches. */
@@ -134,10 +269,17 @@ internal abstract class Typesetter(
 
         /** The places where a line, a picture or the row of a table begins and ends. */
         fun parts(at: Float): List<Pair<Float, Float>> = pieces.flatMap { p ->
-            p.text?.let { t -> (0 until t.lines).map { (at + p.y + t.bottom(it - 1)) to (at + p.y + t.bottom(it)) } } ?: p.table!!.parts(at + p.y)
+            p.text?.let { t -> (p.from until p.to).map { (at + p.y + t.bottom(it - 1) - t.bottom(p.from - 1)) to (at + p.y + t.bottom(it) - t.bottom(p.from - 1)) } } ?: p.table!!.parts(at + p.y)
+        } + floats.map { at + it.box.top to at + it.box.bottom }
+
+        /** Leaves room on a page for what stands on it from here at a place of its own. */
+        fun reserve(on: Obstacles) {
+            val p = page ?: return
+            for (f in floats) on.add(RectF(f.box).apply { offset(p.left, at) }, f.picture.place!!)
         }
 
         fun draw(c: Canvas, x: Float, y: Float) {
+            for (f in floats.sortedBy { it.picture.place!!.order }) if (f.picture.place!!.behind) draw(c, f, x, y)
             for ((i, p) in pieces.withIndex()) {
                 val look = (p.item as? LayoutItem.Para)?.look
                 if (look != null && (look.fill != null || look.borders != null)) {
@@ -145,20 +287,19 @@ internal abstract class Typesetter(
                     val up = joins(pieces.getOrNull(i - 1))
                     frame(c, look, x, width, y + if (up) pieces[i - 1].let { it.y + it.height } else p.y, y + p.y + p.height, !up, !joins(pieces.getOrNull(i + 1)), up)
                 }
-                p.text?.draw(c, x, y + p.y)
+                p.text?.draw(c, x, y + p.y, p.from, p.to)
                 p.table?.draw(c, x, y + p.y, 0f, p.table.height)
             }
+            for (f in floats.sortedBy { it.picture.place!!.order }) if (!f.picture.place!!.behind) draw(c, f, x, y)
         }
 
-        /** Pictures with a place of their own; the page they stand on is known only now. */
-        fun floats(c: Canvas, setup: PageSetup, y: Float, behind: Boolean) {
-            for ((p, at) in pictures) if (p.place?.behind == behind) placed(p, setup, setup.left, width, y + at).let { picture(c, p, it.left, it.top, it.width(), it.height()) }
-        }
-
-        fun floatsAt(c: Canvas, x: Float, y: Float) {
-            for ((p, at) in pictures) picture(c, p, x + (p.place?.takeIf { it.xAlign == null && it.xFrom == PicturePlace.From.TEXT }?.x ?: 0f).coerceIn(0f, max(0f, width - p.shownWidth)), y + at + (p.place?.takeIf { it.yFrom == PicturePlace.From.TEXT }?.y ?: 0f), p.shownWidth, p.shownHeight)
-        }
+        private fun draw(c: Canvas, f: Aside, x: Float, y: Float) = picture(c, f.picture, x + f.box.left, y + f.box.top, f.box.width(), f.box.height(), numbers = numbers, ink = ink)
     }
+
+    /** The item above or below that belongs to the text; what stands at a place of its own does not. */
+    protected fun List<LayoutItem>.above(i: Int): LayoutItem? = (i - 1 downTo 0).firstOrNull { !this[it].floats }?.let(::get)
+    protected fun List<LayoutItem>.below(i: Int): LayoutItem? = (i + 1 until size).firstOrNull { !this[it].floats }?.let(::get)
+    protected val LayoutItem.floats: Boolean get() = this is LayoutItem.Picture && place != null
 
     // --- tables -----------------------------------------------------------------------------------
 
@@ -273,7 +414,6 @@ internal abstract class Typesetter(
                 if (b.c.turned == 0) {
                     val at = offset(b)
                     b.content.draw(c, b.x + b.c.padding.left, at)
-                    b.content.floatsAt(c, b.x + b.c.padding.left, at)
                 } else {
                     val p = b.c.padding
                     if (b.c.turned == 90) c.translate(b.x + b.w - p.right, ys[b.row] + rules[b.row] + p.top) else c.translate(b.x + p.left, b.bottom - p.bottom)
@@ -353,7 +493,7 @@ internal abstract class Typesetter(
                     // A picture in place of a bullet is next to the middle of the letters.
                     val drop = if (bullet) ((tall - (p.runs.firstOrNull()?.look?.sizePt ?: size) * 0.72f) / 2).coerceAtLeast(0f) else 0f
                     sb.append('\uFFFC')
-                    sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, tall, drop), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(PictureSpan(shown, shown.shownWidth * fit, tall, drop, numbers, ink), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                     if (!bullet) { pieces += Piece(start, sb.length, tall, 0f, true); return }
                     val tab = sb.length
                     sb.append("$JOIN$TAB$JOIN")
@@ -598,7 +738,8 @@ internal abstract class Typesetter(
     }
 
     private inner class PictureSpan(
-        private val shown: LayoutItem.Picture, private val width: Float, private val height: Float, /** How far it reaches below the line. */ private val drop: Float = 0f,
+        private val shown: LayoutItem.Picture, private val width: Float, private val height: Float, /** How far it reaches below the line. */ private val drop: Float,
+        private val numbers: (PageField) -> String, private val ink: Int,
     ) : ReplacementSpan() {
         override fun getSize(paint: Paint, text: CharSequence?, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
             if (fm != null) { fm.ascent = -((height - drop) * SCALE).toInt(); fm.top = fm.ascent; fm.descent = (drop * SCALE).toInt(); fm.bottom = fm.descent }
@@ -606,7 +747,7 @@ internal abstract class Typesetter(
         }
 
         override fun draw(canvas: Canvas, text: CharSequence?, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) =
-            picture(canvas, shown, x, y - (height - drop) * SCALE, width * SCALE, height * SCALE, SCALE)
+            picture(canvas, shown, x, y - (height - drop) * SCALE, width * SCALE, height * SCALE, SCALE, numbers, ink)
     }
 
     // --- drawing ----------------------------------------------------------------------------------
@@ -616,7 +757,19 @@ internal abstract class Typesetter(
     /** Dots of a picture for every point on paper. */
     protected abstract val dots: Float
 
-    fun picture(c: Canvas, p: LayoutItem.Picture, x: Float, y: Float, w: Float, h: Float, scale: Float = 1f) {
+    /** Draws [shapes] whose places are counted from here. */
+    protected open fun shapes(c: Canvas, shapes: List<SlideShape>, numbers: (PageField) -> String, ink: Int) {}
+
+    fun picture(c: Canvas, p: LayoutItem.Picture, x: Float, y: Float, w: Float, h: Float, scale: Float = 1f, numbers: (PageField) -> String = { "" }, ink: Int = INK) {
+        if (p.shapes.isNotEmpty()) {
+            val k = if (p.widthPt > 0.1f) w / p.widthPt else if (p.heightPt > 0.1f) h / p.heightPt else scale
+            c.save()
+            c.translate(x, y)
+            c.scale(k, k)
+            shapes(c, p.shapes, numbers, ink)
+            c.restore()
+            return
+        }
         val bytes = p.bytes
         val bitmap = if (bytes == null) null else bitmaps.getOrPut(bytes) { Pictures.decode(bytes, (max(w, h) / scale * dots).toInt().coerceIn(32, 3000), p.view) }
         val r = RectF(x, y, x + w, y + h)
@@ -731,6 +884,10 @@ internal abstract class Typesetter(
         /** Android measures text in whole pixels; ten to a point are fine enough. */
         const val SCALE = 10f
         const val DEFAULT_SIZE = 10f
+        private const val EMU = 12700f
+
+        /** With less room next to a picture than this the text goes on below it. */
+        private const val BESIDE = 72f
 
         /** Stands for a tab: Android would move a real one to stops of its own. A line may end behind it. */
         const val TAB = '\u2001'

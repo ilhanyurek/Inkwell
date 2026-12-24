@@ -1,6 +1,7 @@
 package com.office.core.docx
 
 import com.office.core.drawing.Fill
+import com.office.core.pptx.SlideShape
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.CharStyle
@@ -60,6 +61,8 @@ sealed class LayoutItem {
         val view: PictureView = PictureView(),
         /** Where it stands when it is not part of the text. */
         val place: PicturePlace? = null,
+        /** What is drawn in place of a single picture: shapes, text and pictures that belong together. Their places are counted from the corner of this one. */
+        val shapes: List<SlideShape> = emptyList(),
     ) : LayoutItem() {
         /** A picture that lies on its side: [widthPt] and [heightPt] are its size before it is turned. */
         private val onSide get() = view.turned.let { it == 90f || it == 270f }
@@ -121,6 +124,8 @@ data class TableLayout(val columnsPt: List<Float>, val rows: List<LayoutRow>, va
  * they can be drawn the way Word does: column widths, merged cells, borders, shading and formatted text.
  */
 class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxFormatting = DocxFormatting(pkg)) {
+
+    private val drawings by lazy { pkg?.let(::WordDrawings) }
 
     /** Layout of a `w:tbl` that belongs to [part] (pictures are resolved through that part's relationships). */
     fun table(xml: String, part: String? = null): TableLayout? =
@@ -224,14 +229,20 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
             private val alignment = if (attrs.alignment != Alignment.START) attrs.alignment else look.alignment ?: Alignment.START
             private val runs = ArrayList<LayoutRun>()
             private val behind = ArrayList<LayoutItem>()
+
+            /** What stands at a place of its own and belongs to the text that is being put together. */
+            private val floating = ArrayList<LayoutItem>()
             private var began = false
 
             fun read(source: List<TextRun>, embeds: Map<Int, Embed>) {
                 val divided = out.size
                 add(source, embeds)
                 // A picture, a table or a page break at the end needs no empty line behind it.
-                val closed = runs.isEmpty() && out.size > divided && (out.last() is LayoutItem.Picture && !paper || out.last() is LayoutItem.PageBreak || out.last() is LayoutItem.Table)
+                val closed = runs.isEmpty() && out.size > divided && (out.last() is LayoutItem.Picture && !paper || out.last() is LayoutItem.PageBreak && !(paper && formatting.endsAfterBreaks) || out.last() is LayoutItem.Table)
                 if (!closed) flush(last = true)
+                // The end of the paragraph stays on the page that a break at its end closes, and with it what belongs to it.
+                val end = out.size - 2
+                if (end >= divided && out.last() is LayoutItem.PageBreak && out[end] is LayoutItem.Para) out.addAll(end, floating) else out += floating
                 out += behind
             }
 
@@ -253,6 +264,8 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
             private fun flush(last: Boolean) {
                 // The space between two paragraphs is that above the second one.
                 val before = if (began) 0f else above?.let { formatting.spaceBetween(it, look) } ?: look.spaceBefore
+                out += floating
+                floating.clear()
                 out += LayoutItem.Para(
                     runs.toList(), alignment, look.indentLeft.coerceAtLeast(0f), before, if (!last || more) 0f else look.spaceAfter,
                     look(formatting.markStyle(attrs) ?: CharStyle.PLAIN).sizePt ?: 11f, marker,
@@ -270,7 +283,7 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
                         embed == null -> text(r.text, look(CharStyle.of(r)))
                         embed.wrapper != null -> {}
                         embed.label == DocxReader.MARKER_LABEL -> mark(embed.xml)
-                        embed.kind == EmbedKind.IMAGE -> picture(embed)
+                        embed.kind == EmbedKind.IMAGE || embed.kind == EmbedKind.OBJECT && "imagedata" in embed.xml -> picture(embed)
                         embed.kind == EmbedKind.TABLE -> (table(embed) ?: simpleTable(embed.tableRows))?.let { out += LayoutItem.Table(it); began = true }
                         embed.kind == EmbedKind.LINK -> link(embed)
                         else -> other(embed)
@@ -311,16 +324,53 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
             }
 
             private fun picture(embed: Embed) {
+                val field = fields.lastOrNull()
+                if (field != null && !field.result) return
                 val root = runCatching { XmlParser.parse(embed.xml) }.getOrNull()
+                val look = look(root?.let { it.child("rPr") ?: it.descendants("rPr").firstOrNull() }?.let(DocxReader::styleOf) ?: CharStyle.PLAIN)
+                if (look.hidden) return
+                val main = pkg?.let(DocxReader::mainPart)
+                val known = if (embed.media != null || root == null || main == null || root.localName !in WORDS) null else drawings!!.read(root, part ?: main, alignment, ::box)
+                known?.forEach { show(it, look) }
+                // A page may end in the same run.
+                if (paper && root != null && root.localName == "r" && root.children("br").any { it.attr("type") == "page" }) pageBreak()
+                if (known != null) return
                 val bytes = root?.let { bytes(embed, it) }
                 if (bytes == null && root != null) textBox(root)?.let { behind += it; return }
                 val (cx, cy) = DocxImages.extent(embed) ?: (914400L to 685800L)
                 val place = root?.let { DocxImages.place(it) }
-                val shown = LayoutItem.Picture(bytes, cx / 12700f, cy / 12700f, place?.xAlign ?: alignment, DocxImages.view(root), place)
+                show(LayoutItem.Picture(bytes, cx / 12700f, cy / 12700f, place?.xAlign ?: alignment, DocxImages.view(root), place), look)
+            }
+
+            /** The text of a box, whose fields have nothing to do with those around it. */
+            private fun box(content: XmlElement): List<LayoutItem> {
+                val outside = ArrayList(fields)
+                fields.clear()
+                return try { items(content) } finally { fields.clear(); fields += outside }
+            }
+
+            private fun show(p: LayoutItem.Picture, look: RunLook) {
+                val words = p.shapes.singleOrNull() as? SlideShape.Words
                 when {
-                    !paper || place != null -> { if (runs.isNotEmpty()) flush(last = false); out += shown; began = began || !paper }
-                    else -> runs += LayoutRun("\uFFFC", look(CharStyle.PLAIN), picture = shown)
+                    !paper && words != null && words.look.geometry.isRectangle -> behind += table(p, words)
+                    !paper -> { if (runs.isNotEmpty()) flush(last = false); out += p; began = true }
+                    p.place != null -> floating += p
+                    else -> runs += LayoutRun("\uFFFC", look, picture = p)
                 }
+            }
+
+            /** On the screen a box with text is a table of one cell, so that its text has the size of all other text. */
+            private fun table(p: LayoutItem.Picture, words: SlideShape.Words): LayoutItem.Table {
+                val line = words.look.stroke?.let { BorderLine(it.widthPt, it.color) }
+                val inset = words.place
+                val box = LayoutCell(0, 1, 1, words.look.fill?.main, line, line, line, line, inset.anchor, words.items, CellPadding(inset.left, inset.top, inset.right, inset.bottom))
+                val indent = p.place?.takeIf { it.xAlign == null && it.xFrom == PicturePlace.From.TEXT }?.x?.coerceAtLeast(0f) ?: 0f
+                return LayoutItem.Table(TableLayout(listOf(p.widthPt), listOf(LayoutRow(p.heightPt, false, listOf(box))), p.alignment, inset.left, indent))
+            }
+
+            private fun pageBreak() {
+                if (runs.isNotEmpty() || floating.isNotEmpty() || !began) flush(last = false)
+                out += LayoutItem.PageBreak
             }
 
             private fun bytes(embed: Embed, root: XmlElement): ByteArray? {
@@ -369,7 +419,7 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
                     return
                 }
                 if (paper && root != null) for (c in root.elements) when (c.localName) {
-                    "br" -> if (c.attr("type") == "page") { if (runs.isNotEmpty() || !began) flush(last = false); out += LayoutItem.PageBreak }
+                    "br" -> if (c.attr("type") == "page") pageBreak()
                     "footnoteReference" -> c.attr("id")?.toIntOrNull()?.let { footnotes += it; text("${footnotes.size}", look(style).copy(vertical = 1), it); return }
                     "endnoteReference" -> c.attr("id")?.toIntOrNull()?.let { endnotes += it; text(DocxNumbering.format(endnotes.size, "lowerRoman"), look(style).copy(vertical = 1)); return }
                 }
@@ -526,5 +576,8 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
 
     private companion object {
         const val LINK = 0xFF0563C1L
+
+        /** What drawings of Word documents stand in. */
+        val WORDS = setOf("r", "hyperlink")
     }
 }

@@ -60,6 +60,9 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     /** Lines in tables keep to the grid of the page too. */
     internal val gridInTables: Boolean = on(compat?.child("adjustLineHeightInTable")) == true
 
+    /** The end of a paragraph that stands behind a page break goes to the new page and takes a line of it. */
+    internal val endsAfterBreaks: Boolean = on(compat?.child("splitPgBreakAndParaMark")) == true
+
     /** The page is shown in the colour that the document gives it. */
     internal val showsBackground: Boolean = on(settings?.child("displayBackgroundShape")) == true
 

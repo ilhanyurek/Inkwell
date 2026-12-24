@@ -20,8 +20,17 @@ data class PicturePlace(
     val yFrom: From, val y: Float, /** Top, middle or bottom, as start, centre and end. */ val yAlign: Alignment?,
     val wrap: Wrap,
     val behind: Boolean = false,
+    /** Of two that cover each other one sees the one with the higher number. */
+    val order: Long = 0L,
+    /** The room that the text leaves free at each side, in points. */
+    val left: Float = 9f, val top: Float = 0f, val right: Float = 9f, val bottom: Float = 0f,
+    /** Its width and height when they are shares of something on the page. */
+    val wide: Share? = null, val high: Share? = null,
 ) {
-    enum class From { PAGE, MARGIN, TEXT }
+    data class Share(val of: From, val part: Float)
+
+    /** The whole page, the room for text on it, the text itself, or the margins in front of the text and behind it. */
+    enum class From { PAGE, MARGIN, TEXT, BEFORE, AFTER }
 
     /** How the text goes around the picture: not at all, only above and below, or also beside it. */
     enum class Wrap { NONE, LINES, SIDES }
@@ -135,7 +144,7 @@ object DocxImages {
         )
     }
 
-    private fun align(v: String?): Alignment? = when (v) {
+    internal fun align(v: String?): Alignment? = when (v) {
         "left", "top", "inside" -> Alignment.START
         "center" -> Alignment.CENTER
         "right", "bottom", "outside" -> Alignment.END

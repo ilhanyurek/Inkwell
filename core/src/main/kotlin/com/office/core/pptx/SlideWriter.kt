@@ -65,7 +65,7 @@ internal class SlideWriter(private val media: SlideMedia) {
                 "<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">${table(shape.layout)}</a:graphicData></a:graphic></p:graphicFrame>"
         }
         // Only files that are written in this format already have them.
-        is SlideShape.Chart -> ""
+        is SlideShape.Chart, is SlideShape.Words -> ""
     }
 
     private fun hole(look: ShapeLook) = if (look.fill == Fill.Behind) " useBgFill=\"1\"" else ""

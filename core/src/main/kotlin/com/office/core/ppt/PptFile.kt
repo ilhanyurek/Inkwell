@@ -2,10 +2,10 @@ package com.office.core.ppt
 
 import com.office.core.drawing.Fill
 import com.office.core.drawing.ShapeLook
-import com.office.core.drawing.TextWarp
 import com.office.core.ole.ArtForms
 import com.office.core.ole.ArtLook
 import com.office.core.ole.ArtProps
+import com.office.core.ole.ArtShapes
 import com.office.core.ole.Bin
 import com.office.core.ole.BlipStore
 import com.office.core.ole.Blips
@@ -13,16 +13,11 @@ import com.office.core.ole.Rec
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
-import com.office.core.pptx.SlideParagraph
-import com.office.core.pptx.SlideRun
 import com.office.core.pptx.SlideShape
 import com.office.core.pptx.SlideSign
-import com.office.core.pptx.TextPlace
-import com.office.core.text.Alignment
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import kotlin.math.roundToLong
 
 /** The parts of a PowerPoint 97-2003 file and what they become. */
 internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, currentUser: ByteArray?) {
@@ -173,7 +168,8 @@ internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, curr
 
     /** Reads the shapes of one slide, master or page of notes. */
     private inner class Sheet(private val master: Master?, private val scheme: List<Long>, private val texts: List<PptText>, private val fields: PptFields) {
-        private val art = ArtLook(blips) { scheme.getOrNull(it) }
+        private val art = ArtLook(blips::get) { scheme.getOrNull(it) }
+        private val drawings = ArtShapes(art)
         private val styles = master?.styles ?: PptStyles(null, environment)
 
         fun background(shape: Rec?): Fill? = shape?.let { art.fill(ArtProps.of(it.children)) }
@@ -190,7 +186,7 @@ internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, curr
             val space = self?.child(0xF009)
             // The outermost group is the slide itself.
             if (deep > 0 && self != null && space != null) {
-                val box = frame(IntArray(4) { space.i32(it * 4) }, 0, 0f)
+                val box = ArtShapes.frame(IntArray(4) { space.i32(it * 4) }, 0, 0f, EMU)
                 val place = place(self, ArtProps.of(self.children))
                 if (place != null) inside = { f -> f.inside(place, box).let { around?.invoke(it) ?: it } }
             }
@@ -203,23 +199,10 @@ internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, curr
         /** Where a shape stands in the group around it. */
         private fun place(sp: Rec, p: ArtProps): Frame? {
             val flags = sp.child(0xF00A)?.i32(4) ?: 0
-            sp.child(0xF00F)?.let { a -> return frame(IntArray(4) { a.i32(it * 4) }, flags, p.fixed(4) ?: 0f) }
+            sp.child(0xF00F)?.let { a -> return ArtShapes.frame(IntArray(4) { a.i32(it * 4) }, flags, p.fixed(4) ?: 0f, EMU) }
             val a = sp.child(0xF010) ?: return null
             val box = if (a.size >= 16) intArrayOf(a.i32(4), a.i32(0), a.i32(8), a.i32(12)) else intArrayOf(a.i16(2), a.i16(0), a.i16(4), a.i16(6))
-            return frame(box, flags, p.fixed(4) ?: 0f)
-        }
-
-        private fun frame(box: IntArray, flags: Int, turn: Float): Frame {
-            val across = flags and 0x40 != 0
-            val down = flags and 0x80 != 0
-            var w = (box[2].toLong() - box[0]) * EMU
-            var h = (box[3].toLong() - box[1]) * EMU
-            val (mx, my) = box[0] * EMU + w / 2 to box[1] * EMU + h / 2
-            // Shapes that lie on their side have the place of what one sees, not of what was turned.
-            if (((turn.mod(360f) + 45) / 90).toInt() % 2 == 1) w = h.also { h = w }
-            // They are turned first and mirrored then; newer files do it the other way round.
-            val angle = (if (across != down) -turn else turn).mod(360f)
-            return Frame((mx - w / 2).roundToLong(), (my - h / 2).roundToLong(), w.roundToLong().coerceAtLeast(0), h.roundToLong().coerceAtLeast(0), angle, across, down)
+            return ArtShapes.frame(box, flags, p.fixed(4) ?: 0f, EMU)
         }
 
         private fun shape(sp: Rec, inside: (Frame) -> Frame): Drawn? {
@@ -250,52 +233,19 @@ internal class PptFile(private val stream: ByteArray, pictures: ByteArray?, curr
         private fun drawn(sp: Rec, type: Int, p: ArtProps, place: Int, inside: (Frame) -> Frame): List<SlideShape> {
             val raw = place(sp, p) ?: return emptyList()
             val picture = p[0x0104]?.takeIf { it > 0 }?.let(blips::get)
-            val line = ArtForms.isLine(type)
-            val form = ArtForms.of(type, p, raw.width.toDouble(), raw.height.toDouble())
-            val frame = inside(raw).let { if (form.upsideDown) it.copy(flipV = !it.flipV) else it }
-            // Pictures have neither a ground nor a frame unless it is said of themselves.
-            val bare = type == ArtForms.PICTURE
-            val fill = if (line || bare && p.on(ArtLook.FILL_FLAGS, 0x10) != true) null else art.fill(p)
-            val stroke = if (bare && p.on(ArtLook.LINE_FLAGS, 0x8) != true) null else art.stroke(p)
-            val look = ShapeLook(form.geometry, fill, stroke, art.shadow(p))
-            if (ArtForms.isWordArt(type)) return listOfNotNull(wordArt(type, p, frame, look))
+            val (frame, look) = drawings.outside(type, p, raw, inside = inside).let { it.frame to it.look }
+            if (ArtForms.isWordArt(type)) return listOfNotNull(drawings.wordArt(type, p, frame, look))
             val out = ArrayList<SlideShape>()
             val t = text(sp)
             var paragraphs = t?.let { text.paragraphs(it, styles, scheme, fields) }.orEmpty()
             // Where there is nothing but text it is the text that throws the shadow.
-            if (look.shadow != null && fill == null) paragraphs = paragraphs.map { q -> q.copy(runs = q.runs.map { if (it.shadow == null) it.copy(shadow = look.shadow) else it }) }
+            if (look.shadow != null && look.fill == null) paragraphs = paragraphs.map { q -> q.copy(runs = q.runs.map { if (it.shadow == null) it.copy(shadow = look.shadow) else it }) }
             val written = paragraphs.any { q -> q.runs.any { it.text.isNotBlank() } }
             if (picture != null) out += SlideShape.Picture(frame, picture.first, picture.second, look, art.cut(p), art.changes(p))
             if (written) out += SlideShape.TextBox(
-                frame, paragraphs, if (picture != null) ShapeLook.NONE else look, isTitle = t!!.kind == 0 || t.kind == 6, place = place(p),
+                frame, paragraphs, if (picture != null) ShapeLook.NONE else look, isTitle = t!!.kind == 0 || t.kind == 6, place = ArtShapes.place(p),
             ) else if (picture == null && look.visible) out += SlideShape.Figure(frame, look)
             return out
-        }
-
-        /** Text whose letters are painted the way other shapes are. */
-        private fun wordArt(type: Int, p: ArtProps, frame: Frame, look: ShapeLook): SlideShape? {
-            val words = p.text(0x00C0)?.takeIf { it.isNotBlank() } ?: return null
-            fun flag(bit: Int) = p.on(0x00FF, bit) == true
-            val size = p.fixed(0x00C3)?.takeIf { it > 0f } ?: 36f
-            val run = SlideRun(
-                "", bold = flag(0x20), italic = flag(0x10), underline = flag(0x8), strike = flag(0x1), smallCaps = flag(0x2), sizePt = size, color = look.fill?.main ?: 0xFF000000,
-                font = p.text(0x00C5), spacingPt = ((p.fixed(0x00C4) ?: 1f) - 1f) * size / 2, shadow = look.shadow, fill = (look.fill ?: Fill.None).takeIf { it !is Fill.Solid }, outline = look.stroke,
-            )
-            val side = when (p[0x00C2] ?: 1) { 1 -> Alignment.CENTER; 2 -> Alignment.START; 3 -> Alignment.END; else -> Alignment.JUSTIFY }
-            val lines = words.trimEnd().replace("\r\n", "\n").split('\r', '\n', '\u000B').map { SlideParagraph(listOf(run.copy(text = it)), alignment = side) }
-            return SlideShape.TextBox(frame, lines, place = TextPlace(0f, 0f, 0f, 0f, wrap = false, warp = TextWarp.old(type, p[0x0147], p[0x0148])))
-        }
-
-        private fun place(p: ArtProps): TextPlace {
-            fun inset(id: Int, plain: Int) = (p[id] ?: plain) / 12700f
-            val anchor = p[0x0087] ?: 0
-            val grows = p.on(0x00BF, 0x2) == true
-            val turned = when (p[0x0088] ?: 0) { 1, 3, 5 -> 90f; 2 -> 270f; else -> 0f } + (p[0x0089] ?: 0).coerceIn(0, 3) * 90f
-            return TextPlace(
-                inset(0x0081, 91440), inset(0x0082, 45720), inset(0x0083, 91440), inset(0x0084, 45720),
-                anchor = when (anchor) { 1, 4 -> 1; 2, 5, 7, 9 -> 2; else -> 0 }, centered = anchor in 3..5 || anchor == 8 || anchor == 9,
-                wrap = p[0x0085] != 2, fitted = grows, turned = turned.mod(360f),
-            )
         }
     }
 

@@ -18,7 +18,12 @@ import com.office.core.docx.PageSetup
 import com.office.core.docx.PaperDocument
 import com.office.core.docx.PicturePlace
 import com.office.core.docx.TableLayout
+import com.office.core.drawing.Fill
+import com.office.core.drawing.ShapeLook
 import com.office.core.odf.OfficeReaders
+import com.office.core.pptx.Frame
+import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
@@ -204,6 +209,48 @@ class DocumentPagesTest {
 
         val below = pages(listOf(picture(place.copy(wrap = PicturePlace.Wrap.LINES)), bar(red))).single()
         assertTrue("text only below it", !below.has(60, 100, red.toInt()) && below.has(60, 120, red.toInt()))
+    }
+
+    private fun box(place: PicturePlace?, w: Float, h: Float, fill: Long?, vararg items: LayoutItem, room: TextPlace = TextPlace(5f, 5f, 5f, 5f)) = LayoutItem.Picture(
+        null, w, h, Alignment.START, place = place,
+        shapes = listOf(SlideShape.Words(Frame(0, 0, (w * 12700).toLong(), (h * 12700).toLong()), ShapeLook(fill = fill?.let { Fill.Solid(it) }), room, items.toList())),
+    )
+
+    private fun at(x: Float, y: Float, wrap: PicturePlace.Wrap = PicturePlace.Wrap.NONE, behind: Boolean = false, order: Long = 0, from: PicturePlace.From = PicturePlace.From.PAGE) =
+        PicturePlace(from, x, null, from, y, null, wrap, behind, order, 0f, 0f, 0f, 0f)
+
+    @Test fun boxesLieAboveOrBelowTheTextInTheirOrder() {
+        val under = box(at(50f, 50f, behind = true), 200f, 20f, green)
+        val made = pages(listOf(box(at(150f, 50f, order = 2), 40f, 40f, blue), box(at(130f, 50f, order = 1), 40f, 40f, red), under, para("MMMMMMMM"))).single()
+        assertTrue("the one with the higher number is on top", made.has(160, 85, blue.toInt()) && made.has(140, 85, red.toInt()))
+        assertTrue("letters above the one behind the text", (50 until 70).any { y -> (50 until 125).any { x -> made.has(x, y, Color.BLACK) } } && made.has(240, 60, green.toInt()))
+        val drawn = pages(listOf(box(at(100f, 200f), 100f, 60f, null, bar(red)), para("x"))).single()
+        assertTrue("what is written in it, inside of its edges", drawn.has(190, 215, red.toInt()) && !drawn.has(198, 215, red.toInt()) && !drawn.has(190, 202, red.toInt()))
+    }
+
+    @Test fun textAlsoGoesAroundWhatBelongsToALaterParagraph() {
+        // The second paragraph has a band across the top of the page: the first one has to begin below it.
+        val band = box(at(50f, 50f, PicturePlace.Wrap.LINES), 200f, 40f, blue)
+        val made = pages(listOf(bar(red), band, bar(green))).single()
+        assertTrue("the band", made.has(200, 70, blue.toInt()))
+        assertTrue("the first paragraph below it", made.has(200, 100, red.toInt()) && !made.has(200, 60, red.toInt()))
+        assertTrue("then the second", made.has(200, 120, green.toInt()))
+        // One in the middle of a paragraph divides its lines.
+        val middle = pages(listOf(box(at(50f, 90f, PicturePlace.Wrap.LINES), 200f, 40f, blue), bar(red, lines = 4))).single()
+        assertTrue("two lines above, two below", middle.has(200, 75, red.toInt()) && middle.has(200, 110, blue.toInt()) && middle.has(200, 160, red.toInt()) && !middle.has(200, 175, red.toInt()))
+    }
+
+    @Test fun aBoxGrowsWithItsTextAndCutsWhatDoesNotFit() {
+        val grows = pages(listOf(box(at(50f, 100f), 100f, 20f, blue, lines(4), room = TextPlace(0f, 0f, 0f, 0f, fitted = true)), para("x"))).single()
+        assertTrue("80 points for four lines", grows.has(145, 175, blue.toInt()) && !grows.has(145, 185, blue.toInt()))
+        val cut = pages(listOf(box(at(50f, 100f), 100f, 50f, null, bar(red, lines = 5), room = TextPlace(0f, 0f, 0f, 0f)), para("x"))).single()
+        assertTrue("whole lines only", cut.has(145, 130, red.toInt()) && !cut.has(145, 158, red.toInt()))
+    }
+
+    @Test fun aBoxCanBeAShareOfThePage() {
+        val half = box(at(0f, 0f).copy(wide = PicturePlace.Share(PicturePlace.From.PAGE, 0.5f), high = PicturePlace.Share(PicturePlace.From.MARGIN, 1f)), 10f, 10f, red)
+        val made = pages(listOf(half, para("x"))).single()
+        assertTrue(made.has(145, 295, red.toInt()) && !made.has(155, 100, red.toInt()) && !made.has(100, 305, red.toInt()))
     }
 
     @Test fun aPictureInTheLineMakesRoomForItself() {
