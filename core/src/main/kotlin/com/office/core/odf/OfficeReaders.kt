@@ -31,6 +31,13 @@ object OfficeReaders {
         else -> (if (isZip(bytes)) null else Lookalike.document(bytes)) ?: document(ZipPackage.read(ByteArrayInputStream(bytes)))
     }
 
+    /** The package a document is in: a file of Word 97-2003 is made into a new one. Null for files that are not packages, such as rich text. */
+    fun documentPackage(bytes: ByteArray): ZipPackage? = when {
+        Cfb.isCfb(bytes) -> DocReader.convert(bytes)
+        isZip(bytes) -> ZipPackage.read(ByteArrayInputStream(bytes))
+        else -> null
+    }
+
     fun workbook(bytes: ByteArray): Workbook =
         if (Cfb.isCfb(bytes)) XlsReader.read(bytes)
         else (if (isZip(bytes)) null else Lookalike.workbook(bytes)) ?: workbook(ZipPackage.read(ByteArrayInputStream(bytes)))

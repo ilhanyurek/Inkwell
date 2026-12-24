@@ -17,7 +17,7 @@ with Jetpack Compose, and its own `core` module reads and writes the file format
 | **RTF** | ✓ Formatting, headings, lists, tables | Same editor as DOCX | RTF, PDF |
 | **EPUB** | ✓ Reader with contents, text size, sepia and night pages; remembers your place | | |
 | **ZIP** | ✓ Browse folders and open the documents inside | | Save a copy of any file |
-| **DOC / XLS** | ✓ Word and Excel 97-2003 files: text, formatting, headings, lists, tables, sheets and values | Same editors as DOCX and XLSX | DOCX, XLSX (a new copy), PDF |
+| **DOC / XLS** | ✓ Word and Excel 97-2003 files: text, styles, lists, tables, pictures, headers and notes; sheets, formats and values | Same editors as DOCX and XLSX | DOCX, XLSX (a new copy), PDF |
 | **ODT / ODS / ODP** | ✓ | Same editors as DOCX, XLSX and PPTX; ODP is saved as PPTX | ODT, ODS, PPTX, PDF |
 
 - **Notes tab** for handwriting with a pen or a finger: five pens, marker, eraser, shapes, lasso, text and pictures in any colour; the hand can rest on the screen while you write; line smoothing and clean shapes; lined, squared, dotted and other papers; folders, search, trash, backup and PDF export.
@@ -91,7 +91,7 @@ app/    Android app: Compose UI, file access (SAF), PDF (PdfRenderer + PdfBox-An
 
 ## Known limitations
 
-- Legacy .doc and .xls files open with their text, basic formatting and tables, and are saved as .docx/.xlsx; pictures and headers of .doc files are not shown yet. Legacy .ppt files lose charts, OLE objects and animations, and pictures stored as WMF/EMF are left out.
+- Legacy .doc and .xls files are saved as .docx/.xlsx. Pictures and shapes that do not stand in the text of .doc files are not shown yet, nor are files older than Word 97. Legacy .ppt files lose charts, OLE objects and animations, and pictures stored as WMF/EMF are left out.
 - DOCX equations are kept but not editable in the app.
 - PDF text editing works on one paragraph at a time; the edited paragraph takes a single style and justified text becomes left-aligned. Scanned pages have no text to edit.
 - XLSX charts are kept but not shown; formulas the app does not know show the value Excel last saved.

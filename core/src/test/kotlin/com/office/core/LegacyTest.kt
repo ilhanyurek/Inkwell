@@ -37,8 +37,7 @@ class LegacyTest {
 
     @Test fun readsDoc() {
         val doc = DocReader.read(fixture("report.doc"))
-        val texts = doc.paragraphs.map { it.text }
-        println(texts)
+        val texts = doc.paragraphs.map(doc::readableText)
         assertEquals("Quarterly Report", texts[0])
         assertEquals(ParagraphStyle.HEADING1, doc.paragraphs[0].style)
         assertEquals(ParagraphStyle.HEADING2, doc.paragraphs.first { it.text == "Highlights" }.style)

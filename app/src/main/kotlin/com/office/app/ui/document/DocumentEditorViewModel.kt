@@ -3,19 +3,18 @@ package com.office.app.ui.document
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.office.app.AppContainer
 import com.office.app.R
-import com.office.core.doc.EncryptedFileException
 import com.office.app.data.Draft
 import com.office.app.data.DraftAutosaver
 import com.office.app.data.DraftStore
@@ -24,26 +23,23 @@ import com.office.app.export.PdfExporter
 import com.office.app.ui.common.Pictures
 import com.office.app.ui.common.startLoading
 import com.office.core.FileKind
+import com.office.core.doc.EncryptedFileException
 import com.office.core.docx.DocxFormatting
-import com.office.core.docx.DocxLayout
-import com.office.core.docx.LayoutItem
 import com.office.core.docx.DocxImages
-import com.office.core.text.TextFormatting
+import com.office.core.docx.DocxLayout
 import com.office.core.docx.DocxReader
 import com.office.core.docx.DocxTable
 import com.office.core.docx.DocxWriter
+import com.office.core.docx.LayoutItem
 import com.office.core.odf.Odf
-import com.office.core.odf.OfficeReaders
-import com.office.core.rtf.Rtf
 import com.office.core.odf.OdtReader
 import com.office.core.odf.OdtWriter
-import com.office.core.text.Embed
-import com.office.core.text.EmbedKind
-import com.office.core.text.TextDocument
-import com.office.core.text.TextFormat
-import com.office.core.zip.ZipPackage
+import com.office.core.odf.OfficeReaders
+import com.office.core.rtf.Rtf
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
+import com.office.core.text.Embed
+import com.office.core.text.EmbedKind
 import com.office.core.text.InlineAttr
 import com.office.core.text.ListType
 import com.office.core.text.MarkdownCodec
@@ -51,15 +47,18 @@ import com.office.core.text.ParagraphStyle
 import com.office.core.text.PlainTextCodec
 import com.office.core.text.RichText
 import com.office.core.text.RichTextHistory
+import com.office.core.text.TextDocument
+import com.office.core.text.TextFormat
+import com.office.core.text.TextFormatting
 import com.office.core.text.has
 import com.office.core.text.with
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
+import com.office.core.zip.ZipPackage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class DocumentEditorViewModel(
     private val container: AppContainer,
@@ -196,16 +195,15 @@ class DocumentEditorViewModel(
     )
 
     private fun parse(bytes: ByteArray): Opened = when (kind) {
-        FileKind.DOCUMENT -> if (OfficeReaders.isLegacy(bytes)) Opened(OfficeReaders.document(bytes), legacy = true)
-        else if (Rtf.isRtf(bytes)) Opened(Rtf.read(bytes), rtf = true)
-        else {
-            val pkg = ZipPackage.read(ByteArrayInputStream(bytes))
-            if (Odf.isOdf(pkg)) Opened(OdtReader.read(pkg), pkg, odf = true)
+        FileKind.DOCUMENT -> {
+            val pkg = OfficeReaders.documentPackage(bytes)
+            if (pkg == null) Rtf.isRtf(bytes).let { rich -> Opened(OfficeReaders.document(bytes), legacy = !rich, rtf = rich) }
+            else if (Odf.isOdf(pkg)) Opened(OdtReader.read(pkg), pkg, odf = true)
             else {
                 val look = runCatching { DocxFormatting(pkg) }.getOrNull()
                 val layout = look?.let { DocxLayout(pkg, it) }
                 Opened(
-                    DocxReader.read(pkg), pkg, formatting = look, layout = layout,
+                    DocxReader.read(pkg), pkg, legacy = OfficeReaders.isLegacy(bytes), formatting = look, layout = layout,
                     headerFooter = layout?.let { runCatching { it.headerFooter() }.getOrNull() } ?: (null to null),
                 )
             }

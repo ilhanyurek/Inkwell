@@ -10,6 +10,7 @@ import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import com.office.app.export.PdfExporter
+import com.office.app.ui.common.Pictures
 import com.office.app.ui.pdf.PagePlace
 import com.office.app.ui.pdf.PagePoint
 import com.office.app.ui.pdf.PageText
@@ -19,11 +20,10 @@ import com.office.app.ui.pdf.PdfMarks
 import com.office.app.ui.pdf.PdfTextStyle
 import com.office.app.ui.pdf.PdfTextWriter
 import com.office.app.ui.pdf.PdfTools
-import com.office.app.ui.common.Pictures
 import com.office.app.ui.slides.SlideRenderer
-import com.office.core.odf.OfficeReaders
 import com.office.core.csv.Csv
 import com.office.core.docx.DocxWriter
+import com.office.core.odf.OfficeReaders
 import com.office.core.pptx.PptxWriter
 import com.office.core.text.MarkdownCodec
 import com.office.core.text.Paragraph
@@ -32,8 +32,6 @@ import com.office.core.text.PlainTextCodec
 import com.office.core.text.TextDocument
 import com.office.core.text.TextRun
 import com.office.core.util.TextDiff
-import com.office.core.rtf.Rtf
-import com.office.core.zip.ZipPackage
 import com.tom_roush.pdfbox.cos.COSArray
 import com.tom_roush.pdfbox.cos.COSBase
 import com.tom_roush.pdfbox.cos.COSDictionary
@@ -51,9 +49,6 @@ import com.tom_roush.pdfbox.pdmodel.graphics.form.PDFormXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.SecureRandom
@@ -63,6 +58,9 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 
 /** File-to-file operations behind the Tools tab. Inputs are local copies; all functions run on IO. */
 object PdfOps {
@@ -322,7 +320,7 @@ object PdfOps {
 
     suspend fun wordToPdf(input: File, output: File) = withContext(Dispatchers.IO) {
         val bytes = input.readBytes()
-        val pkg = if (OfficeReaders.isLegacy(bytes) || Rtf.isRtf(bytes)) null else ZipPackage.read(bytes.inputStream())
+        val pkg = OfficeReaders.documentPackage(bytes)
         val doc = if (pkg == null) OfficeReaders.document(bytes) else OfficeReaders.document(pkg)
         output.outputStream().use { PdfExporter.document(doc, it, pkg) }
     }
