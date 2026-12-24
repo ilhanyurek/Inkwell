@@ -206,6 +206,79 @@ class SlideLooksTest {
         assertEquals("room for few", listOf(0.0, 10.0, 5.0), steps(3).let { listOf(it.from, it.to, it.step) })
     }
 
+    /** The chart that a file with these parts describes. */
+    private fun chart(inside: String, plot: String = "", ser: String = "", series: Int = 1, kind: String = "barChart", front: String = "", behind: String = ""): SlideChart {
+        val frame = "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"4\" name=\"\"/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></p:xfrm><a:graphic><a:graphicData uri=\"chart\"><c:chart r:id=\"rId2\"/></a:graphicData></a:graphic></p:graphicFrame>"
+        val all = (0 until series).joinToString("") { i ->
+            "<c:ser><c:idx val=\"$i\"/><c:order val=\"$i\"/><c:tx><c:strRef><c:strCache><c:pt idx=\"0\"><c:v>Series ${i + 1}</c:v></c:pt></c:strCache></c:strRef></c:tx>$ser" +
+                "<c:cat><c:strLit><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>one</c:v></c:pt><c:pt idx=\"1\"><c:v>two</c:v></c:pt></c:strLit></c:cat><c:val><c:numLit><c:ptCount val=\"2\"/><c:pt idx=\"0\"><c:v>4.3</c:v></c:pt><c:pt idx=\"1\"><c:v>5</c:v></c:pt></c:numLit></c:val></c:ser>"
+        }
+        val part = "<c:chartSpace $names>$front<c:chart>$inside<c:plotArea>$plot<c:$kind>$all<c:axId val=\"1\"/><c:axId val=\"2\"/></c:$kind><c:catAx><c:axId val=\"1\"/></c:catAx><c:valAx><c:axId val=\"2\"/><c:majorGridlines/></c:valAx>$behind</c:plotArea></c:chart></c:chartSpace>"
+        return deck(frame, slideRels = arrayOf("chart" to "../charts/chart1.xml"), more = mapOf("ppt/charts/chart1.xml" to part)).shapes.filterIsInstance<SlideShape.Chart>().single().chart
+    }
+
+    private fun manual(vararg all: Pair<String, String>) = "<c:layout><c:manualLayout>" + all.joinToString("") { (n, v) -> "<c:$n val=\"$v\"/>" } + "</c:manualLayout></c:layout>"
+
+    @Test fun chartsHaveTheTitleThatTheProgramGivesThem() {
+        assertNull(chart("").title)
+        chart("<c:title/>").title!!.let { t ->
+            assertEquals("Series 1", t.text)
+            assertEquals("large and bold where nothing is said", 18f to true, t.runs[0].sizePt to t.runs[0].bold)
+        }
+        assertEquals("Chart Title", chart("<c:title/>", series = 2).title!!.text)
+        assertEquals("the only series, if its name was not taken away", "Series 1", chart("<c:autoTitleDeleted val=\"0\"/>").title!!.text)
+        assertNull(chart("<c:autoTitleDeleted val=\"1\"/>").title)
+        assertNull(chart("<c:autoTitleDeleted val=\"0\"/>", series = 2).title)
+        val said = "<c:title><c:tx><c:rich><a:p><a:pPr><a:defRPr sz=\"1400\" b=\"0\"/></a:pPr><a:r><a:t>Mine</a:t></a:r></a:p></c:rich></c:tx>${manual("xMode" to "edge", "yMode" to "edge", "x" to "0.25", "y" to "3E-2")}<c:overlay val=\"1\"/><c:spPr>${solid("FF0000")}</c:spPr></c:title>"
+        chart(said).let { c ->
+            assertEquals(Triple("Mine", 14f, false), c.title!!.let { Triple(it.text, it.runs[0].sizePt, it.runs[0].bold) })
+            assertEquals(listOf(0.25f, 0.03f, null, null), c.titlePlace.run { listOf(x, y, width, height) })
+            assertTrue(c.titlePlace.over && !c.titlePlace.whole)
+            assertEquals(Fill.Solid(0xFFFF0000), c.titleLook.fill)
+        }
+    }
+
+    @Test fun partsOfAChartAtPlacesOfTheirOwn() {
+        val c = chart(
+            "<c:style val=\"99\"/>", plot = manual("layoutTarget" to "inner", "xMode" to "edge", "yMode" to "edge", "wMode" to "edge", "x" to "0.2", "y" to "0.1", "w" to "0.7", "h" to "0.5"),
+            behind = "<c:dTable><c:showHorzBorder val=\"1\"/><c:showVertBorder val=\"0\"/><c:showKeys/></c:dTable>",
+        )
+        assertEquals("the width reaches to an edge here", listOf(0.2f, 0.1f, 0.5f, 0.5f), c.plotPlace.run { listOf(x, y, width, height) }.map { Math.round(it!! * 100) / 100f })
+        assertTrue(c.plotPlace.inner && c.plotPlace.whole)
+        assertEquals(listOf(true, false, false, true), c.table!!.run { listOf(rows, columns, outline, keys) })
+        assertNull("a distance from a place that is not known", chart("", plot = manual("x" to "0.1", "y" to "0.1")).plotPlace.x)
+        assertEquals(0xFF868686, c.valueAxis.grid!!.color)
+        assertNull(c.categoryAxis.grid)
+        assertEquals(true to false, c.valueAxis.ticks)
+    }
+
+    @Test fun shadesOfOneColourForAStyle() {
+        fun fills(style: Int, n: Int) = chart("", series = n, front = "<c:style val=\"$style\"/>").groups[0].series.map { it.fill!!.main!! }
+        assertEquals("the colours of the theme", listOf(0xFF4472C4, 0xFFED7D31), fills(2, 2))
+        val (dark, plain, light) = fills(3, 3)
+        assertEquals(0xFF4472C4, plain)
+        fun sum(c: Long) = (c shr 16 and 0xFF) + (c shr 8 and 0xFF) + (c and 0xFF)
+        assertTrue("%X %X".format(dark, light), sum(dark) < sum(plain) - 60 && sum(light) > sum(plain) + 60)
+        assertTrue("greys", fills(1, 2).all { c -> (c shr 16 and 0xFF) == (c and 0xFF) })
+    }
+
+    @Test fun labelsOfSinglePoints() {
+        fun show(what: String) = listOf("Val", "CatName", "SerName", "Percent").joinToString("") { "<c:show$it val=\"${if (it == what) 1 else 0}\"/>" }
+        val own = "<c:dLbl><c:idx val=\"0\"/>${manual("x" to "0.1", "y" to "-0.2")}<c:tx><c:rich><a:p><a:fld type=\"VALUE\"><a:t>[VALUE]</a:t></a:fld></a:p><a:p><a:r><a:rPr sz=\"700\"/><a:t>mine</a:t></a:r></a:p></c:rich></c:tx>${show("Val")}</c:dLbl>"
+        val s = chart("", ser = "<c:dPt><c:idx val=\"1\"/><c:explosion val=\"20\"/><c:spPr><a:ln><a:noFill/></a:ln></c:spPr></c:dPt><c:dLbls>$own<c:dLbl><c:idx val=\"1\"/><c:delete val=\"1\"/></c:dLbl>${show("SerName")}<c:showLeaderLines val=\"1\"/></c:dLbls>").groups[0].series[0]
+        s.label(0)!!.let { l ->
+            assertEquals(listOf("VALUE", null, null), l.words!!.map { it.field })
+            assertEquals(listOf("[VALUE]", "\n", "mine"), l.words!!.map { it.text })
+            assertEquals(listOf(0.1f, -0.2f, 7f), listOf(l.right, l.down, l.text.sizePt))
+            assertTrue(l.leaders)
+        }
+        assertNull("taken away", s.label(1))
+        assertTrue("all others", s.label(2)!!.series)
+        assertEquals(mapOf(1 to 0.2f), s.apart)
+        assertTrue("a line that is not to be seen", 1 in s.edges && s.edges[1] == null)
+        assertNull("a series without labels does not take those of the group", chart("", ser = "<c:dLbls><c:delete val=\"1\"/></c:dLbls>").groups[0].series[0].label(0))
+    }
+
     @Test fun aDiagramWithoutADrawingShowsItsPointsInBoxes() {
         fun point(id: String, text: String, type: String = "") = "<dgm:pt modelId=\"$id\"$type><dgm:prSet/><dgm:spPr/><dgm:t><a:bodyPr/><a:lstStyle/>${if (text.isEmpty()) "<a:p/>" else words(text)}</dgm:t></dgm:pt>"
         fun link(from: String, to: String, order: Int) = "<dgm:cxn modelId=\"$from$to\" srcId=\"$from\" destId=\"$to\" srcOrd=\"$order\" destOrd=\"0\"/>"

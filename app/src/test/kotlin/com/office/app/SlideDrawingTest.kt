@@ -29,6 +29,7 @@ import com.office.core.drawing.TextWarp
 import com.office.core.pptx.Frame
 import com.office.core.pptx.Presentation
 import com.office.core.pptx.Slide
+import com.office.core.pptx.SlideChart
 import com.office.core.pptx.SlideParagraph
 import com.office.core.pptx.SlideRun
 import com.office.core.pptx.SlideShape
@@ -96,6 +97,61 @@ class SlideDrawingTest {
         assertColor("the left half", 0xFF0000, b.getPixel(80, 50))
         assertColor("the right half", 0x0000FF, b.getPixel(120, 50))
         assertColor("outside of the round", 0xFFFFFF, b.getPixel(62, 22))
+    }
+
+    private val axis = SlideChart.Axis(true, SlideRun("", sizePt = 8f, color = 0xFF000000), null, null, null, null, null, null, false, null)
+
+    private fun bars(vararg values: Double, color: Long = 0xFFFF0000) = SlideChart.Series("s", values.toList(), null, Fill.Solid(color), null, emptyMap(), false, false, null)
+
+    /** A chart of 200 x 100 points with white ground. */
+    private fun chart(
+        vararg series: SlideChart.Series, kind: SlideChart.Kind = SlideChart.Kind.COLUMN, legend: String? = null, legendPlace: SlideChart.Place = SlideChart.Place.AUTOMATIC,
+        plotPlace: SlideChart.Place = SlideChart.Place.AUTOMATIC, table: SlideChart.Table? = null, tilt: Float? = null, names: List<String> = listOf("a", "b"),
+    ) = drawn(
+        SlideShape.Chart(
+            frame(0, 0, 200, 100),
+            SlideChart(
+                listOf(SlideChart.Group(kind, SlideChart.Stack.NONE, series.toList(), 0f, 0f, 0.5f, 0f, false, tilt)), names, null, legend, axis.text, axis, axis, null, ShapeLook(fill = Fill.Solid(0xFFFFFFFF)), null,
+                legendPlace = legendPlace, plotPlace = plotPlace, table = table,
+            ),
+        ),
+    )
+
+    private fun Bitmap.box(color: Long): android.graphics.Rect {
+        val r = android.graphics.Rect(width, height, 0, 0)
+        for (y in 0 until height) for (x in 0 until width) if (getPixel(x, y) == color.toInt()) { r.left = minOf(r.left, x); r.right = maxOf(r.right, x + 1); r.top = minOf(r.top, y); r.bottom = maxOf(r.bottom, y + 1) }
+        return r
+    }
+
+    @Test
+    fun partsOfAChartStandWhereTheyArePut() {
+        val inner = SlideChart.Place(0.5f, 0.2f, 0.4f, 0.5f, inner = true)
+        val b = chart(bars(4.0, 4.0), bars(5.0, 5.0, color = 0xFF0000FF), plotPlace = inner, legend = "r", legendPlace = SlideChart.Place(0f, 0.8f, 0.4f, 0.2f)).let { it.box(0xFFFF0000) to it.box(0xFF0000FF) }
+        // The first column begins at the edge of the values; the key of its series is further to the left and below.
+        assertTrue("key and columns: $b", b.first.left < 60 && b.first.bottom in 85..100 && b.second.right in 178..181)
+        val alone = chart(bars(5.0, 5.0), plotPlace = inner).box(0xFFFF0000)
+        assertTrue("exactly there: $alone", alone.left in 99..101 && alone.right in 179..181 && alone.bottom in 69..71 && alone.top in 20..32)
+    }
+
+    @Test
+    fun aTableWithTheValuesStandsBelowTheChart() {
+        fun drawn(keys: Boolean) = chart(bars(5.0, 5.0), table = SlideChart.Table(true, true, true, keys, axis.text, Stroke(1f, 0xFF00B050)))
+        val with = drawn(false)
+        val lines = (0 until 100).filter { y -> (90 until 190).count { Color.green(with.getPixel(it, y)) > Color.red(with.getPixel(it, y)) + 40 } > 60 }
+        assertTrue("lines above, between and below: $lines", lines.first() in 60..80 && lines.last() in 90..99 && lines.size in 3..6)
+        assertTrue("less room for the columns", with.box(0xFFFF0000).height() < chart(bars(5.0, 5.0)).box(0xFFFF0000).height() - 8)
+        assertTrue("the colour of the series beside its name", drawn(true).box(0xFFFF0000).let { it.bottom > with.box(0xFFFF0000).bottom + 8 && it.left < 30 })
+    }
+
+    @Test
+    fun aPieWithDepthIsFlatAndHasASide() {
+        val round = chart(bars(1.0, 1.0), kind = SlideChart.Kind.PIE).box(0xFFFF0000)
+        assertEquals("a circle", 1f, round.width() / round.height().toFloat(), 0.05f)
+        val deep = chart(bars(1.0, 1.0), kind = SlideChart.Kind.PIE, tilt = 30f)
+        val top = deep.box(0xFFFF0000)
+        assertEquals("seen at a slant", 2f, top.width() / top.height().toFloat(), 0.1f)
+        val side = Color.red(deep.getPixel(100, top.bottom + 3))
+        assertTrue("darker in front: $side", side in 150..200 && Color.red(deep.getPixel(100, top.top - 3)) == 255)
     }
 
     @Test

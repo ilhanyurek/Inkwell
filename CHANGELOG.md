@@ -29,6 +29,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, WordArt, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, outlined, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
+- Charts in documents and slides show their automatic titles, tables of values, labels and colours of single points, pies with depth and pulled-out slices, and keep the places their parts were given
 - Presentations from PowerPoint 97 to 2003 (.ppt) show their backgrounds, shapes, groups, pictures, numbered lists, picture bullets, headers and footers as they were made
 - Old Word files (.doc) open with everything Word 97 to 2003 put into them: fonts, colours, styles, numbered lists, tables, pictures, shapes, text boxes, WordArt, watermarks, page colours, headers and footers, footnotes, links, columns, sections, comments and tracked changes. All of it stays when they are saved as .docx
 - OpenDocument presentations (.odp) can be edited and are saved as .pptx. They show their backgrounds, shapes, gradients, lists, tables, Fontwork, footers, charts and formulas as they were made

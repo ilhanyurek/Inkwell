@@ -291,7 +291,7 @@ internal class Scene(
         val root = source.xml(path) ?: return
         val rels = source.pkg.relationships(path)
         val own = Palette(source.own(palette.theme, rels), root.child("clrMapOvr")?.let(Palette::map)?.takeIf { it.isNotEmpty() } ?: map)
-        ChartReader(LookReader(own) { id -> source.picture(rels, id) }).chart(root)?.let { out += SlideShape.Chart(frame, it) }
+        ChartReader(LookReader(own) { id -> source.picture(rels, id) }, paper = words != null).chart(root)?.let { out += SlideShape.Chart(frame, it) }
     }
 
     /** PowerPoint 2007 keeps the pictures of such objects in a drawing of the kind that was used before. */
