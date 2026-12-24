@@ -4,8 +4,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import com.office.app.ui.slides.SlidePainter
-import com.office.app.ui.slides.SlidePictures
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.LayoutSection
 import com.office.core.docx.PageField
@@ -28,7 +26,7 @@ internal class DocumentPages(
     private val spaceBetween: (ParaLook, ParaLook) -> Float,
     /** Puts the number of the page on pages that have nothing else at the bottom, when there are several. */
     private val numbered: Boolean = false,
-) : Typesetter(spaceBetween) {
+) : DocumentPainter(spaceBetween) {
     internal inner class Page(val setup: PageSetup, val number: Int, val first: Boolean) {
         /** What is under the text, and the text. */
         val behind = ArrayList<(Canvas) -> Unit>()
@@ -146,11 +144,6 @@ internal class DocumentPages(
 
     private fun furniture(items: List<LayoutItem>, setup: PageSetup, numbers: (PageField) -> String, at: Float) =
         Stack(items, setup.width - setup.left - setup.right, numbers, inkOn(setup.fill), tables = setup.width - setup.left - EDGE, page = setup, at = at)
-
-    private val painter by lazy { SlidePainter(SlidePictures(), dots) }
-
-    override fun shapes(c: Canvas, shapes: List<SlideShape>, numbers: (PageField) -> String, ink: Int) =
-        painter.shapes(c, shapes, ink) { items, width, color -> Stack(items, width, numbers, color) }
 
     // --- the way through the pages -----------------------------------------------------------------
 

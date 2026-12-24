@@ -41,7 +41,10 @@ class DocumentLookTest {
     private val measurer by lazy { TextMeasurer(createFontFamilyResolver(ApplicationProvider.getApplicationContext<Context>()), Density(3f), LayoutDirection.Ltr) }
 
     private fun shown(m: RichText, formatting: TextFormatting? = null, embeds: Map<Int, Embed> = emptyMap(), blocks: Map<Int, TextUnit> = emptyMap()) =
-        RichTextTransformation(m, 16.sp, Color.Gray, Color.Blue, embeds, { it.label }, formatting = formatting, blockHeights = blocks).filter(AnnotatedString(m.text))
+        look(m, formatting, embeds, blocks).filter(AnnotatedString(m.text))
+
+    private fun look(m: RichText, formatting: TextFormatting?, embeds: Map<Int, Embed>, blocks: Map<Int, TextUnit>, signs: Map<Int, RichTextTransformation.Sign> = emptyMap()) =
+        RichTextTransformation(m, 16.sp, Color.Gray, Color.Blue, embeds, { it.label }, formatting = formatting, blockHeights = blocks, signs = signs)
 
     private fun layout(t: TransformedText, width: Int = 1200) = measurer.measure(t.text, TextStyle(fontSize = 16.sp), constraints = Constraints.fixedWidth(width))
 
@@ -84,6 +87,42 @@ class DocumentLookTest {
         assertTrue(t.text.text, t.text.text.startsWith("ab\u2013") && t.text.text.endsWith("c"))
         assertEquals(3, layout(t).lineCount)
         for (o in 0..m.text.length) assertTrue(t.offsetMapping.originalToTransformed(o) in 0..t.text.length)
+    }
+
+    /** Large pictures between words have a line of their own, small ones stand between the words. */
+    @Test
+    fun picturesNextToTextAreShown() {
+        fun picture(id: Int) = TextRun("\uFFFC", embedId = id)
+        val embeds = (1..4).associateWith { Embed(EmbedKind.IMAGE, "<w:r/>", label = "x") } + (5 to Embed(EmbedKind.FIELD, "<w:r/>"))
+        val blocks = (1..4).associateWith { (100 * it).sp }
+        val m = RichText.fromDocument(TextDocument(listOf(
+            Paragraph(listOf(picture(5), picture(1), TextRun("number")), list = ListType.NUMBERED),
+            Paragraph(listOf(TextRun("ab"), picture(2), TextRun("cd"), picture(4), TextRun("ef"))),
+            Paragraph(listOf(picture(1), picture(3), picture(5))),
+            Paragraph.plain("end"),
+        ), embeds = embeds))
+        for (formatting in listOf(null, DocxFormatting.ofNewDocument())) {
+            val made = look(m, formatting, embeds, blocks, mapOf(4 to RichTextTransformation.Sign(3f, 20f)))
+            val t = made.filter(AnnotatedString(m.text))
+            val visible = t.text.text.replace("\u200B", "")
+            assertEquals("1.\u2002numberabcd${RichTextTransformation.SIGN}efend", visible)
+            val l = layout(t)
+            val anchors = made.blockAnchors
+            assertEquals(listOf(1, 2, 4, 1, 3), anchors.map { it.embedId })
+            assertEquals(listOf(false, false, true, false, false), anchors.map { it.inLine })
+            for (a in anchors) {
+                val line = l.getLineForOffset(a.transformedOffset)
+                assertEquals('\uFFFC', m.text[a.offset])
+                if (!a.inLine) assertEquals("${a.embedId} has the room it needs", 300f * a.embedId, l.getLineBottom(line) - l.getLineTop(line), 3f)
+            }
+            fun line(word: String) = l.getLineForOffset(t.text.text.indexOf(word))
+            val room = l.getBoundingBox(anchors[2].transformedOffset)
+            assertTrue("in the line of its words", line("cd") == line("ef") && room.width > 60f)
+            assertEquals("above the words, number and all", l.getLineForOffset(anchors[0].transformedOffset) + 1, line("number"))
+            assertEquals(l.getLineForOffset(anchors[1].transformedOffset), line("ab") + 1)
+            assertEquals("no empty line behind the last one", l.getLineForOffset(anchors[4].transformedOffset) + if (formatting == null) 1 else 2, line("end"))
+            for (o in 0..m.text.length) assertEquals(o, t.offsetMapping.transformedToOriginal(t.offsetMapping.originalToTransformed(o)))
+        }
     }
 
     @Test

@@ -30,7 +30,10 @@ class WordDrawingsTest {
     private val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 1, 2, 3)
 
     /** What is on the pages of a document with this [body]. */
-    private fun items(body: String, compat: String = "", theme: String = ""): List<LayoutItem> {
+    private fun items(body: String, compat: String = "", theme: String = ""): List<LayoutItem> =
+        file(body, compat, theme).let { pkg -> DocxLayout(pkg, DocxFormatting(pkg)).paper(DocxReader.read(pkg), 595f to 842f).sections.single().items }
+
+    private fun file(body: String, compat: String = "", theme: String = ""): ZipPackage {
         val rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
         val files = listOf(
             "_rels/.rels" to "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"$rel/officeDocument\" Target=\"word/document.xml\"/></Relationships>".toByteArray(),
@@ -43,8 +46,7 @@ class WordDrawingsTest {
         )
         val out = ByteArrayOutputStream()
         ZipPackage.write(out, files)
-        val pkg = ZipPackage.read(ByteArrayInputStream(out.toByteArray()))
-        return DocxLayout(pkg, DocxFormatting(pkg)).paper(DocxReader.read(pkg), 595f to 842f).sections.single().items
+        return ZipPackage.read(ByteArrayInputStream(out.toByteArray()))
     }
 
     private fun run(inside: String) = "<w:r>$inside</w:r>"
@@ -77,6 +79,35 @@ class WordDrawingsTest {
         assertEquals("upright text does not turn with it", 90f to 270f, words.frame.turned to words.place.turned.mod(360f))
         assertEquals(listOf(0f, 2f, 7.2f), listOf(words.place.left, words.place.top, words.place.right))
         assertEquals(1, words.place.anchor)
+    }
+
+    private fun photo(cx: Int, cy: Int) = "<w:drawing><wp:inline><wp:extent cx=\"$cx\" cy=\"$cy\"/><a:graphic><a:graphicData><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+        "<pic:blipFill><a:blip r:embed=\"img\"/></pic:blipFill><pic:spPr><a:xfrm><a:ext cx=\"$cx\" cy=\"$cy\"/></a:xfrm><a:prstGeom prst=\"rect\"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>"
+
+    /** On a phone a drawing stands between the lines of the text and not at a place on the page. */
+    @Test fun aNarrowScreenShowsEachDrawingByItself() {
+        fun mark(kind: String) = run("<w:fldChar w:fldCharType=\"$kind\"/>")
+        val solid = "<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>"
+        val gradient = "<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst></a:gradFill>"
+        fun large(fill: String) = anchor(box("<w:p/>", fill)).replace("cy=\"635000\"", "cy=\"1270000\"")
+        val pkg = file(
+            "<w:p>${text("a")}${run(anchor(box("<w:p>${text("box")}</w:p>", solid)))}${run(anchor(box("<w:p>${text("many colours")}</w:p>", gradient)))}${run(large("<a:noFill/>"))}${run(large(solid))}</w:p>" +
+                "<w:p>${text("b")}${run(photo(190500, 127000))}<w:r><w:rPr><w:vanish/></w:rPr>${photo(190500, 127000)}</w:r>" +
+                "${mark("begin")}${run("<w:instrText>IF 1</w:instrText>")}${run(photo(12700, 12700))}${mark("separate")}${run(photo(1270000, 635000))}${mark("end")}</w:p>",
+        )
+        val doc = DocxReader.read(pkg)
+        val shown = DocxLayout(pkg).drawings(doc).toSortedMap().values.toList()
+        assertEquals("nothing for the frame without a colour, the hidden one and the one in the words of a field", listOf(1, 1, 0, 1, 1, 0, 0, 1), shown.map { it.size })
+        assertEquals("box", paras((shown[0].single() as LayoutItem.Table).layout.rows.single().cells.single().items).single().text)
+        assertTrue("a cell has only one colour", shown[1].single() is LayoutItem.Picture)
+        val (small, wide) = listOf(shown[4], shown[7]).map { it.single() as LayoutItem.Picture }
+        assertTrue(small.betweenLetters && !wide.betweenLetters)
+        assertEquals(15f to 10f, small.widthPt to small.heightPt)
+
+        val cell = "<w:tbl $names><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:p>${text("one")}${run(photo(190500, 127000))}${text("two")}${run(photo(1270000, 635000))}</w:p></w:tc></w:tr></w:tbl>"
+        val inside = DocxLayout(pkg).table(cell)!!.rows.single().cells.single().items
+        assertEquals("the small one stays in its line", listOf("one", "\uFFFC", "two"), paras(inside).single().runs.map { it.text })
+        assertTrue(inside.last() is LayoutItem.Picture)
     }
 
     @Test fun placesAreRead() {

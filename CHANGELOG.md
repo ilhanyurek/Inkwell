@@ -25,6 +25,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 ### Changed
 - Settings are now behind the gear on Home. Their place in the bottom bar went to Notes
 - Word documents become PDF files the way Word prints them: the same pages, headers and footers, footnotes, table styles, columns and tab stops, page colours and borders, and double, dotted or dashed lines. Text boxes, shapes, charts and SmartArt are drawn as well, also WordArt, watermarks, text effects and the shapes of older Word versions. They stand where the document places them, and the text flows around them on both sides, also around frames and around tables that are longer than a page
+- While you edit a Word document you see its shapes, text boxes, charts and the pictures beside its text, where there was only a label or a grey box before. Small pictures stay in their line
 - The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, WordArt, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, outlined, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF

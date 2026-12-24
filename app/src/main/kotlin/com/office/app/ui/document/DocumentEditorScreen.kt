@@ -4,36 +4,32 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.key
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
@@ -76,6 +72,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,9 +90,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,30 +109,29 @@ import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.FileInfo
 import com.office.app.export.printPdf
-import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.InfoBanner
-import com.office.app.ui.drive.DriveMenuItem
-import com.office.app.ui.drive.saveToDrive
-import com.office.app.ui.theme.PaperColorScheme
-import androidx.compose.ui.text.rememberTextMeasurer
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
 import com.office.app.ui.common.saveElsewhere
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
+import com.office.app.ui.theme.PaperColorScheme
 import com.office.core.FileKind
 import com.office.core.docx.DocxReader
+import com.office.core.docx.DocxTable
+import com.office.core.docx.LayoutItem
+import com.office.core.text.Alignment as DocAlignment
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
-import com.office.core.docx.DocxTable
 import com.office.core.text.InlineAttr
 import com.office.core.text.ListType
 import com.office.core.text.ParagraphStyle
 import kotlinx.coroutines.launch
-import com.office.core.text.Alignment as DocAlignment
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -383,35 +384,54 @@ fun DocumentEditorScreen(
                         val chipBg = MaterialTheme.colorScheme.primaryContainer
                         val inkColor = MaterialTheme.colorScheme.onSurface
                         val measurer = rememberTextMeasurer()
-                        val measure = remember(measurer, density, baseSize, pageColor, inkColor) {
-                            LayoutMeasure(measurer, density, baseSize.value, inkColor, pageColor, inkColor.copy(alpha = 0.85f))
+                        val measure = remember(measurer, density, baseSize, pageColor, inkColor, vm.painter) {
+                            LayoutMeasure(measurer, density, baseSize.value, inkColor, pageColor, inkColor.copy(alpha = 0.85f), vm.painter)
                         }
                         // Tables of Word documents, measured as laid out in the file.
                         val plainLayout = remember { com.office.core.docx.DocxLayout(null) }
                         // The cell being typed in is laid out with its new text, so its row grows as you type.
                         val typing = cellEdit?.takeIf { it.text.text != it.original }
                         val typingId = typing?.let { vm.model.styles.getOrNull(it.offset)?.embedId }
-                        val measuredTables = remember(vm.embeds, vm.layout, contentPx, measure, typingId, typing?.row, typing?.tc, typing?.text?.text) {
-                            // Word tables without the file's styles (from .doc files or inserted here) use defaults.
-                            val engine = vm.layout ?: plainLayout
+                        // Word tables without the file's styles (from .doc files or inserted here) use defaults.
+                        val engine = vm.layout ?: plainLayout
+                        fun tableOf(xml: String) = runCatching { engine.table(xml)?.let { measure.table(it, contentPx) } }.getOrNull()
+                        val knownTables = remember(engine, contentPx, measure) { HashMap<String, MeasuredBlock?>() }
+                        val measuredTables = remember(vm.embeds, knownTables, typingId, typing?.row, typing?.tc, typing?.text?.text) {
                             vm.embeds.filter { it.value.kind == EmbedKind.TABLE }.mapNotNull { (id, e) ->
-                                runCatching {
-                                    val xml = if (id == typingId && typing != null) DocxTable.setCellText(e.xml, typing.row, typing.tc, typing.text.text) else e.xml
-                                    engine.table(xml)?.let { id to measure.table(it, contentPx) }
-                                }.getOrNull()
+                                val block = if (id == typingId && typing != null) runCatching { DocxTable.setCellText(e.xml, typing.row, typing.tc, typing.text.text) }.getOrNull()?.let(::tableOf)
+                                else knownTables.getOrPut(e.xml) { tableOf(e.xml) }
+                                block?.let { id to it }
                             }.toMap()
                         }
+                        // Shapes and text boxes; a picture that is nothing else is shown as such.
+                        val measuredDrawings = remember(vm.drawings, contentPx, measure) {
+                            vm.drawings.filterValues { it.isNotEmpty() && !isPicture(it) }.mapValues { (_, items) -> measure.items(items, contentPx) }
+                        }
+                        val hidden = remember(vm.drawings) { vm.drawings.filterValues { it.isEmpty() }.keys.mapNotNull { vm.embeds[it] }.toSet() }
+                        val label = remember(labeler, hidden) { { e: Embed -> if (e in hidden) "" else labeler(e) } }
                         val sizes = remember<Map<Int, androidx.compose.ui.unit.Dp>>(vm.embeds, contentWidth, vm.supportsRichFormatting, measuredTables) {
                             if (!vm.supportsRichFormatting) emptyMap() else {
                                 val base = blockSizes(vm.embeds, contentWidth).toMutableMap()
                                 measuredTables.forEach { (id, b) -> base[id] = with(density) { b.height.toDp() } + 6.dp }
                                 vm.embeds.forEach { (id, e) -> if (isPageBreak(e)) base[id] = PAGE_BREAK_HEIGHT.dp }
+                                vm.drawings.forEach { (id, items) ->
+                                    val drawn = measuredDrawings[id]
+                                    if (items.isEmpty()) base -= id
+                                    else base[id] = (2 * PICTURE_GAP).dp + if (drawn != null) with(density) { drawn.height.toDp() } else imageSize(vm.embeds.getValue(id), contentWidth).second
+                                }
                                 base
                             }
                         }
                         val heights = remember(sizes, density) { with(density) { sizes.mapValues { it.value.toSp() } } }
-                        val transformation = remember(vm.model, baseSize, muted, accent, vm.embeds, chipBg, heights, vm.formatting, pageColor) {
-                            RichTextTransformation(vm.model, baseSize, muted, accent, vm.embeds, labeler, chipBg, heights, vm.formatting, pageColor)
+                        val signs = remember(vm.drawings, contentPx, measure) {
+                            val one = measurer.measure(RichTextTransformation.SIGN, TextStyle(fontSize = baseSize), softWrap = false).size.width
+                            vm.drawings.filterValues { (it.singleOrNull() as? LayoutItem.Picture)?.betweenLetters == true }.mapValues { (_, items) ->
+                                val p = items.single() as LayoutItem.Picture
+                                RichTextTransformation.Sign(p.shownWidth * measure.ptPx / one.coerceAtLeast(1), p.shownHeight / 11f * baseSize.value)
+                            }
+                        }
+                        val transformation = remember(vm.model, baseSize, muted, accent, vm.embeds, chipBg, heights, vm.formatting, pageColor, signs, label) {
+                            RichTextTransformation(vm.model, baseSize, muted, accent, vm.embeds, label, chipBg, heights, vm.formatting, pageColor, signs)
                         }
                         LaunchedEffect(vm.reveals) {
                             if (vm.reveals == 0) return@LaunchedEffect
@@ -464,8 +484,10 @@ fun DocumentEditorScreen(
                                     transformation.blockAnchors.forEach { a ->
                                         if (a.transformedOffset > l.layoutInput.text.length) return@forEach
                                         val embed = vm.embeds[a.embedId] ?: return@forEach
-                                        val top = with(density) { l.getLineTop(l.getLineForOffset(a.transformedOffset)).toDp() }
+                                        val line = l.getLineForOffset(a.transformedOffset)
+                                        val top = with(density) { l.getLineTop(line).toDp() }
                                         val place = Modifier.offset(x = 22.dp, y = 18.dp + top)
+                                        val drawing = vm.drawings[a.embedId]
                                         key(a.offset, a.embedId) {
                                             val measured = measuredTables[a.embedId]
                                             when {
@@ -491,13 +513,36 @@ fun DocumentEditorScreen(
                                                     )
                                                 }
                                                 embed.kind == EmbedKind.TABLE -> TableBlock(embed, contentWidth, onClick = {}, modifier = place.testTag("doc_table_${tables++}"))
-                                                else -> ImageBlock(
-                                                    rememberEmbedBitmap(vm, a.embedId),
-                                                    imageSize(embed, contentWidth),
+                                                a.inLine && drawing != null -> {
+                                                    // It stands on the line that the letters stand on.
+                                                    val p = drawing.single() as LayoutItem.Picture
+                                                    val (w, h) = p.shownWidth * measure.ptPx to p.shownHeight * measure.ptPx
+                                                    val box = l.getBoundingBox(a.transformedOffset)
+                                                    val at = with(density) { Modifier.offset(x = 22.dp + minOf(box.left, box.right).toDp(), y = 18.dp + (l.getLineBaseline(line) - h).toDp()) }.testTag("doc_image_${images++}")
+                                                    if (p.shapes.isEmpty()) ImageBlock(rememberEmbedBitmap(vm, a.embedId), with(density) { w.toDp() to h.toDp() }, onClick = { editingBlock = a.offset to a.embedId }, modifier = at)
+                                                    else MeasuredBlockView(remember(p, measure) { measure.items(drawing, w) }, at, onClick = { editingBlock = a.offset to a.embedId })
+                                                }
+                                                measuredDrawings[a.embedId] != null -> MeasuredBlockView(
+                                                    measuredDrawings.getValue(a.embedId),
+                                                    place.padding(top = PICTURE_GAP.dp).testTag("doc_image_${images++}"),
                                                     onClick = { editingBlock = a.offset to a.embedId },
-                                                    modifier = place.testTag("doc_image_${images++}"),
-                                                    fallbackText = embed.label,
                                                 )
+                                                else -> {
+                                                    val size = imageSize(embed, contentWidth)
+                                                    val free = contentWidth - size.first
+                                                    val left = when ((drawing?.singleOrNull() as? LayoutItem.Picture)?.alignment ?: a.alignment) {
+                                                        com.office.core.text.Alignment.CENTER -> free / 2
+                                                        com.office.core.text.Alignment.END -> free
+                                                        else -> 0.dp
+                                                    }
+                                                    ImageBlock(
+                                                        rememberEmbedBitmap(vm, a.embedId),
+                                                        size,
+                                                        onClick = { editingBlock = a.offset to a.embedId },
+                                                        modifier = place.padding(start = left, top = PICTURE_GAP.dp).testTag("doc_image_${images++}"),
+                                                        fallbackText = embed.label,
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -559,6 +604,7 @@ fun DocumentEditorScreen(
                 rememberEmbedBitmap(vm, id),
                 onDelete = { vm.removeEmbed(offset); editingBlock = null },
                 onDismiss = { editingBlock = null },
+                drawing = vm.drawings[id]?.takeIf { it.isNotEmpty() && !isPicture(it) }?.let { items -> { width -> DrawingView(items, width, vm.painter) } },
             )
         }
     }

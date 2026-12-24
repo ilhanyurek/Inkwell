@@ -4,12 +4,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,35 +17,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,16 +42,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.office.app.R
 import com.office.core.docx.DocxImages
-import com.office.core.docx.DocxTable
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
 
 internal const val TABLE_ROW_HEIGHT = 44
 internal const val TABLE_MAX_ROWS = 15
+
+/** Room above and below a picture that has a line of its own. */
+internal const val PICTURE_GAP = 4
 private const val TABLE_FOOTER_HEIGHT = 28
 private const val PAGE_TEXT_WIDTH_EMU = 6.5 * 914400
 
@@ -78,7 +66,7 @@ internal fun blockSizes(embeds: Map<Int, Embed>, contentWidth: Dp): Map<Int, Dp>
                 val shown = minOf(rows, TABLE_MAX_ROWS)
                 out[id] = (shown * TABLE_ROW_HEIGHT + (if (rows > shown) TABLE_FOOTER_HEIGHT else 0) + 2).dp
             }
-            EmbedKind.IMAGE -> out[id] = imageSize(e, contentWidth).second + 8.dp
+            EmbedKind.IMAGE -> out[id] = imageSize(e, contentWidth).second + (2 * PICTURE_GAP).dp
             else -> {}
         }
     }
@@ -154,7 +142,6 @@ internal fun TableBlock(embed: Embed, width: Dp, onClick: () -> Unit, modifier: 
 internal fun ImageBlock(bitmap: ImageBitmap?, size: Pair<Dp, Dp>, onClick: () -> Unit, modifier: Modifier = Modifier, fallbackText: String = "") {
     Box(
         modifier
-            .padding(vertical = 4.dp)
             .size(size.first, size.second)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -182,12 +169,13 @@ internal fun rememberEmbedBitmap(vm: DocumentEditorViewModel, id: Int): ImageBit
 
 /** A larger view of a picture with an option to remove it. */
 @Composable
-internal fun ImageDialog(bitmap: ImageBitmap?, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun ImageDialog(bitmap: ImageBitmap?, onDelete: () -> Unit, onDismiss: () -> Unit, drawing: (@Composable (width: Dp) -> Unit)? = null) {
     AlertDialog(
         onDismissRequest = onDismiss,
         text = {
             Surface(Modifier.fillMaxWidth()) {
-                if (bitmap != null) Image(bitmap, stringResource(R.string.embed_image), Modifier.fillMaxWidth().heightIn(max = 480.dp), contentScale = ContentScale.Fit)
+                if (drawing != null) BoxWithConstraints(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) { drawing(maxWidth) }
+                else if (bitmap != null) Image(bitmap, stringResource(R.string.embed_image), Modifier.fillMaxWidth().heightIn(max = 480.dp), contentScale = ContentScale.Fit)
                 else Text(stringResource(R.string.image_unsupported))
             }
         },

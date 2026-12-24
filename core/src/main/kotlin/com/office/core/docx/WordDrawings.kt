@@ -1,10 +1,12 @@
 package com.office.core.docx
 
 import com.office.core.drawing.Palette
+import com.office.core.drawing.ShapeLook
 import com.office.core.drawing.Theme
 import com.office.core.drawing.yes
 import com.office.core.pptx.DrawingPart
 import com.office.core.pptx.DrawingSource
+import com.office.core.pptx.Frame
 import com.office.core.pptx.Scene
 import com.office.core.pptx.SlideShape
 import com.office.core.text.Alignment
@@ -64,7 +66,10 @@ internal class WordDrawings(private val pkg: ZipPackage) {
         val size = d.child("extent")
         fun number(e: XmlElement?, n: String) = e?.attr(n)?.toDoubleOrNull()?.toLong() ?: 0L
         val (w, h) = number(size, "cx").coerceAtLeast(0) to number(size, "cy").coerceAtLeast(0)
-        val shapes = d.path("graphic", "graphicData")?.elements.orEmpty().flatMap { Scene(source, part, null, null, palette, 1, words = words).alone(it, w, h) }
+        val content = d.path("graphic", "graphicData")?.elements.orEmpty()
+        // A shape without colours and lines cannot be seen; that is something else than a picture that is missing.
+        val shapes = content.flatMap { Scene(source, part, null, null, palette, 1, words = words).alone(it, w, h) }
+            .ifEmpty { if (content.any { it.localName in SHAPES }) listOf(SlideShape.Figure(Frame(0, 0, w, h), ShapeLook.NONE)) else emptyList() }
         val place = turned(if (d.localName == "anchor") place(d) else null, shapes, w / EMU, h / EMU)
         if (plain(shapes, w, h) != null) return made(shapes, w / EMU, h / EMU, place, alignment)
         // Effects and shapes that are turned take more room in a line than their size says.
@@ -76,8 +81,9 @@ internal class WordDrawings(private val pkg: ZipPackage) {
         )
     }
 
-    private fun made(shapes: List<SlideShape>, width: Float, height: Float, place: PicturePlace?, alignment: Alignment, across: Float = 0f): LayoutItem.Picture {
+    private fun made(seen: List<SlideShape>, width: Float, height: Float, place: PicturePlace?, alignment: Alignment, across: Float = 0f): LayoutItem.Picture {
         val side = place?.xAlign ?: alignment
+        val shapes = seen.ifEmpty { listOf(SlideShape.Figure(Frame(0, 0, (width * EMU).toLong(), (height * EMU).toLong()), ShapeLook.NONE)) }
         val p = plain(shapes, (width * EMU).toLong(), (height * EMU).toLong()) ?: return LayoutItem.Picture(null, width, height, side, place = place, shapes = shapes, across = across)
         return LayoutItem.Picture(p.image, width, height, side, PictureView(p.cut.left, p.cut.top, p.cut.right, p.cut.bottom, p.frame.turned), place)
     }
@@ -179,6 +185,7 @@ internal class WordDrawings(private val pkg: ZipPackage) {
 
         /** Kinds of content for newer programs that can be read here. */
         private val KNOWN = setOf("wps", "wpg", "wpc", "wp14", "w14", "w15", "w16se", "a14", "pic14", "wp15", "c14", "c16r2")
+        private val SHAPES = setOf("wsp", "wgp", "wpc")
 
         /** The settings of a document spell the names of its colours out. */
         private val SHORT = mapOf("dark1" to "dk1", "light1" to "lt1", "dark2" to "dk2", "light2" to "lt2", "hyperlink" to "hlink", "followedHyperlink" to "folHlink")

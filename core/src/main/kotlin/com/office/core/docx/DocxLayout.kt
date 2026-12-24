@@ -73,6 +73,18 @@ sealed class LayoutItem {
         private val onSide get() = view.turned.let { it == 90f || it == 270f }
         val shownWidth: Float get() = if (onSide) heightPt else widthPt
         val shownHeight: Float get() = if (onSide) widthPt else heightPt
+
+        /** Small enough to stand between letters, also on a narrow screen. */
+        val betweenLetters: Boolean get() = place == null && across <= 0f && shownHeight in 1f..26f && shownWidth <= 150f
+
+        /** Nothing that can be seen, or a frame around other things with nothing in it: on a narrow screen it would stand alone. */
+        internal val emptyFrame: Boolean get() {
+            val shape = shapes.singleOrNull()
+            if (shape is SlideShape.Figure && !shape.look.visible) return true
+            if (place == null || place.wrap != PicturePlace.Wrap.NONE || widthPt < 72f || heightPt < 72f) return false
+            val look = (shape as? SlideShape.Words)?.takeIf { w -> w.items.all { it is LayoutItem.Para && it.text.isBlank() } }?.look ?: (shape as? SlideShape.Figure)?.look ?: return false
+            return look.geometry.isRectangle && (look.fill == null || look.fill == Fill.None)
+        }
     }
 
     /** What follows goes on a new page. */
@@ -142,6 +154,22 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
     /** Layout of a `w:tbl` that belongs to [part] (pictures are resolved through that part's relationships). */
     fun table(xml: String, part: String? = null): TableLayout? =
         runCatching { Reader(part ?: pkg?.let { DocxReader.mainPart(it) }, false, formatting.labelCounter()).table(XmlParser.parse(xml)) }.getOrNull()
+
+    /** The pictures, shapes and text boxes in the text of [doc], by the number of their embed, for a screen that is narrower than paper. Hidden ones have nothing to show. */
+    fun drawings(doc: TextDocument): Map<Int, List<LayoutItem>> {
+        val reader = reader(pkg?.let { DocxReader.mainPart(it) }, false)
+        val out = HashMap<Int, List<LayoutItem>>()
+        for (p in doc.paragraphs) for (r in p.runs) {
+            val embed = r.embedId?.let { doc.embeds[it] } ?: continue
+            val drawn = embed.kind == EmbedKind.IMAGE || embed.kind == EmbedKind.OBJECT && "imagedata" in embed.xml
+            // Fields count too: what stands in their instructions is not shown.
+            if (!drawn && ("fldChar" !in embed.xml || embed.label != DocxReader.MARKER_LABEL)) continue
+            val alone = TextDocument(listOf(p.copy(runs = listOf(r), list = ListType.NONE, numXml = null)), embeds = doc.embeds)
+            val items = runCatching { reader.items(alone) }.getOrDefault(emptyList())
+            if (drawn) out[r.embedId!!] = items.flatMap { i -> if (i is LayoutItem.Para) i.runs.mapNotNull { it.picture } else listOf(i) }.filter { it !is LayoutItem.PageBreak }
+        }
+        return out
+    }
 
     /** Header and footer content of the document's first page, or null when there is none. */
     fun headerFooter(): Pair<List<LayoutItem>?, List<LayoutItem>?> {
@@ -395,7 +423,10 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
             private fun show(p: LayoutItem.Picture, look: RunLook) {
                 val words = p.shapes.singleOrNull() as? SlideShape.Words
                 when {
-                    !paper && words != null && words.look.geometry.isRectangle -> behind += table(p, words)
+                    !paper && p.emptyFrame -> {}
+                    !paper && p.betweenLetters -> runs += LayoutRun("\uFFFC", look, picture = p)
+                    // A cell has one colour at most.
+                    !paper && words != null && words.look.geometry.isRectangle && words.look.fill.let { it == null || it == Fill.None || it is Fill.Solid } -> behind += table(p, words)
                     !paper -> { if (runs.isNotEmpty()) flush(last = false); out += p; began = true }
                     p.place != null -> floating += p
                     else -> runs += LayoutRun("\uFFFC", look, picture = p)

@@ -1,5 +1,7 @@
 package com.office.app
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -9,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,6 +41,8 @@ import com.office.core.text.ParagraphStyle
 import com.office.core.text.TextDocument
 import com.office.core.text.TextRun
 import com.office.core.zip.ZipPackage
+import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -50,8 +55,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
-import java.io.File
 
 /** What the document editor does with typing, Backspace, formatting, undo, tables and files. */
 @RunWith(AndroidJUnit4::class)
@@ -276,6 +279,36 @@ class DocumentEditorTest {
         rule.waitForIdle()
         assertEquals("typed", table(vm).tableRows[0][1])
         assertTrue(vm.dirty)
+    }
+
+    /** A shape of a Word document, [w] by [h] points large, in this colour. */
+    private fun shape(kind: String, color: String, w: Int, h: Int, words: String = "", place: Boolean = true): String {
+        val inside = "<wp:extent cx=\"${w * 12700}\" cy=\"${h * 12700}\"/>${if (place) "<wp:wrapSquare wrapText=\"bothSides\"/>" else ""}<wp:docPr id=\"1\" name=\"s\"/><a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp>" +
+            "<wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"${w * 12700}\" cy=\"${h * 12700}\"/></a:xfrm><a:prstGeom prst=\"$kind\"/><a:solidFill><a:srgbClr val=\"$color\"/></a:solidFill></wps:spPr>" +
+            (if (words.isEmpty()) "" else "<wps:txbx><w:txbxContent><w:p>${run(words)}</w:p></w:txbxContent></wps:txbx>") + "<wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>"
+        val at = "<wp:positionH relativeFrom=\"column\"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom=\"paragraph\"><wp:posOffset>0</wp:posOffset></wp:positionV>"
+        return "<w:r><w:drawing xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\">" +
+            (if (place) "<wp:anchor>$at$inside</wp:anchor>" else "<wp:inline>$inside</wp:inline>") + "</w:drawing></w:r>"
+    }
+
+    @Test
+    fun shapesAreDrawnBetweenTheText() {
+        val vm = show(word("<w:p>${run("above ")}${shape("ellipse", "FF0000", 100, 60)}${run("below")}${shape("rect", "00B050", 14, 10, place = false)}</w:p><w:p>${shape("rect", "FFFF00", 120, 40, "in the box")}</w:p>"))
+        val (round, small, box) = (0..2).map { rule.onNodeWithTag("doc_image_$it").assertIsDisplayed() }
+        val screen = rule.runOnUiThread { rule.activity.window.decorView.let { v -> Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888).also { v.draw(Canvas(it)) } } }
+        val b = round.fetchSemanticsNode().boundsInWindow
+        assertEquals("in its middle", 0xFFFF0000.toInt(), screen.getPixel((b.left + b.height * 5 / 6).toInt(), b.center.y.toInt()))
+        assertEquals("beside its round edge", screen.getPixel(b.left.toInt() - 5, b.top.toInt()), screen.getPixel(b.left.toInt() + 3, b.top.toInt() + 20))
+        val s = small.fetchSemanticsNode().boundsInWindow
+        assertEquals(0xFF00B050.toInt(), screen.getPixel(s.center.x.toInt(), s.center.y.toInt()))
+        assertTrue("next to the word: $s, $b", s.left > b.left + 60f && s.top > b.bottom)
+        assertTrue("the text of a box is text", box.fetchSemanticsNode().config[SemanticsProperties.Text].joinToString { it.text }.contains("in the box"))
+        // Tapped, it is shown larger and can be taken out.
+        box.performClick()
+        rule.onNodeWithTag("image_delete").performClick()
+        rule.waitForIdle()
+        assertEquals(2, vm.model.styles.count { it.embedId != null })
+        rule.onNodeWithTag("doc_image_2").assertDoesNotExist()
     }
 
     @Test

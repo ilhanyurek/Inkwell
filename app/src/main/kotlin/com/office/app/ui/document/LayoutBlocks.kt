@@ -1,12 +1,16 @@
 package com.office.app.ui.document
 
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -15,15 +19,20 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -74,6 +83,9 @@ internal sealed class DrawOp {
     class Line(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float, val color: Color, val dash: String? = null) : DrawOp()
     class Text(val x: Float, val y: Float, val layout: TextLayoutResult) : DrawOp()
     class Picture(val x: Float, val y: Float, val w: Float, val h: Float, val image: ImageBitmap?) : DrawOp()
+
+    /** Shapes; on a dark page they lie on a light [sheet], since their lines and letters are made for paper. */
+    class Shapes(val x: Float, val y: Float, val w: Float, val h: Float, val drawn: Drawings.Drawn, val sheet: Boolean) : DrawOp()
 }
 
 /** Shared settings for measuring: points to pixels, default text colour, page colour. */
@@ -84,7 +96,10 @@ internal class LayoutMeasure(
     val textColor: Color,
     val page: Color,
     val lineColor: Color,
+    painter: Drawings? = null,
 ) {
+    private val drawings by lazy { painter ?: Drawings { above, below -> maxOf(above.spaceAfter, below.spaceBefore) } }
+
     /** Pixels per point: an 11pt body is drawn at the editor's base size. */
     val ptPx: Float = with(density) { (baseSp / 11f).sp.toPx() }
 
@@ -110,9 +125,10 @@ internal class LayoutMeasure(
                     val indent = (left * ptPx * 0.6f).coerceIn(0f, width / 3)
                     val layout = paragraph(item, (width - indent).coerceAtLeast(1f), background)
                     ops += DrawOp.Text(indent, y, layout)
+                    item.runs.mapNotNull { it.picture }.zip(layout.placeholderRects).forEach { (p, r) -> if (r != null) ops += picture(p, indent + r.left, y + r.top, r.width, r.height, width) }
                     y += layout.size.height
                     y += (item.spaceAfter * ptPx).coerceAtMost(24 * ptPx)
-                    if (item.text.isNotBlank()) text.append(item.text).append('\n')
+                    if (item.words.isNotBlank()) text.append(item.words).append('\n')
                 }
                 is LayoutItem.Table -> {
                     val t = table(item.layout, width)
@@ -126,21 +142,31 @@ internal class LayoutMeasure(
                     text.append(t.text).append('\n')
                 }
                 is LayoutItem.Picture -> {
-                    var w = item.shownWidth * ptPx
-                    var h = item.shownHeight * ptPx
+                    val drawn = if (item.shapes.isEmpty()) null else runCatching { drawings.of(item, width / ptPx) }.getOrNull()
+                    var w = (drawn?.width ?: item.shownWidth) * ptPx
+                    var h = (drawn?.height ?: item.shownHeight) * ptPx
                     if (w > width) { h *= width / w; w = width }
+                    if (drawn != null && h > MOST_HIGH * ptPx) { w *= MOST_HIGH * ptPx / h; h = MOST_HIGH * ptPx }
                     val x = when (item.alignment) {
                         Alignment.CENTER -> (width - w) / 2
                         Alignment.END -> width - w
                         else -> 0f
                     }
-                    ops += DrawOp.Picture(x, y, w, h, image(item, w.toInt()))
-                    y += h
+                    ops += picture(item, x, y, w, h, width)
+                    // A line that is nothing but a line still has to have its place.
+                    y += if (drawn != null) maxOf(h, 4 * ptPx) else h
                 }
                 LayoutItem.PageBreak -> {}
             }
         }
         return MeasuredBlock(width, y, ops, text.toString().trimEnd())
+    }
+
+    private val LayoutItem.Para.words get() = text.replace("\uFFFC", "")
+
+    private fun picture(p: LayoutItem.Picture, x: Float, y: Float, w: Float, h: Float, width: Float): DrawOp {
+        val drawn = if (p.shapes.isEmpty()) null else runCatching { drawings.of(p, width / ptPx) }.getOrNull()
+        return if (drawn != null) DrawOp.Shapes(x, y, w, h, drawn, page.luminance() < 0.25f) else DrawOp.Picture(x, y, w, h, image(p, w.toInt()))
     }
 
     /** Text without a colour of its own is light on a dark cell and dark on a light one. */
@@ -152,10 +178,18 @@ internal class LayoutMeasure(
     }
 
     private fun paragraph(p: LayoutItem.Para, width: Float, background: Color): TextLayoutResult {
+        val rooms = ArrayList<AnnotatedString.Range<Placeholder>>()
         val annotated: AnnotatedString = buildAnnotatedString {
             if (p.runs.isEmpty() && p.label == null) append("​")
             p.label?.let { l -> withStyle(lookSpanStyle(l.look, baseSp, background)) { append(l.text.trim()) }; append("\u2002") }
-            for (r in p.runs) withStyle(lookSpanStyle(r.look, baseSp, background)) { append(r.text) }
+            for (r in p.runs) {
+                val at = length
+                withStyle(lookSpanStyle(r.look, baseSp, background)) { append(r.text) }
+                r.picture?.let {
+                    val k = minOf(1f, width / (it.shownWidth * ptPx).coerceAtLeast(1f)) * baseSp / 11f
+                    rooms += AnnotatedString.Range(Placeholder((it.shownWidth * k).sp, (it.shownHeight * k).sp, PlaceholderVerticalAlign.AboveBaseline), at, length)
+                }
+            }
         }
         val emptySize = (p.emptySizePt / 11f * baseSp).coerceIn(7f, 40f).sp
         val style = TextStyle(
@@ -168,7 +202,7 @@ internal class LayoutMeasure(
                 Alignment.START -> TextAlign.Start
             },
         )
-        return measurer.measure(annotated, style, constraints = Constraints(minWidth = width.toInt(), maxWidth = width.toInt()))
+        return measurer.measure(annotated, style, placeholders = rooms, constraints = Constraints(minWidth = width.toInt(), maxWidth = width.toInt()))
     }
 
     // --- tables ---------------------------------------------------------------------------------
@@ -257,7 +291,7 @@ internal class LayoutMeasure(
                     .minByOrNull { (if (it.tc == cell.tc) 0 else 1000) + kotlin.math.abs(it.ri - cell.ri) }?.let { firstLook(it.c) }
             CellBox(cell.ri, cell.tc, cell.x, y, cell.w, h, pad, vpad, cell.c.fill?.let { Color(it) }, cellStyle(cell.c, fallback))
         }
-        return MeasuredBlock(width, ys.last() + 1f, ops + lines, t.text, boxes)
+        return MeasuredBlock(width, ys.last() + 1f, ops + lines, t.text.replace("\uFFFC", ""), boxes)
     }
 
     /** How the first paragraph of [cell] looks, so the editor laid over it matches. */
@@ -277,11 +311,15 @@ internal class LayoutMeasure(
     }
 }
 
+/** No drawing is higher than this, in points at the size of the text. */
+private const val MOST_HIGH = 380f
+
 private fun DrawOp.shift(dx: Float, dy: Float): DrawOp = when (this) {
     is DrawOp.Fill -> DrawOp.Fill(x + dx, y + dy, w, h, color)
     is DrawOp.Line -> DrawOp.Line(x1 + dx, y1 + dy, x2 + dx, y2 + dy, width, color, dash)
     is DrawOp.Text -> DrawOp.Text(x + dx, y + dy, layout)
     is DrawOp.Picture -> DrawOp.Picture(x + dx, y + dy, w, h, image)
+    is DrawOp.Shapes -> DrawOp.Shapes(x + dx, y + dy, w, h, drawn, sheet)
 }
 
 private fun DrawScope.draw(ops: List<DrawOp>, placeholder: Color) {
@@ -298,8 +336,40 @@ private fun DrawScope.draw(ops: List<DrawOp>, placeholder: Color) {
                     drawRect(placeholder, Offset(op.x, op.y), Size(op.w, op.h))
                 }
             }
+            is DrawOp.Shapes -> drawShapes(op)
         }
     }
+}
+
+private fun DrawScope.drawShapes(op: DrawOp.Shapes) = drawIntoCanvas { canvas ->
+    val c = canvas.nativeCanvas
+    val scale = if (op.drawn.width > 0.1f) op.w / op.drawn.width else op.h / op.drawn.height.coerceAtLeast(0.1f)
+    val edge = Drawings.EDGE
+    c.save()
+    c.translate(op.x, op.y)
+    c.scale(scale, scale)
+    if (op.sheet) c.drawRoundRect(-3f, -3f, op.drawn.width + 3f, op.drawn.height + 3f, 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = SHEET })
+    c.translate(-edge, -edge)
+    c.drawPicture(op.drawn.picture)
+    c.restore()
+}
+
+private const val SHEET = 0xFFF7F8F8.toInt()
+
+/** Whether [items] are one picture and no shapes. */
+internal fun isPicture(items: List<LayoutItem>): Boolean = (items.singleOrNull() as? LayoutItem.Picture)?.shapes?.isEmpty() == true
+
+/** Shapes and text boxes as large as there is room, on a light sheet. */
+@Composable
+internal fun DrawingView(items: List<LayoutItem>, width: Dp, painter: Drawings?) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val measurer = rememberTextMeasurer()
+    val edge = 8.dp
+    val block = remember(items, width) {
+        val ink = Color(0xFF1B1C1E)
+        LayoutMeasure(measurer, density, 16f, ink, Color(SHEET), ink, painter).items(items, with(density) { (width - edge * 2).toPx() })
+    }
+    MeasuredBlockView(block, Modifier.background(Color(SHEET)).padding(edge))
 }
 
 /** Draws a measured block; its text is exposed to accessibility services and tests. */

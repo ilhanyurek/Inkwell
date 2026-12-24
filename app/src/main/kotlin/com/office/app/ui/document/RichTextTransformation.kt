@@ -13,6 +13,7 @@ import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -25,10 +26,9 @@ import com.office.core.text.LINE_BREAK
 import com.office.core.text.ListType
 import com.office.core.text.ParaAttrs
 import com.office.core.text.ParaLook
-import com.office.core.text.RichText
-import com.office.core.text.RunLook
-import com.office.core.text.TextFormatting
 import com.office.core.text.ParagraphStyle as DocParagraphStyle
+import com.office.core.text.RichText
+import com.office.core.text.TextFormatting
 import java.util.Locale
 
 /**
@@ -57,10 +57,15 @@ class RichTextTransformation(
     private val formatting: TextFormatting? = null,
     /** Page background, used to keep document colours readable in the dark theme. */
     private val background: Color = Color.Unspecified,
+    /** Small pictures: next to text they stand in its line instead of having one of their own. */
+    private val signs: Map<Int, Sign> = emptyMap(),
 ) : VisualTransformation {
 
-    /** Where a block embed sits: its offset in the model and in the transformed text. */
-    data class BlockAnchor(val offset: Int, val transformedOffset: Int, val embedId: Int)
+    /** Room for a picture between letters: how many times as wide as [SIGN] it is, and how high in sp. */
+    data class Sign(val wide: Float, val high: Float)
+
+    /** Where a drawn embed sits: its offset in the model and in the transformed text, and on which side of the page. */
+    data class BlockAnchor(val offset: Int, val transformedOffset: Int, val embedId: Int, val alignment: Alignment = Alignment.START, val inLine: Boolean = false)
 
     /** A paragraph with a background or lines around it: from its first character shown to its last, and its left edge in sp. */
     data class Framed(val paragraph: Int, val start: Int, val end: Int, val left: Float, val look: ParaLook)
@@ -76,8 +81,8 @@ class RichTextTransformation(
     /** Where the character at [offset] of the model is in the transformed text. */
     fun placeOf(offset: Int): Int = places.getOrElse(offset) { 0 }
 
-    /** One line of the text itself in the transformed text; [first] of its paragraph. */
-    private class Line(val start: Int, val end: Int, val first: Boolean)
+    /** One line of the text itself in the transformed text; [first] of its paragraph, or only there for the [picture] it holds. */
+    private class Line(val start: Int, val end: Int, val first: Boolean, val picture: Int? = null)
 
     override fun filter(text: AnnotatedString): TransformedText {
         if (text.text != model.text || model.isBlank) {
@@ -109,7 +114,9 @@ class RichTextTransformation(
             val end = if (p + 1 < starts.size) starts[p + 1] - 1 else src.length
             // A paragraph that holds one drawn block (table, picture, page break) and nothing else visible.
             val block = blockIn(start, end)
-            val look = if (block != null) null else formatting?.let { f -> runCatching { f.paraLook(attrs) }.getOrNull() }
+            val ownLook = formatting?.let { f -> runCatching { f.paraLook(attrs) }.getOrNull() }
+            val look = if (block != null) null else ownLook
+            val side = if (attrs.alignment != Alignment.START) attrs.alignment else ownLook?.alignment ?: Alignment.START
 
             // Space between paragraphs: an empty line of that height, mapped to the paragraph start.
             if (look != null && p > 0) {
@@ -122,12 +129,12 @@ class RichTextTransformation(
                 }
             }
             previousLook = look
-            val paraStart = out.length
+            var paraStart = out.length
 
             if (block != null) {
                 val (blockOffset, blockId) = block
                 number = 0
-                anchors += BlockAnchor(blockOffset, out.length, blockId)
+                anchors += BlockAnchor(blockOffset, out.length, blockId, side)
                 // One invisible character per model character keeps the caret mapping one-to-one.
                 for (k in start until end) {
                     origToTrans[k] = out.length
@@ -138,6 +145,23 @@ class RichTextTransformation(
                 out.addStyle(ParagraphStyle(lineHeight = blockHeights.getValue(blockId), lineHeightStyle = WHOLE_LINE), paraStart, out.length)
                 continue
             }
+
+            // A picture next to text has a line of its own, with everything that cannot be seen behind it.
+            var i = start
+            var closed = false
+            val lines = ArrayList<Line>()
+            fun picture(at: Int) {
+                val from = out.length
+                val id = model.styles[at].embedId!!
+                anchors += BlockAnchor(at, from, id, side)
+                do { origToTrans[i] = out.length; show(EMPTY, i); i++ } while (i <= at || i < end && unseen(i))
+                closed = i == end
+                if (closed) { origToTrans[end] = out.length; if (end < src.length) show(EMPTY, end) }
+                lines += Line(from, out.length, false, id)
+            }
+            // Those that the paragraph begins with stand above it, number and all.
+            while (!closed) picture((i until end).firstOrNull { !unseen(it) }?.takeIf(::standsAlone) ?: break)
+            paraStart = out.length
 
             val label = labels?.getOrNull(p)
             number = if (attrs.list == ListType.NUMBERED && label == null) number + 1 else 0
@@ -150,24 +174,40 @@ class RichTextTransformation(
             val page = look?.fill?.let { Color(it) } ?: background
             var maxFontSp = baseSize.value * headingFactor(attrs.style)
             var runs = 0
-            if (marker.isNotEmpty()) {
+            if (marker.isNotEmpty() && !closed) {
                 // The number of a heading looks like the heading, that of a list like its text, in the colour of the app.
                 val own = label?.let { formatting?.runLook(attrs, CharStyle.PLAIN) }?.let { lookSpanStyle(it, baseSize.value, page) }
                 out.pushStyle(if (own == null) SpanStyle(color = accentColor) else if (attrs.list == ListType.NONE) own else own.copy(color = accentColor))
-                show(marker, start)
+                show(marker, i)
                 out.pop()
             }
 
-            val lines = ArrayList<Line>()
             var lineStart = paraStart
             fun endLine() {
-                if (out.length > lineStart) lines += Line(lineStart, out.length, lines.isEmpty())
+                if (out.length > lineStart) lines += Line(lineStart, out.length, lines.all { it.picture != null })
                 lineStart = out.length
             }
             // Characters of this paragraph, grouped into style runs.
-            var i = start
             while (i < end) {
                 val st = model.styles[i]
+                if (standsAlone(i)) {
+                    endLine()
+                    picture(i)
+                    lineStart = out.length
+                    continue
+                }
+                val sign = signs[st.embedId]
+                if (sign != null) {
+                    origToTrans[i] = out.length
+                    show(EMPTY, i)
+                    anchors += BlockAnchor(i, out.length, st.embedId!!, side, inLine = true)
+                    show(SIGN, i)
+                    out.addStyle(SpanStyle(color = Color.Transparent, fontSize = baseSize, textGeometricTransform = TextGeometricTransform(scaleX = sign.wide)), out.length - SIGN.length, out.length)
+                    show(EMPTY, i)
+                    maxFontSp = maxOf(maxFontSp, sign.high)
+                    i++
+                    continue
+                }
                 if (src[i] == LINE_BREAK) {
                     origToTrans[i] = out.length
                     show(EMPTY, i)
@@ -218,14 +258,16 @@ class RichTextTransformation(
                 i = j
             }
             val textEnd = out.length
-            origToTrans[end] = out.length
-            // Something has to be there for the caret, also on an empty last line.
-            if (end < src.length || out.length == lineStart) show(EMPTY, end)
-            endLine()
+            if (!closed) {
+                origToTrans[end] = out.length
+                // Something has to be there for the caret, also on an empty last line.
+                if (end < src.length || out.length == lineStart) show(EMPTY, end)
+                endLine()
+            }
 
             if (look == null) headingSpan(attrs.style)?.let { if (textEnd > paraStart) out.addStyle(it, paraStart, textEnd) }
             else if (runs == 0) maxFontSp = lookFontSp(formatting!!.runLook(attrs, model.typingStyleAt(start, formatting)), baseSize.value)
-            if (textEnd == paraStart) out.addStyle(SpanStyle(fontSize = maxFontSp.sp), paraStart, out.length)
+            if (textEnd == paraStart && out.length > paraStart) out.addStyle(SpanStyle(fontSize = maxFontSp.sp), paraStart, out.length)
             // Line height follows the largest text in the paragraph; an em value would be relative to
             // the body size and make the lines of a wrapped heading overlap.
             val multiplier = if (attrs.style == DocParagraphStyle.NORMAL || attrs.style == DocParagraphStyle.QUOTE) 1.5f else 1.25f
@@ -233,8 +275,11 @@ class RichTextTransformation(
             else paragraphStyle(attrs.style, attrs.list != ListType.NONE, attrs.alignment, (maxFontSp * multiplier).sp)
             // Behind a line break the text goes on where the lines that wrap do.
             val next = style.copy(textIndent = style.textIndent?.let { TextIndent(it.restLine, it.restLine) })
-            for (line in lines) out.addStyle(if (line.first) style else next, line.start, line.end)
-            if (look != null && (look.fill != null || look.borders != null)) {
+            for (line in lines) {
+                val own = line.picture?.let { ParagraphStyle(lineHeight = blockHeights.getValue(it), lineHeightStyle = WHOLE_LINE) }
+                out.addStyle(own ?: if (line.first) style else next, line.start, line.end)
+            }
+            if (look != null && (look.fill != null || look.borders != null) && out.length > paraStart) {
                 val left = style.textIndent?.let { minOf(it.firstLine.value, it.restLine.value) } ?: 0f
                 frames += Framed(p, paraStart, out.length - 1, left, look)
             }
@@ -273,6 +318,15 @@ class RichTextTransformation(
             textDecoration = if (decorations.isEmpty()) null else TextDecoration.combine(decorations),
             fontSize = runFontSp(st)?.sp ?: TextUnit.Unspecified,
         )
+    }
+
+    /** Whether the embed at [k] is drawn, and not between letters. */
+    private fun standsAlone(k: Int): Boolean = model.styles[k].embedId.let { it != null && it in blockHeights && it !in signs && embeds[it]?.kind != EmbedKind.FIELD }
+
+    private fun unseen(k: Int): Boolean {
+        val id = model.styles[k].embedId ?: return false
+        val e = embeds[id]
+        return id !in blockHeights && id !in signs && e != null && (e.wrapper != null || embedLabel(e).isEmpty())
     }
 
     /** Offset and id of the single drawn block in a paragraph whose other characters are invisible markers. */
@@ -354,12 +408,14 @@ class RichTextTransformation(
         Alignment.JUSTIFY -> TextAlign.Justify
     }
 
-    private companion object {
+    companion object {
+        /** Stands in the text for a small picture that is drawn over it. */
+        const val SIGN = "\u25A3"
         /** Takes no room, but holds a line open and gives the caret a place. */
-        const val EMPTY = "\u200B"
-        const val PAGE_BREAK = "\u2013 \u2013 \u2013 \u2013 \u2013 \u2013 \u2013 \u2013"
+        private const val EMPTY = "\u200B"
+        private const val PAGE_BREAK = "\u2013 \u2013 \u2013 \u2013 \u2013 \u2013 \u2013 \u2013"
 
         /** A line that is as high as it says, also at the edges of its paragraph. */
-        val WHOLE_LINE = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None)
+        private val WHOLE_LINE = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None)
     }
 }

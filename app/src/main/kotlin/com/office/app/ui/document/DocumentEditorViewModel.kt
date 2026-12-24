@@ -121,6 +121,14 @@ class DocumentEditorViewModel(
     var headerFooter by mutableStateOf<Pair<List<LayoutItem>?, List<LayoutItem>?>>(null to null)
         private set
 
+    /** What the pictures, shapes and text boxes of a Word document show, by embed; nothing for hidden ones. */
+    var drawings by mutableStateOf<Map<Int, List<LayoutItem>>>(emptyMap())
+        private set
+
+    /** Draws the shapes among them. */
+    internal var painter: Drawings? = null
+        private set
+
     fun currentDocument(): TextDocument = model.toDocument(embeds = embeds)
 
     private val undoStack = RichTextHistory<TextRange>()
@@ -191,6 +199,8 @@ class DocumentEditorViewModel(
         val formatting: DocxFormatting? = null,
         val layout: DocxLayout? = null,
         val headerFooter: Pair<List<LayoutItem>?, List<LayoutItem>?> = null to null,
+        val drawings: Map<Int, List<LayoutItem>> = emptyMap(),
+        val painter: Drawings? = null,
         val format: TextFormat = TextFormat(),
     )
 
@@ -202,8 +212,11 @@ class DocumentEditorViewModel(
             else {
                 val look = runCatching { DocxFormatting(pkg) }.getOrNull()
                 val layout = look?.let { DocxLayout(pkg, it) }
+                val doc = DocxReader.read(pkg)
+                val drawings = layout?.let { runCatching { it.drawings(doc) }.getOrNull() }.orEmpty()
+                val painter = look?.let { Drawings(it::spaceBetween) }?.also { p -> drawings.values.forEach(p::prepare) }
                 Opened(
-                    DocxReader.read(pkg), pkg, legacy = OfficeReaders.isLegacy(bytes), formatting = look, layout = layout,
+                    doc, pkg, drawings = drawings, painter = painter, legacy = OfficeReaders.isLegacy(bytes), formatting = look, layout = layout,
                     headerFooter = layout?.let { runCatching { it.headerFooter() }.getOrNull() } ?: (null to null),
                 )
             }
@@ -227,6 +240,8 @@ class DocumentEditorViewModel(
         if (file.formatting != null) formatting = file.formatting
         layout = file.layout
         headerFooter = file.headerFooter
+        painter = file.painter
+        drawings = file.drawings
         embeds = file.doc.embeds
         value = TextFieldValue(model.text, TextRange(0))
         pendingStyle = null
@@ -390,8 +405,9 @@ class DocumentEditorViewModel(
         val embed = embeds[id] ?: return null
         val bmp = withContext(Dispatchers.Default) {
             runCatching {
-                val bytes = DocxImages.bytes(embed, originalPackage) ?: return@runCatching null
-                Pictures.decode(bytes, maxPx, DocxImages.view(embed))?.asImageBitmap()
+                val own = drawings[id]?.singleOrNull() as? LayoutItem.Picture
+                val bytes = own?.bytes ?: DocxImages.bytes(embed, originalPackage) ?: return@runCatching null
+                Pictures.decode(bytes, maxPx, own?.view ?: DocxImages.view(embed))?.asImageBitmap()
             }.getOrNull()
         }
         bitmaps[id] = bmp
