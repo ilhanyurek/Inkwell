@@ -31,10 +31,53 @@ data class RunLook(
     val fill: Fill? = null,
     /** The line around the letters. */
     val outline: Stroke? = null,
+    /** How far the letters stand above their line, in points; negative below it. */
+    val raisedPt: Float = 0f,
+    /** How wide the letters are next to those of the font. */
+    val stretch: Float = 1f,
 )
 
-/** A line on one side of a paragraph; null colour stands for the automatic one. Lengths are in points. */
-data class ParaBorder(val widthPt: Float, val color: Long?, val spacePt: Float = 1f)
+/** A line beside something, such as one side of a cell; null colour stands for the automatic one. [widthPt] is that of all its parts together. */
+data class BorderLine(
+    val widthPt: Float, val color: Long?,
+    /** Name of the pattern of dots and dashes as [Stroke] has them; null for a line without gaps. */
+    val dash: String? = null,
+    /** How wide the lines and the gaps between them are, one after the other, where it is more than one line. */
+    val stripes: List<Float> = emptyList(),
+) {
+    companion object {
+        /** The line that Word files give this [name], or null for none; [size] is how wide they say it is, in points. */
+        fun named(name: String?, size: Float, color: Long?): BorderLine? {
+            val w = size.coerceIn(0.25f, 12f)
+            fun of(vararg stripes: Float) = BorderLine(stripes.sum(), color, stripes = stripes.toList())
+            return when (name) {
+                null, "nil", "none" -> null
+                "double", "doubleWave" -> of(w, w, w)
+                "triple" -> of(w, w, w, w, w)
+                "dotted" -> BorderLine(w, color, "sysDot")
+                "dashed" -> BorderLine(w, color, "dash")
+                "dashSmallGap" -> BorderLine(w, color, "sysDash")
+                "dotDash", "dashDotStroked" -> BorderLine(w, color, "sysDashDot")
+                "dotDotDash" -> BorderLine(w, color, "sysDashDotDot")
+                "thinThickSmallGap", "thinThickLargeGap" -> of(FINE, if ("Large" in name) w else FINE, w)
+                "thickThinSmallGap", "thickThinLargeGap" -> of(w, if ("Large" in name) w else FINE, FINE)
+                "thinThickMediumGap" -> of(w / 2, w / 2, w)
+                "thickThinMediumGap" -> of(w, w / 2, w / 2)
+                "thinThickThinSmallGap" -> of(FINE, FINE, w, FINE, FINE)
+                "thinThickThinMediumGap" -> of(w / 2, w / 2, w, w / 2, w / 2)
+                "thinThickThinLargeGap" -> of(FINE, w, w, w, FINE)
+                "single", "thick", "wave", "threeDEmboss", "threeDEngrave", "outset", "inset" -> BorderLine(w, color)
+                // Rows of small pictures, which can only stand around a page.
+                else -> BorderLine(FINE, color)
+            }
+        }
+
+        private const val FINE = 0.75f
+    }
+}
+
+/** A line on one side of a paragraph and how far it is away from the text, in points. */
+data class ParaBorder(val line: BorderLine, val spacePt: Float = 1f)
 
 /** The lines around a paragraph. Paragraphs with the same ones share a box, with [between] separating them. */
 data class ParaBorders(
@@ -83,6 +126,10 @@ data class ParaLook(
     val keepLines: Boolean = false,
     /** Leaves no single line of the paragraph alone on a page. */
     val widowControl: Boolean = true,
+    /** Its lines keep to the rows of the page where it has some. */
+    val onGrid: Boolean = true,
+    /** The distance of these rows, in points; 0 where there are none. */
+    val gridPt: Float = 0f,
 )
 
 /** The marker of a list paragraph, e.g. "2.1" or "•", and its nesting level. */

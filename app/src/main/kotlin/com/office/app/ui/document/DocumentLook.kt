@@ -3,6 +3,7 @@ package com.office.app.ui.document
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.SpanStyle
@@ -12,9 +13,11 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.office.core.drawing.Stroke
 import com.office.core.text.ParaBorder
 import com.office.core.text.RunLook
 
@@ -48,12 +51,17 @@ internal fun lookSpanStyle(look: RunLook, baseSp: Float, background: Color): Spa
         baselineShift = when (look.vertical) {
             1 -> BaselineShift.Superscript
             -1 -> BaselineShift.Subscript
-            else -> null
+            else -> if (look.raisedPt == 0f) null else BaselineShift(look.raisedPt / (look.sizePt ?: 11f))
         },
         fontFeatureSettings = if (look.smallCaps) "smcp" else null,
+        textGeometricTransform = if (look.stretch == 1f) null else TextGeometricTransform(scaleX = look.stretch),
         letterSpacing = if (look.spacingPt == 0f) TextUnit.Unspecified else (look.spacingPt / (look.sizePt ?: 11f)).em,
     )
 }
+
+/** The dots or dashes that a pattern with this [name] stands for on a line so [wide]. */
+internal fun dashes(name: String?, wide: Float): PathEffect? =
+    Stroke.DASHES[name]?.let { d -> PathEffect.dashPathEffect(FloatArray(d.size) { d[it] * wide }) }
 
 /** Draws the backgrounds and the lines of paragraphs behind their text. */
 internal fun DrawScope.drawFrames(layout: TextLayoutResult, frames: List<RichTextTransformation.Framed>, ptPx: Float, page: Color, ink: Color) {
@@ -77,7 +85,8 @@ internal fun DrawScope.drawFrames(layout: TextLayoutResult, frames: List<RichTex
         look.fill?.let { drawRect(Color(it), Offset(left, y1), Size(right - left, y2 - y1)) }
         fun line(b: ParaBorder?, from: Offset, to: Offset) {
             b ?: return
-            drawLine(b.color?.let { readableOn(Color(it), page) } ?: ink, from, to, (b.widthPt * ptPx).coerceIn(1f, 8f))
+            val width = (b.line.widthPt * ptPx).coerceIn(1f, 8f)
+            drawLine(b.line.color?.let { readableOn(Color(it), page) } ?: ink, from, to, width, pathEffect = dashes(b.line.dash, width))
         }
         line(borders?.top, Offset(left, y1), Offset(right, y1))
         line(borders?.bottom, Offset(left, y2), Offset(right, y2))

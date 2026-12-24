@@ -24,7 +24,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 
 ### Changed
 - Settings are now behind the gear on Home. Their place in the bottom bar went to Notes
-- Word documents become PDF files the way Word prints them: the same pages, headers and footers, footnotes, table styles, columns and tab stops
+- Word documents become PDF files the way Word prints them: the same pages, headers and footers, footnotes, table styles, columns and tab stops, page colours and borders, and double, dotted or dashed lines
 - The spreadsheet shows merged cells, row heights, hidden rows and columns, theme colours and text that runs into the next cell
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, WordArt, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, outlined, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
@@ -48,6 +48,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Files that say .xls or .doc but hold a web page, XML or text can be opened, and so can e-books with faulty markup
 - Word documents keep list numbers, section ends, tracked changes and line breaks when they are saved, and show line spacing, borders and right-to-left text as Word does
 - Photos taken with the phone turned stand upright in documents
+- Check boxes and drop-down lists of Word forms show what was chosen, and the fields stay whole when a form is edited
 - What you type while a file is being saved is no longer lost or counted as saved
 - Pictures in the old Windows formats (WMF and EMF), such as logos, clip art and charts, are shown in documents, spreadsheets and slides
 - Quick changes to slides one after the other are all kept, undo knows what was saved, and after "Save as" you go on in the new file

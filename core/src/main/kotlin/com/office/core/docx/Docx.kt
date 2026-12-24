@@ -2,12 +2,12 @@ package com.office.core.docx
 
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
+import com.office.core.text.Direction
 import com.office.core.text.EMBED_CHAR
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
 import com.office.core.text.EmbedMedia
 import com.office.core.text.ListType
-import com.office.core.text.Direction
 import com.office.core.text.Paragraph
 import com.office.core.text.ParagraphStyle
 import com.office.core.text.ParagraphXml
@@ -284,7 +284,8 @@ object DocxReader {
         val label = StringBuilder(shownText(r).ifBlank { "" })
         var hidden = label.isEmpty()
         for (c in r.elements) when (c.localName) {
-            "rPr", "fldChar", "instrText", "delInstrText", "delText", "commentReference", "annotationRef", "footnoteRef", "endnoteRef",
+            "fldChar" -> c.child("ffData")?.let(::formSign)?.let { label.append(it); hidden = false }
+            "rPr", "instrText", "delInstrText", "delText", "commentReference", "annotationRef", "footnoteRef", "endnoteRef",
             "separator", "continuationSeparator", "lastRenderedPageBreak" -> {}
             "br" -> if (c.attr("type") == "page") hidden = false
             "footnoteReference" -> { label.append(superscript(++ctx.footnotes)); hidden = false }
@@ -293,6 +294,17 @@ object DocxReader {
             else -> hidden = false
         }
         return if (hidden) MARKER_LABEL else label.toString()
+    }
+
+    /** What a box or a list in a form shows; null for one that is filled in with text. */
+    internal fun formSign(ffData: XmlElement): String? {
+        ffData.child("checkBox")?.let { box ->
+            val state = box.child("checked") ?: box.child("default")
+            return if (state != null && state.attr("val").let { it == null || it == "1" || it == "true" || it == "on" }) "\u2612" else "\u2610"
+        }
+        val list = ffData.child("ddList") ?: return null
+        val chosen = (list.child("result") ?: list.child("default"))?.attr("val")?.toIntOrNull() ?: 0
+        return list.children("listEntry").getOrNull(chosen)?.attr("val")?.ifEmpty { null } ?: "\u2002".repeat(5)
     }
 
     private fun superscript(n: Int) = n.toString().map { "\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079"[it - '0'] }.joinToString("")
@@ -675,7 +687,7 @@ object DocxWriter {
         val fields = ArrayDeque<MutableList<Int>>()
         for ((id, e) in embeds) {
             if (e.wrapper != null && e.wrapper != Wrapper.BLOCK_MARK) continue
-            val hidden = e.label == DocxReader.MARKER_LABEL
+            val hidden = sign(e)
             for (m in MARK.findAll(e.xml)) {
                 val number = ID.find(m.groupValues[2])?.groupValues?.get(1) ?: continue
                 seen += m.groupValues[1] to number
@@ -691,9 +703,12 @@ object DocxWriter {
             val other = if (name.endsWith("Start")) name.removeSuffix("Start") + "End" else name.removeSuffix("End") + "Start"
             if (other to number !in seen) stray += id
         }
-        fields.forEach { open -> stray += open.filter { doc.embeds[it]?.label == DocxReader.MARKER_LABEL } }
+        fields.forEach { open -> stray += open.filter { id -> doc.embeds[id]?.let(::sign) == true } }
         return stray
     }
+
+    /** It means nothing without its other half; the beginning of a form field is one that is seen. */
+    private fun sign(e: Embed) = e.label == DocxReader.MARKER_LABEL || "ffData" in e.xml
 
     /**
      * The runs of a paragraph with the halves of containers around paragraphs at its two ends. Text typed in front of

@@ -1,6 +1,8 @@
 package com.office.core.docx
 
+import com.office.core.drawing.Palette
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.text.CharStyle
 import com.office.core.text.InlineAttr
 import com.office.core.text.ListLabel
@@ -54,6 +56,12 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     private val tabEvery = twips(settings?.child("defaultTabStop")?.attr("val"))?.takeIf { it > 0f }
 
     override val addsSpace: Boolean = on(compat?.child("doNotUseHTMLParagraphAutoSpacing")) == true
+
+    /** Lines in tables keep to the grid of the page too. */
+    internal val gridInTables: Boolean = on(compat?.child("adjustLineHeightInTable")) == true
+
+    /** The page is shown in the colour that the document gives it. */
+    internal val showsBackground: Boolean = on(settings?.child("displayBackgroundShape")) == true
 
     /** The document is laid out as older versions of Word do it. */
     internal val oldTables: Boolean =
@@ -190,9 +198,14 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         overlay(props, defaultPPr)
         cell?.pPr?.forEach { overlay(props, it) }
         val styleChain = chain(styleId)
-        styleChain.forEach { overlay(props, it.pPr) }
-        // Indents of the list level sit between the style and the paragraph's own properties.
-        numberingOf(paragraph, styleChain)?.let { (numId, ilvl) -> numbering.level(numId, ilvl)?.pPr?.let { overlay(props, it) } }
+        // What a list level says counts more than the styles, but less than the style or the paragraph that names the list.
+        val list = numberingOf(paragraph, styleChain)
+        val level = list?.let { numbering.level(it.id, it.level)?.pPr }
+        for (s in styleChain) {
+            if (s === list?.from) overlay(props, level)
+            overlay(props, s.pPr)
+        }
+        if (list != null && list.from == null) overlay(props, level)
         fragments(paragraph.extraXml).forEach { put(props, it) }
 
         val ind = props["ind"]
@@ -223,6 +236,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             lineAtLeast = rule == "atLeast",
             keepLines = on(props["keepLines"]) == true,
             widowControl = on(props["widowControl"]) != false,
+            onGrid = on(props["snapToGrid"]) != false,
         )
     }
 
@@ -250,13 +264,14 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         return stops.values.toList()
     }
 
-    private fun borders(e: XmlElement?): ParaBorders? {
+    /** The line that [e] describes. */
+    internal fun line(e: XmlElement?): BorderLine? = BorderLine.named(e?.attr("val"), (e?.attr("sz")?.toFloatOrNull() ?: 4f) / 8f, e?.let { color(it, "color", "theme") })
+
+    /** The lines around a paragraph or a page. */
+    internal fun borders(e: XmlElement?): ParaBorders? {
         fun side(vararg names: String): ParaBorder? {
             val b = names.firstNotNullOfOrNull { e?.child(it) } ?: return null
-            if (b.attr("val").let { it == null || it == "nil" || it == "none" }) return null
-            val width = (b.attr("sz")?.toFloatOrNull() ?: 4f) / 8f
-            val color = b.attr("color")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
-            return ParaBorder(width.coerceIn(0.25f, 6f), color, (b.attr("space")?.toFloatOrNull() ?: 0f).coerceIn(0f, 31f))
+            return ParaBorder(line(b) ?: return null, (b.attr("space")?.toFloatOrNull() ?: 0f).coerceIn(0f, 31f))
         }
         return ParaBorders(side("top"), side("bottom"), side("left", "start"), side("right", "end"), side("between")).takeIf { it != ParaBorders() }
     }
@@ -306,23 +321,27 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
         else -> Alignment.START
     }
 
-    /** numId and level of a list paragraph: from its own numPr, or from its style when the list comes from there. */
-    private fun numberingOf(paragraph: ParaAttrs, styleChain: List<Style>): Pair<String, Int>? {
+    /** The list and the level in it that a paragraph is counted in; [from] is the style that says so, or null when the paragraph does itself. */
+    private class Counted(val id: String, val level: Int, val from: Style? = null)
+
+    private fun numberingOf(paragraph: ParaAttrs, styleChain: List<Style>): Counted? {
         if (paragraph.list != paragraph.numType) return null
         if (!paragraph.numXml.isNullOrEmpty()) {
-            val own = DocxNumbering.parseNumPr(paragraph.numXml)
+            val own = DocxNumbering.parseNumPr(paragraph.numXml)?.let { (id, l) -> Counted(id, l) }
             if (own != null || paragraph.list == ListType.NONE) return own
         } else if (paragraph.list != ListType.NONE && paragraph.numXml == null) return null
         // Headings and other styles may number their paragraphs by themselves.
         var numId: String? = null
         var ilvl: Int? = null
+        var from: Style? = null
         for (s in styleChain) {
             val n = s.pPr?.child("numPr") ?: continue
+            from = s
             n.child("numId")?.attr("val")?.let { numId = it }
             n.child("ilvl")?.attr("val")?.toIntOrNull()?.let { ilvl = it }
         }
         val id = numId?.takeIf { it != "0" } ?: return null
-        return id to (ilvl ?: styleChain.asReversed().firstNotNullOfOrNull { numbering.levelOf(id, it.id) } ?: 0)
+        return Counted(id, ilvl ?: styleChain.asReversed().firstNotNullOfOrNull { numbering.levelOf(id, it.id) } ?: 0, from)
     }
 
     override fun listLabels(paragraphs: List<ParaAttrs>): List<ListLabel?> = labelCounter().let { next -> paragraphs.map(next) }
@@ -330,19 +349,19 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
     /** Gives the marker of every paragraph, which have to be asked for in the order of the document. */
     fun labelCounter(): (ParaAttrs) -> ListLabel? {
         val counter = numbering.Counter()
-        return { p -> numberingOf(p, chain(styleIdOf(p.style, p.customStyleId) ?: defaultParagraphStyle))?.let(counter::next) }
+        return { p -> numberingOf(p, chain(styleIdOf(p.style, p.customStyleId) ?: defaultParagraphStyle))?.let { counter.next(it.id to it.level) } }
     }
 
     /** What stands between the number or bullet of a paragraph and its text. */
     fun labelSuffix(paragraph: ParaAttrs): String =
-        numberingOf(paragraph, chain(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle))?.let { (id, l) -> numbering.level(id, l)?.suffix } ?: "\t"
+        numberingOf(paragraph, chain(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle))?.let { numbering.level(it.id, it.level)?.suffix } ?: "\t"
 
     /** How the number or bullet of a list paragraph looks. */
     fun labelLook(paragraph: ParaAttrs, cell: CellStyle? = null): RunLook {
         val styleId = styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle
         val text = markStyle(paragraph) ?: CharStyle.PLAIN
-        val (numId, ilvl) = numberingOf(paragraph, chain(styleId)) ?: return runLook(paragraph, text, cell)
-        val level = numbering.level(numId, ilvl)
+        val list = numberingOf(paragraph, chain(styleId)) ?: return runLook(paragraph, text, cell)
+        val level = numbering.level(list.id, list.level)
         // The font of a bullet only says how to read its sign.
         val own = level?.rPr?.elements?.filter { it.localName != "rFonts" || level.format != "bullet" }.orEmpty()
         return computeRun(styleId, paragraph.style, text, cell, own)
@@ -398,28 +417,44 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             smallCaps = on(props["smallCaps"]) == true,
             language = props["lang"]?.attr("val"),
             spacingPt = props["spacing"]?.attr("val")?.toFloatOrNull()?.div(20f)?.takeIf { it in -20f..100f } ?: 0f,
+            raisedPt = props["position"]?.attr("val")?.toFloatOrNull()?.div(2f)?.takeIf { it in -200f..200f } ?: 0f,
+            stretch = props["w"]?.attr("val")?.removeSuffix("%")?.toFloatOrNull()?.div(100f)?.takeIf { it in 0.01f..6f } ?: 1f,
         )
     }
 
-    private fun color(e: XmlElement?): Long? {
-        e ?: return null
-        val v = e.attr("val")
-        v?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { return it or 0xFF000000L }
-        val theme = e.attr("themeColor") ?: return null
-        val key = when (theme) {
+    private fun color(e: XmlElement?): Long? = e?.let { color(it, "val", "theme") }
+
+    /** The colour that [e] has in the attribute [name], or that of the theme which those beginning with [theme] name. */
+    internal fun color(e: XmlElement, name: String, theme: String): Long? {
+        e.attr(name)?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { return it or 0xFF000000L }
+        val key = when (val n = e.attr(if (theme == "theme") "themeColor" else theme) ?: return null) {
             "text1", "dark1" -> "dk1"
             "text2", "dark2" -> "dk2"
             "background1", "light1" -> "lt1"
             "background2", "light2" -> "lt2"
             "hyperlink" -> "hlink"
             "followedHyperlink" -> "folHlink"
-            else -> theme
+            else -> n
         }
-        return themeColors[key]
+        val plain = themeColors[key] ?: return null
+        fun share(n: String) = e.attr(theme + n)?.toIntOrNull(16)?.let { 1 - it.coerceIn(0, 255) / 255.0 }
+        val light = share("Tint")?.let { Palette.mix(plain, 0xFFFFFFFFL, it) } ?: plain
+        return share("Shade")?.let { Palette.mix(light, 0xFF000000L, it) } ?: light
     }
 
-    private fun shade(e: XmlElement?): Long? =
-        e?.attr("fill")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
+    /** The colour of a ground. One with a pattern looks like a mixture of its two colours. */
+    internal fun shade(e: XmlElement?): Long? {
+        val pattern = e?.attr("val") ?: return e?.let { color(it, "fill", "themeFill") }
+        if (pattern == "nil") return null
+        val ground = color(e, "fill", "themeFill")
+        val share = when {
+            pattern == "clear" -> return ground
+            pattern == "solid" -> 1.0
+            pattern.startsWith("pct") -> (pattern.drop(3).toIntOrNull() ?: return ground).let { if (it == 12 || it == 37 || it == 62 || it == 87) it + 0.5 else it.toDouble() } / 100
+            else -> 1.0 / 3
+        }
+        return Palette.mix(ground ?: 0xFFFFFFFFL, color(e, "color", "theme") ?: 0xFF000000L, share)
+    }
 
     companion object {
         /** How a document looks that is made here: with the styles [DocxWriter] gives it. */

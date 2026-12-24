@@ -3,6 +3,7 @@ package com.office.app.export
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
@@ -20,7 +21,6 @@ import android.text.style.LineHeightSpan
 import android.text.style.MetricAffectingSpan
 import android.text.style.ReplacementSpan
 import com.office.app.ui.common.Pictures
-import com.office.core.docx.BorderLine
 import com.office.core.docx.LayoutCell
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.LayoutRun
@@ -29,13 +29,17 @@ import com.office.core.docx.PageSetup
 import com.office.core.docx.PicturePlace
 import com.office.core.docx.TableLayout
 import com.office.core.drawing.Fill
+import com.office.core.drawing.Stroke
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
 import com.office.core.text.ParaLook
 import com.office.core.text.RunLook
 import com.office.core.text.TabStop
 import java.util.IdentityHashMap
+import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -97,14 +101,14 @@ internal abstract class Typesetter(
                 when (item) {
                     is LayoutItem.Para -> {
                         y += gap
-                        val t = TextBlock(item, width, ink, numbers)
+                        val t = TextBlock(item, width, inkOn(item.look.fill, ink), numbers)
                         pieces += Piece(y, t.height, t, null, item)
                         y += t.height
                         if (i == items.lastIndex && !onSlide) y += item.look.spaceAfter
                     }
                     is LayoutItem.Table -> {
                         y += gap
-                        val t = TableBlock(item.layout, width, numbers, tables)
+                        val t = TableBlock(item.layout, width, numbers, tables, ink)
                         pieces += Piece(y, t.height, null, t, item)
                         y += t.height
                     }
@@ -159,11 +163,11 @@ internal abstract class Typesetter(
     // --- tables -----------------------------------------------------------------------------------
 
     /** A table next to text that is [room] wide; it may be wider than that, but not than [limit]. */
-    inner class TableBlock(private val t: TableLayout, room: Float, numbers: (PageField) -> String, limit: Float) {
+    inner class TableBlock(private val t: TableLayout, room: Float, numbers: (PageField) -> String, limit: Float, ink: Int = INK) {
         private inner class Box(val c: LayoutCell, val row: Int, val x: Float, val w: Float, var content: Stack) {
             /** The height the row needs because of it. */
             val need: Float
-                get() = c.padding.top + c.padding.bottom + if (c.turned == 0) content.height else if (t.rows[row].heightPt != null) 0f else min(content.widest + 1f, 200f)
+                get() = rules[row] + c.padding.top + c.padding.bottom + if (c.turned == 0) content.height else if (t.rows[row].heightPt != null) 0f else min(content.widest + 1f, 200f)
             val bottom: Float get() = ys[min(row + c.rowSpan, ys.lastIndex)]
         }
 
@@ -176,6 +180,9 @@ internal abstract class Typesetter(
             else -> t.indentPt
         }
         private val boxes = ArrayList<Box>()
+
+        /** How wide the lines above the rows are, and at last the one below them all: what is in the cells begins below them. */
+        private val rules = FloatArray(t.rows.size + 1)
         private val lines by lazy { boxes.flatMap { b -> if (b.c.turned == 0) b.content.parts(offset(b)) else listOf(ys[b.row] to b.bottom) } }
         private var ys = FloatArray(0)
         val height: Float get() = ys.last()
@@ -191,13 +198,16 @@ internal abstract class Typesetter(
                 if (c.rowSpan == 0) continue
                 val x = xs.getOrElse(c.col) { width }
                 val w = (xs.getOrElse(c.col + c.span) { width } - x).coerceAtLeast(1f)
-                boxes += Box(c, r, x, w, Stack(c.items, if (c.turned == 0) (w - c.padding.left - c.padding.right).coerceAtLeast(4f) else 20000f, numbers, inkOn(c.fill)))
+                boxes += Box(c, r, x, w, Stack(c.items, if (c.turned == 0) (w - c.padding.left - c.padding.right).coerceAtLeast(4f) else 20000f, numbers, inkOn(c.fill, ink)))
+                if (onSlide) continue
+                rules[r] = max(rules[r], c.top?.widthPt ?: 0f)
+                min(r + c.rowSpan, t.rows.size).let { rules[it] = max(rules[it], c.bottom?.widthPt ?: 0f) }
             }
             val heights = FloatArray(t.rows.size) { r ->
                 val row = t.rows[r]
                 val content = boxes.filter { it.row == r && it.c.rowSpan == 1 }.maxOfOrNull { it.need } ?: 0f
                 val own = row.heightPt
-                if (own != null && row.exact) own else max(own ?: 0f, max(content, 2f))
+                if (own != null && row.exact) own else max(own ?: 0f, max(content, 2f)) + if (r == t.rows.lastIndex) rules[r + 1] else 0f
             }
             for (b in boxes) if (b.c.rowSpan > 1) {
                 val end = min(b.row + b.c.rowSpan, heights.size)
@@ -206,7 +216,7 @@ internal abstract class Typesetter(
             }
             ys = FloatArray(heights.size + 1).also { for (i in heights.indices) it[i + 1] = it[i] + heights[i] }
             // Text that lies on its side has lines as long as its cell is high.
-            for (b in boxes) if (b.c.turned != 0) b.content = Stack(b.c.items, (b.bottom - ys[b.row] - b.c.padding.top - b.c.padding.bottom).coerceAtLeast(4f), numbers, inkOn(b.c.fill))
+            for (b in boxes) if (b.c.turned != 0) b.content = Stack(b.c.items, (b.bottom - ys[b.row] - rules[b.row] - b.c.padding.top - b.c.padding.bottom).coerceAtLeast(4f), numbers, inkOn(b.c.fill, ink))
             val heads = t.rows.takeWhile { it.header }.size
             headHeight = if (heads == t.rows.size) 0f else ys[heads]
             val firstRow = ys[min(heads + 1, heights.size)]
@@ -215,22 +225,35 @@ internal abstract class Typesetter(
 
         private fun firstCut(after: Float): Float = parts(0f).map { it.second }.filter { it > after + 0.5f }.sorted().firstOrNull { free(it) } ?: height
 
+        /** The rows that stay on the page of the next one, which the first paragraph in them says; the last one stays with what follows the table. */
+        private val kept = t.rows.map { r -> (r.cells.firstOrNull()?.items?.firstOrNull() as? LayoutItem.Para)?.look?.keepNext == true }
+
+        /** The whole table stays with what is below it. */
+        val keepNext: Boolean get() = kept.last()
+
+        /** Where the rows end that have to be on one page with the one that begins at [from]. */
+        fun together(from: Float): Float {
+            var r = ys.indexOfLast { it <= from + 0.5f }.coerceIn(0, kept.lastIndex)
+            while (r < kept.lastIndex && kept[r]) r++
+            return ys[r + 1]
+        }
+
         fun parts(at: Float): List<Pair<Float, Float>> = lines.map { (a, b) -> at + a to at + b } + (0 until ys.size - 1).filter { t.rows[it].whole }.map { at + ys[it] to at + ys[it + 1] }
 
         private fun offset(b: Box): Float {
-            val top = ys[b.row]
-            val free = b.bottom - top - b.c.padding.top - b.c.padding.bottom - b.content.height
+            val top = ys[b.row] + rules[b.row]
+            val free = b.bottom - (if (b.row + b.c.rowSpan >= t.rows.size) rules.last() else 0f) - top - b.c.padding.top - b.c.padding.bottom - b.content.height
             return top + b.c.padding.top + when (b.c.vAlign) { 1 -> free / 2; 2 -> free; else -> 0f }.coerceAtLeast(0f)
         }
 
         private fun free(at: Float) = parts(0f).none { (a, b) -> a < at - 0.4f && b > at + 0.4f }
 
-        /** The lowest place above [from] + [room] where the table can be divided, or 0. */
-        fun cut(from: Float, room: Float): Float {
+        /** The lowest place above [from] + [room] where the table can be divided, or 0; with [keep] rows that belong together stay so. */
+        fun cut(from: Float, room: Float, keep: Boolean = false): Float {
             val limit = from + room
             val rows = ys.filter { it > from + 0.5f && it <= limit + 0.5f }
             val within = parts(0f).map { it.second }.filter { it > from + 0.5f && it <= limit }
-            return (rows + within).sortedDescending().firstOrNull(::free) ?: 0f
+            return (rows + within).sortedDescending().firstOrNull { at -> free(at) && !(keep && kept.indices.any { kept[it] && ys[it] < at - 0.4f && ys[it + 1] > at - 0.4f }) } ?: 0f
         }
 
         /** Draws what is between [from] and [to] with that part's top at [y]. */
@@ -253,7 +276,7 @@ internal abstract class Typesetter(
                     b.content.floatsAt(c, b.x + b.c.padding.left, at)
                 } else {
                     val p = b.c.padding
-                    if (b.c.turned == 90) c.translate(b.x + b.w - p.right, ys[b.row] + p.top) else c.translate(b.x + p.left, b.bottom - p.bottom)
+                    if (b.c.turned == 90) c.translate(b.x + b.w - p.right, ys[b.row] + rules[b.row] + p.top) else c.translate(b.x + p.left, b.bottom - p.bottom)
                     c.rotate(b.c.turned.toFloat())
                     val free = b.w - p.left - p.right - b.content.height
                     b.content.draw(c, 0f, when (b.c.vAlign) { 1 -> free / 2; 2 -> free; else -> 0f })
@@ -261,10 +284,13 @@ internal abstract class Typesetter(
                 c.restore()
             }
             for ((b, top, bottom) in shown) {
-                b.c.top?.let { line(c, it, b.x, top, b.x + b.w, top) }
-                b.c.bottom?.let { line(c, it, b.x, bottom, b.x + b.w, bottom) }
-                b.c.left?.let { line(c, it, b.x, top, b.x, bottom) }
-                b.c.right?.let { line(c, it, b.x + b.w, top, b.x + b.w, bottom) }
+                // A line belongs to the row below it, the last one to the row above it.
+                fun rule(l: BorderLine, at: Float) = if (onSlide) at else if (at >= height - 0.1f) at - l.widthPt / 2 else at + l.widthPt / 2
+                val cap = if (onSlide) Paint.Cap.SQUARE else Paint.Cap.BUTT
+                b.c.left?.let { line(c, it, b.x, bottom, b.x, top, cap) }
+                b.c.right?.let { line(c, it, b.x + b.w, top, b.x + b.w, bottom, cap) }
+                b.c.top?.let { l -> rule(l, top).let { line(c, l, b.x, it, b.x + b.w, it) } }
+                b.c.bottom?.let { l -> rule(l, bottom).let { line(c, l, b.x + b.w, it, b.x, it) } }
             }
             c.restore()
         }
@@ -337,7 +363,8 @@ internal abstract class Typesetter(
                 // A tab is as wide as the way to the next stop, which is worked out below.
                 sb.append(text.replace('\t', TAB))
                 sb.setSpan(LookSpan(r.look, face, size * SCALE, ink, brush), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                pieces += Piece(start, sb.length, face.ascent * size, face.descent * size, false, sign)
+                val raised = r.look.raisedPt
+                pieces += Piece(start, sb.length, face.ascent * size + raised, face.descent * size - raised, false, sign)
                 r.note?.let { noteAt += start to it }
             }
             // The text begins next to its number or bullet, however long its first word is.
@@ -367,8 +394,9 @@ internal abstract class Typesetter(
             aside = edge + look.indentRight
             // A tab stop may be beyond the margin; the text goes there with it.
             val stops = if (sb.indexOf(TAB, label) >= 0 && sb.indexOf('\n') < 0 && p.alignment == Alignment.START) look.tabs.lastOrNull()?.at ?: 0f else 0f
-            val beyond = stops > width - look.indentRight && first + Layout.getDesiredWidth(sb, paint) / SCALE <= stops + 1f
-            val wide = ((if (beyond) stops + 1f else width - look.indentRight) - edge).coerceAtLeast(8f)
+            val needed = if (stops > width - look.indentRight) first + Layout.getDesiredWidth(sb, paint) / SCALE + 1f else 0f
+            val beyond = needed > 0f && needed <= max(stops, width) + 72f
+            val wide = ((if (beyond) max(needed, width - look.indentRight) else width - look.indentRight) - edge).coerceAtLeast(8f)
             val builder = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, (wide * SCALE).toInt())
                 .setIncludePad(false)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
@@ -396,18 +424,36 @@ internal abstract class Typesetter(
             fun wide(a: Int, b: Int) = if (a >= b) 0f else Layout.getDesiredWidth(sb, a, b, paint) / SCALE
             var x = margin + wide(from, at)
             val every = look.tabEvery?.takeIf { it > 1f } ?: defaultTab
-            while (at in 0 until to) {
-                val line = right - rest
-                while (x > right && line > 36f) x -= line
+            val line = right - rest
+
+            /** Where the text that ends at [end] stops in its last line. */
+            var tries = 0
+            fun reached(end: Int): Float {
+                if (line < 36f) return x
+                if (tries++ > 40) { while (x > right) x -= line; return x }
+                val edge = min(margin, rest)
+                val part = SpannableStringBuilder(sb, from, end)
+                part.setSpan(LeadingMarginSpan.Standard(((margin - edge) * SCALE).toInt(), ((rest - edge) * SCALE).toInt()), 0, part.length, Spanned.SPAN_PARAGRAPH)
+                val made = StaticLayout.Builder.obtain(part, 0, part.length, paint, ((right - edge) * SCALE).toInt())
+                    .setIncludePad(false).setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE).build()
+                return edge + made.getLineWidth(made.lineCount - 1) / SCALE
+            }
+            fun next(at: Int, x: Float): TabStop {
                 val hanging = if (x < rest - 0.5f) rest else Float.MAX_VALUE
                 val own = look.tabs.firstOrNull { it.at > x + 0.5f }
-                val stop = when {
+                return when {
                     own != null && own.at <= hanging -> own
                     hanging != Float.MAX_VALUE -> TabStop(hanging)
                     // Text on a slide goes on right behind a number that is too wide for its place.
                     onSlide && at < label -> TabStop(x)
                     else -> TabStop((floor((x + 0.5f) / every) + 1) * every)
                 }
+            }
+            while (at in 0 until to) {
+                if (x > right) x = reached(at)
+                var stop = next(at, x)
+                // Without a stop in this line the text goes on at the first one of the next.
+                if (stop.at > right + 0.5f && x > rest + 0.5f && look.tabs.none { it.at == stop.at }) { x = rest; stop = next(at, x) }
                 val next = sb.indexOf(TAB.toString(), at + 1).let { if (it < 0 || it > to) to else it }
                 val behind = wide(at + 1, next)
                 val gap = when (stop.kind) {
@@ -470,7 +516,14 @@ internal abstract class Typesetter(
             val font = up + down
             val picture = here.filter { it.picture }.maxOfOrNull { it.ascent } ?: 0f
             val exact = look.lineExactPt
-            when {
+            if (look.gridPt > 0f && (exact == null || look.lineAtLeast)) {
+                // The rows of the page: a line that is higher than one takes two or more, and stands in the middle of them.
+                val high = max(max(up, picture) + down, exact ?: 0f)
+                val rows = ceil((high - 0.05f) / look.gridPt).coerceAtLeast(1f) * look.gridPt
+                val free = rows - max(up, picture) - down
+                up = max(up, picture) + free / 2
+                down += free / 2 + rows * ((look.lineMultiple ?: 1f) - 1).coerceAtLeast(0f)
+            } else when {
                 exact != null && !look.lineAtLeast && picture == 0f -> { up = exact * 0.8f; down = exact * 0.2f }
                 exact != null -> { up = max(up, picture); up += max(0f, exact - up - down) }
                 else -> {
@@ -494,11 +547,12 @@ internal abstract class Typesetter(
         override fun updateMeasureState(p: TextPaint) {
             p.typeface = face.typeface
             p.textSize = if (look.vertical != 0) size * 0.65f else size
-            p.textScaleX = face.wide
+            p.textScaleX = face.wide * look.stretch
+            if (look.raisedPt != 0f) p.baselineShift -= (look.raisedPt * SCALE).toInt()
             if (look.vertical > 0) p.baselineShift -= (size * 0.35f).toInt()
             if (look.vertical < 0) p.baselineShift += (size * 0.14f).toInt()
             if (look.smallCaps) p.fontFeatureSettings = "smcp"
-            if (look.spacingPt != 0f) p.letterSpacing = look.spacingPt * SCALE / (p.textSize * face.wide)
+            if (look.spacingPt != 0f) p.letterSpacing = look.spacingPt * SCALE / (p.textSize * p.textScaleX)
         }
 
         override fun updateDrawState(p: TextPaint) {
@@ -581,8 +635,25 @@ internal abstract class Typesetter(
         cell.fill?.let { c.drawRect(left, top, right, bottom, Paint().apply { color = it.toInt() }) }
     }
 
-    fun line(c: Canvas, b: BorderLine, x1: Float, y1: Float, x2: Float, y2: Float) =
-        c.drawLine(x1, y1, x2, y2, Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = b.widthPt; color = b.color?.toInt() ?: INK; strokeCap = Paint.Cap.SQUARE })
+    /** Draws [b] from one place to the other. Where it is more than one line, the first of them is at the left of the way. */
+    fun line(c: Canvas, b: BorderLine, x1: Float, y1: Float, x2: Float, y2: Float, cap: Paint.Cap = Paint.Cap.SQUARE) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = b.widthPt; color = b.color?.toInt() ?: INK; strokeCap = cap }
+        val way = hypot(x2 - x1, y2 - y1)
+        if (b.stripes.size < 2 || way <= 0f) {
+            Stroke.DASHES[b.dash]?.let { d -> paint.strokeCap = Paint.Cap.BUTT; paint.pathEffect = DashPathEffect(FloatArray(d.size) { d[it] * b.widthPt }, 0f) }
+            c.drawLine(x1, y1, x2, y2, paint)
+            return
+        }
+        var at = -b.widthPt / 2
+        b.stripes.forEachIndexed { i, w ->
+            val aside = at + w / 2
+            at += w
+            if (i % 2 != 0) return@forEachIndexed
+            paint.strokeWidth = w
+            val (dx, dy) = -(y2 - y1) / way * aside to (x2 - x1) / way * aside
+            c.drawLine(x1 + dx, y1 + dy, x2 + dx, y2 + dy, paint)
+        }
+    }
 
     /** The background of a paragraph and the lines around it. */
     fun frame(c: Canvas, look: ParaLook, x: Float, width: Float, top: Float, bottom: Float, open: Boolean, close: Boolean, between: Boolean) {
@@ -592,12 +663,21 @@ internal abstract class Typesetter(
         val t = if (open) top - (b?.top?.spacePt ?: 0f) else top
         val e = if (close) bottom + (b?.bottom?.spacePt ?: 0f) else bottom
         look.fill?.let { c.drawRect(l, t, r, e, Paint().apply { color = it.toInt() }) }
-        fun side(s: ParaBorder?, x1: Float, y1: Float, x2: Float, y2: Float) { s?.let { line(c, BorderLine(it.widthPt, it.color), x1, y1, x2, y2) } }
-        if (open) side(b?.top, l, t, r, t)
-        if (between) side(b?.between, l, t, r, t)
-        if (close) side(b?.bottom, l, e, r, e)
-        side(b?.left, l, t, l, e)
-        side(b?.right, r, t, r, e)
+        if (open) side(c, b?.top, l, t, r, t, b?.left, b?.right)
+        if (between) side(c, b?.between, l, t, r, t)
+        if (close) side(c, b?.bottom, r, e, l, e, b?.right, b?.left)
+        side(c, b?.left, l, e, l, t)
+        side(c, b?.right, r, t, r, e)
+    }
+
+    /** One side of a frame, all of it outside of the place that is said, which is at its right. It fills the corners it has with the sides [before] and [after] it. */
+    protected fun side(c: Canvas, s: ParaBorder?, x1: Float, y1: Float, x2: Float, y2: Float, before: ParaBorder? = null, after: ParaBorder? = null) {
+        val way = hypot(x2 - x1, y2 - y1)
+        if (s == null || way <= 0f) return
+        val (x, y) = (x2 - x1) / way to (y2 - y1) / way
+        val out = s.line.widthPt / 2
+        val (a, z) = (before?.line?.widthPt ?: 0f) to (after?.line?.widthPt ?: 0f)
+        line(c, s.line, x1 + y * out - x * a, y1 - x * out - y * a, x2 + y * out + x * z, y2 - x * out + y * z, Paint.Cap.BUTT)
     }
 
     /** What stands in for a font of Word on this phone: how much its letters are narrowed to take the same room, and how high the lines of the original are. */
@@ -659,9 +739,9 @@ internal abstract class Typesetter(
         private const val JOIN = '\u2060'
         val INK = Color.rgb(17, 17, 17)
 
-        /** Text without a colour of its own is white on a dark background. */
-        fun inkOn(fill: Long?): Int {
-            if (fill == null) return INK
+        /** Text without a colour of its own is white on a dark background; [ink] where there is none. */
+        fun inkOn(fill: Long?, ink: Int = INK): Int {
+            if (fill == null) return ink
             val c = fill.toInt()
             val light = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255
             return if (light < 0.38) Color.WHITE else INK

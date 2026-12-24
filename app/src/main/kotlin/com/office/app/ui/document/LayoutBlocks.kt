@@ -34,10 +34,10 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.office.app.ui.common.Pictures
-import com.office.core.docx.BorderLine
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.TableLayout
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 
 /**
  * Tables, headers and footers measured for the screen and drawn on a canvas. Everything is measured up
@@ -71,7 +71,7 @@ internal class CellBox(
 
 internal sealed class DrawOp {
     class Fill(val x: Float, val y: Float, val w: Float, val h: Float, val color: Color) : DrawOp()
-    class Line(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float, val color: Color) : DrawOp()
+    class Line(val x1: Float, val y1: Float, val x2: Float, val y2: Float, val width: Float, val color: Color, val dash: String? = null) : DrawOp()
     class Text(val x: Float, val y: Float, val layout: TextLayoutResult) : DrawOp()
     class Picture(val x: Float, val y: Float, val w: Float, val h: Float, val image: ImageBitmap?) : DrawOp()
 }
@@ -229,7 +229,17 @@ internal class LayoutMeasure(
             cell.content.ops.forEach { ops += it.shift(cell.x + pad, y + dy) }
             fun edge(b: BorderLine?, x1: Float, y1: Float, x2: Float, y2: Float) {
                 b ?: return
-                lines += DrawOp.Line(x1, y1, x2, y2, (b.widthPt * ptPx).coerceIn(1f, 6f), b.color?.let { readableOn(Color(it), page) } ?: lineColor)
+                val color = b.color?.let { readableOn(Color(it), page) } ?: lineColor
+                val wide = b.widthPt * ptPx
+                // Two or three lines beside each other need room to be seen as such.
+                if (b.stripes.size < 2 || wide < b.stripes.size) { lines += DrawOp.Line(x1, y1, x2, y2, wide.coerceIn(1f, 6f), color, b.dash); return }
+                val more = (wide.coerceAtMost(12f) / b.widthPt)
+                var at = -wide.coerceAtMost(12f) / 2
+                b.stripes.forEachIndexed { i, s ->
+                    val aside = at + s * more / 2
+                    at += s * more
+                    if (i % 2 == 0) lines += if (y1 == y2) DrawOp.Line(x1, y1 + aside, x2, y2 + aside, s * more, color) else DrawOp.Line(x1 + aside, y1, x2 + aside, y2, s * more, color)
+                }
             }
             edge(cell.c.top, cell.x, y, cell.x + cell.w, y)
             edge(cell.c.bottom, cell.x, y + h, cell.x + cell.w, y + h)
@@ -269,7 +279,7 @@ internal class LayoutMeasure(
 
 private fun DrawOp.shift(dx: Float, dy: Float): DrawOp = when (this) {
     is DrawOp.Fill -> DrawOp.Fill(x + dx, y + dy, w, h, color)
-    is DrawOp.Line -> DrawOp.Line(x1 + dx, y1 + dy, x2 + dx, y2 + dy, width, color)
+    is DrawOp.Line -> DrawOp.Line(x1 + dx, y1 + dy, x2 + dx, y2 + dy, width, color, dash)
     is DrawOp.Text -> DrawOp.Text(x + dx, y + dy, layout)
     is DrawOp.Picture -> DrawOp.Picture(x + dx, y + dy, w, h, image)
 }
@@ -278,7 +288,7 @@ private fun DrawScope.draw(ops: List<DrawOp>, placeholder: Color) {
     for (op in ops) {
         when (op) {
             is DrawOp.Fill -> drawRect(op.color, Offset(op.x, op.y), Size(op.w, op.h))
-            is DrawOp.Line -> drawLine(op.color, Offset(op.x1, op.y1), Offset(op.x2, op.y2), op.width)
+            is DrawOp.Line -> drawLine(op.color, Offset(op.x1, op.y1), Offset(op.x2, op.y2), op.width, pathEffect = dashes(op.dash, op.width))
             is DrawOp.Text -> drawText(op.layout, topLeft = Offset(op.x, op.y))
             is DrawOp.Picture -> {
                 val img = op.image

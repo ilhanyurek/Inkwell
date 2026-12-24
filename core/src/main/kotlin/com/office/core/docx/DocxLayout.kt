@@ -2,6 +2,7 @@ package com.office.core.docx
 
 import com.office.core.drawing.Fill
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.text.CharStyle
 import com.office.core.text.Embed
 import com.office.core.text.EmbedKind
@@ -70,9 +71,6 @@ sealed class LayoutItem {
     object PageBreak : LayoutItem()
 }
 
-/** One side of a cell border; null when there is no line. */
-data class BorderLine(val widthPt: Float, val color: Long?)
-
 /** Space between the edges of a cell and what is in it. */
 data class CellPadding(val left: Float = 5.4f, val top: Float = 0f, val right: Float = 5.4f, val bottom: Float = 0f)
 
@@ -122,7 +120,7 @@ data class TableLayout(val columnsPt: List<Float>, val rows: List<LayoutRow>, va
  * Turns WordprocessingML text, tables, headers and footers into [LayoutItem]s using the document's styles, so
  * they can be drawn the way Word does: column widths, merged cells, borders, shading and formatted text.
  */
-class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxFormatting = DocxFormatting(pkg)) {
+class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxFormatting = DocxFormatting(pkg)) {
 
     /** Layout of a `w:tbl` that belongs to [part] (pictures are resolved through that part's relationships). */
     fun table(xml: String, part: String? = null): TableLayout? =
@@ -152,6 +150,9 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
     /** Reads content of [part] in the order of the document, which the numbers of lists and fields depend on. */
     internal inner class Reader(private val part: String?, private val paper: Boolean, private val label: (ParaAttrs) -> ListLabel?) {
         private inner class Field { val code = StringBuilder(); var result = false; var page: PageField? = null; var shown = false }
+
+        /** How far apart the rows are that the page has for its lines, in points; 0 without such a grid. */
+        var grid = 0f
 
         /** Fields that have begun and not yet ended. */
         private val fields = ArrayList<Field>()
@@ -195,7 +196,10 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
 
         fun items(doc: TextDocument, cell: DocxFormatting.CellStyle? = null, lines: Boolean = false): List<LayoutItem> {
             val out = ArrayList<LayoutItem>()
-            val looks = doc.paragraphs.map { p -> formatting.paraLook(p.attrs(), cell).let { if (lines) it.copy(spaceBefore = 0f, spaceAfter = 0f) else it } }
+            val rows = if (cellDepth == 0 || formatting.gridInTables) grid else 0f
+            val looks = doc.paragraphs.map { p ->
+                formatting.paraLook(p.attrs(), cell).let { if (lines) it.copy(spaceBefore = 0f, spaceAfter = 0f) else if (rows > 0f && it.onGrid) it.copy(gridPt = rows) else it }
+            }
             for ((n, p) in doc.paragraphs.withIndex()) {
                 val attrs = p.attrs()
                 val marker = label(attrs)?.let { LayoutRun(it.text + formatting.labelSuffix(attrs), formatting.labelLook(attrs, cell)) } ?: ownLabel(attrs, cell)
@@ -241,7 +245,8 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
                     if (!field.shown) runs += LayoutRun(text, look, field.page)
                     field.shown = true
                 } else {
-                    runs += LayoutRun(if (look.caps) text.uppercase(look.language?.let(Locale::forLanguageTag) ?: Locale.getDefault()) else text, look, note = note)
+                    val seen = Symbols.plain(text, look.font)
+                    runs += LayoutRun(if (look.caps) seen.uppercase(look.language?.let(Locale::forLanguageTag) ?: Locale.getDefault()) else seen, look, note = note)
                 }
             }
 
@@ -279,14 +284,23 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
             private fun mark(xml: String) {
                 if ("fldChar" !in xml && "instrText" !in xml && (note == null || "footnoteRef" !in xml && "endnoteRef" !in xml)) return
                 val root = runCatching { XmlParser.parse(xml) }.getOrNull() ?: return
-                for (c in root.elements) when (c.localName) {
+                for (c in root.elements) mark(c) { look(DocxReader.styleOf(root.child("rPr"))) }
+            }
+
+            /** One sign of a run whose text looks like [look]. */
+            private fun mark(c: XmlElement, look: () -> RunLook) {
+                when (c.localName) {
                     "fldChar" -> when (c.attr("fldCharType")) {
-                        "begin" -> fields += Field()
+                        "begin" -> {
+                            // The boxes and lists of a form say themselves what is chosen.
+                            c.child("ffData")?.let(DocxReader::formSign)?.let { text(it, look()) }
+                            fields += Field()
+                        }
                         "separate" -> fields.lastOrNull()?.let { it.result = true; it.page = pageField(it.code) }
-                        "end" -> fields.removeLastOrNull()?.let { f -> if (!f.shown) (f.page ?: pageField(f.code))?.let { runs += LayoutRun("1", look(DocxReader.styleOf(root.child("rPr"))), it) } }
+                        "end" -> fields.removeLastOrNull()?.let { f -> if (!f.shown) (f.page ?: pageField(f.code))?.let { runs += LayoutRun("1", look(), it) } }
                     }
                     "instrText" -> fields.lastOrNull()?.takeIf { !it.result }?.code?.append(c.text())
-                    "footnoteRef", "endnoteRef" -> note?.let { runs += LayoutRun(it, look(DocxReader.styleOf(root.child("rPr"))).copy(vertical = 1)) }
+                    "footnoteRef", "endnoteRef" -> note?.let { runs += LayoutRun(it, look().copy(vertical = 1)) }
                 }
             }
 
@@ -349,6 +363,11 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
             private fun other(embed: Embed) {
                 val root = if (embed.xml.length < 20_000) runCatching { XmlParser.parse(embed.xml) }.getOrNull() else null
                 val style = root?.let { it.child("rPr") ?: it.descendants("rPr").firstOrNull() }?.let(DocxReader::styleOf) ?: CharStyle.PLAIN
+                if (root != null && root.localName == "r" && "fldChar" in embed.xml) {
+                    // Signs of a field next to something that is seen.
+                    for (c in root.elements) if (c.localName == "sym") text(Symbols.show(c.attr("font"), c.attr("char")), look(style)) else mark(c) { look(style) }
+                    return
+                }
                 if (paper && root != null) for (c in root.elements) when (c.localName) {
                     "br" -> if (c.attr("type") == "page") { if (runs.isNotEmpty() || !began) flush(last = false); out += LayoutItem.PageBreak }
                     "footnoteReference" -> c.attr("id")?.toIntOrNull()?.let { footnotes += it; text("${footnotes.size}", look(style).copy(vertical = 1), it); return }
@@ -364,15 +383,6 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
             if (rows.isEmpty() || rows.all { it.isEmpty() }) null else runCatching { table(XmlParser.parse(DocxTable.create(rows.size, rows.maxOf { it.size }, rows))) }.getOrNull()
 
         // --- tables -------------------------------------------------------------------------------
-
-        private fun line(e: XmlElement?): BorderLine? {
-            e ?: return null
-            val v = e.attr("val") ?: return null
-            if (v == "nil" || v == "none") return null
-            val width = (e.attr("sz")?.toFloatOrNull() ?: 4f) / 8f
-            val color = e.attr("color")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L }
-            return BorderLine(width.coerceIn(0.25f, 6f), color)
-        }
 
         private fun on(e: XmlElement?) = e != null && e.attr("val").let { it == null || it == "1" || it == "true" || it == "on" }
 
@@ -475,10 +485,10 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
                     val inRow = headRow || totalRow || rowBands
                     val inCol = headCol || totalCol || colBands
                     fun edge(name: String, alt: String, inner: String, outer: Boolean, partEdge: Boolean): BorderLine? {
-                        (own?.child(name) ?: own?.child(alt))?.let { return line(it) }
-                        if (ownBorders.isNotEmpty()) (borders[if (outer) name else inner] ?: borders[if (outer) alt else inner])?.takeIf { it in ownBorders }?.let { return line(it) }
-                        for (b in special) (if (outer || partEdge) b.child(name) ?: b.child(alt) else b.child(inner))?.let { return line(it) }
-                        return line(if (outer) borders[name] ?: borders[alt] else borders[inner])
+                        (own?.child(name) ?: own?.child(alt))?.let { return formatting.line(it) }
+                        if (ownBorders.isNotEmpty()) (borders[if (outer) name else inner] ?: borders[if (outer) alt else inner])?.takeIf { it in ownBorders }?.let { return formatting.line(it) }
+                        for (b in special) (if (outer || partEdge) b.child(name) ?: b.child(alt) else b.child(inner))?.let { return formatting.line(it) }
+                        return formatting.line(if (outer) borders[name] ?: borders[alt] else borders[inner])
                     }
                     val shade = tcPr?.child("shd") ?: style.tcPr.asReversed().firstNotNullOfOrNull { it.child("shd") } ?: tblPr?.child("shd")
                     val mar = tcPr?.child("tcMar")
@@ -486,7 +496,7 @@ class DocxLayout(private val pkg: ZipPackage?, private val formatting: DocxForma
                         col = rc.col,
                         span = rc.span,
                         rowSpan = rowSpan,
-                        fill = shade?.attr("fill")?.takeIf { it.length == 6 }?.toLongOrNull(16)?.let { it or 0xFF000000L },
+                        fill = formatting.shade(shade),
                         top = edge("top", "top", "insideH", atTop, inRow),
                         bottom = edge("bottom", "bottom", "insideH", atBottom, inRow),
                         left = edge("left", "start", "insideV", atLeft, inCol && !inRow),

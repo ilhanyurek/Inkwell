@@ -107,7 +107,7 @@ data class TextDocument(
 
     /** Text with embeds replaced by readable placeholders, for plain-text and PDF output. */
     fun readableText(p: Paragraph): String = p.runs.joinToString("") { r ->
-        r.embedId?.let { id -> embeds[id]?.let { e -> if (e.label.isNotEmpty() && e.kind == EmbedKind.LINK) e.label else "" } ?: "" } ?: r.text
+        r.embedId?.let { id -> embeds[id]?.let { e -> if (e.kind in READABLE && !e.label.startsWith('\u0000')) e.label else "" } ?: "" } ?: r.text
     }
 
     /** What there is to read, paragraph by paragraph and cell by cell. */
@@ -138,5 +138,8 @@ data class TextDocument(
 
     companion object {
         fun empty() = TextDocument(listOf(Paragraph(emptyList())))
+
+        /** What has words of its own in place of a picture or a table. */
+        private val READABLE = setOf(EmbedKind.LINK, EmbedKind.FIELD, EmbedKind.EQUATION)
     }
 }

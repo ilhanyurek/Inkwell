@@ -1,6 +1,5 @@
 package com.office.core.pptx
 
-import com.office.core.docx.BorderLine
 import com.office.core.docx.CellPadding
 import com.office.core.docx.LayoutCell
 import com.office.core.docx.LayoutItem
@@ -12,6 +11,7 @@ import com.office.core.drawing.LookReader
 import com.office.core.drawing.Palette
 import com.office.core.drawing.yes
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.text.RunLook
 import com.office.core.xml.XmlElement
 import com.office.core.xml.XmlParser

@@ -1,6 +1,5 @@
 package com.office.core.pptx
 
-import com.office.core.docx.BorderLine
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.TableLayout
 import com.office.core.drawing.Edges
@@ -13,6 +12,7 @@ import com.office.core.drawing.Stroke
 import com.office.core.drawing.Tip
 import com.office.core.image.PictureKind
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.text.ParaLook
 import com.office.core.text.TabStop
 import com.office.core.xml.xmlEscape

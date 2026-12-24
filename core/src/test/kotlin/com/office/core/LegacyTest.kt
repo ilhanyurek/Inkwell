@@ -15,12 +15,12 @@ import com.office.core.xls.XlsReader
 import com.office.core.xlsx.XlsxReader
 import com.office.core.xlsx.XlsxWriter
 import com.office.core.zip.ZipPackage
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 /** Word and Excel 97-2003 files saved by LibreOffice from the python-made fixtures. */
 class LegacyTest {
@@ -53,8 +53,9 @@ class LegacyTest {
         assertEquals(listOf("İzmir", "80", "160"), table.tableRows[2])
 
         // Saved as .docx, it reads back and python-docx can open it (scripts/validate_outputs.py).
+        val pkg = DocReader.convert(fixture("report.doc"))
         val out = ByteArrayOutputStream()
-        DocxWriter.write(doc, out, null)
+        DocxWriter.write(DocxReader.read(pkg), out, pkg)
         File(outDir, "report-from-doc.docx").writeBytes(out.toByteArray())
         val back = DocxReader.read(ZipPackage.read(ByteArrayInputStream(out.toByteArray())))
         assertEquals("Quarterly Report", back.paragraphs[0].text)

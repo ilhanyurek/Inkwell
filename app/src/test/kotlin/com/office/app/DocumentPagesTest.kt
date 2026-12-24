@@ -4,36 +4,38 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.office.app.export.DocumentPages
 import com.office.app.export.PdfExporter
+import com.office.core.docx.CellPadding
 import com.office.core.docx.DocxFormatting
-import com.office.core.docx.DocxLayout
-import com.office.core.docx.DocxWriter
-import com.office.core.docx.PageSetup
+import com.office.core.docx.LayoutCell
 import com.office.core.docx.LayoutItem
+import com.office.core.docx.LayoutRow
 import com.office.core.docx.LayoutRun
 import com.office.core.docx.LayoutSection
+import com.office.core.docx.PageFrame
+import com.office.core.docx.PageSetup
 import com.office.core.docx.PaperDocument
 import com.office.core.docx.PicturePlace
+import com.office.core.docx.TableLayout
 import com.office.core.odf.OfficeReaders
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
+import com.office.core.text.ParaBorder
+import com.office.core.text.ParaBorders
 import com.office.core.text.ParaLook
 import com.office.core.text.PlainTextCodec
 import com.office.core.text.RunLook
 import com.office.core.zip.ZipPackage
-import com.office.app.export.DocumentPages
-import com.office.core.docx.BorderLine
-import com.office.core.docx.LayoutCell
-import com.office.core.docx.LayoutRow
-import com.office.core.docx.TableLayout
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.ByteArrayOutputStream
-import java.io.File
-import kotlin.math.abs
 
 /** Documents are laid out on pages like Word does it: what goes where, and what may not be torn apart. */
 @RunWith(AndroidJUnit4::class)
@@ -149,7 +151,7 @@ class DocumentPagesTest {
         assertTrue("and only once", !made[1].has(240, 78, red.toInt()))
 
         // One row that is taller than a page is divided between its lines.
-        val tall = pages(listOf(LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(null, false, listOf(cell(0, null, 1, lines(30))))), Alignment.START, 5f))))
+        val tall = pages(listOf(LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(null, false, listOf(cell(0, null, 1, lines(28))))), Alignment.START, 5f))))
         assertEquals(2, tall.size)
         assertTrue(tall.all { it.rows().last() <= 352 })
         // One that is not to be divided goes to the next page when it fits there.
@@ -217,6 +219,97 @@ class DocumentPagesTest {
     @Test fun columnsAreFilledOneAfterTheOther() {
         val made = pages(listOf(lines(15), bar(red)), PageSetup(300f, 400f, 50f, 50f, 50f, 50f, columns = 2, columnGap = 20f)).single()
         assertTrue("at the top of the second column", made.has(240, 60, red.toInt()) && !made.has(140, 60, red.toInt()))
+    }
+
+    @Test fun aColouredPageHasLettersThatCanBeRead() {
+        val navy = 0xFF002060L
+        val auto = RunLook(sizePt = 30f, bold = true)
+        val dark = pages(listOf(para("MMMM", run = auto)), PageSetup(300f, 400f, 50f, 50f, 50f, 50f, fill = navy)).single()
+        assertTrue("to the edge", dark.has(2, 2, navy.toInt()) && dark.has(298, 398, navy.toInt()))
+        assertTrue("white letters", (50 until 80).any { y -> (50 until 150).any { x -> dark.has(x, y, Color.WHITE) } })
+        // The ground of the paragraph counts more than that of the page.
+        val light = pages(listOf(para("MMMM", ParaLook(lineExactPt = 30f, fill = 0xFFFFFFFFL), auto)), PageSetup(300f, 400f, 50f, 50f, 50f, 50f, fill = navy)).single()
+        assertTrue("black letters", (50 until 80).any { y -> (50 until 150).any { x -> light.has(x, y, Color.BLACK) } })
+    }
+
+    @Test fun linesAroundThePage() {
+        val line = ParaBorder(BorderLine(6f, red), 20f)
+        fun frame(fromPaper: Boolean, pages: String? = null) = PageFrame(ParaBorders(line, line, line, line), fromPaper, roundHeader = true, roundFooter = true, behind = false, pages = pages)
+        val text = List(20) { lines(1) }
+        val paper = pages(text, PageSetup(300f, 400f, 50f, 50f, 50f, 50f, frame = frame(true)))
+        assertEquals(2, paper.size)
+        for (p in paper) {
+            assertTrue("20 points from the edge", p.has(23, 200, red.toInt()) && p.has(277, 200, red.toInt()) && p.has(150, 23, red.toInt()) && p.has(150, 377, red.toInt()))
+            assertTrue("closed corners", p.has(21, 21, red.toInt()) && p.has(278, 378, red.toInt()))
+            assertTrue("nothing outside or inside", !p.has(17, 200, red.toInt()) && !p.has(30, 200, red.toInt()))
+        }
+        val around = pages(text, PageSetup(300f, 400f, 50f, 50f, 50f, 50f, frame = frame(false, "firstPage")))
+        assertTrue("20 points from the text", around[0].has(27, 200, red.toInt()) && around[0].has(150, 27, red.toInt()) && !around[0].has(33, 200, red.toInt()))
+        assertTrue("only on the first page", !around[1].has(27, 200, red.toInt()))
+    }
+
+    @Test fun textStandsInTheMiddleOrAtTheBottomOfItsPage() {
+        fun top(vAlign: Int) = pages(listOf(bar(red)), PageSetup(300f, 400f, 50f, 50f, 50f, 50f, vAlign = vAlign)).single().rows(200, 250).first()
+        assertEquals(50, top(0))
+        assertEquals(190, top(1))
+        assertEquals(330, top(2))
+    }
+
+    @Test fun linesKeepToTheRowsOfThePage() {
+        // 12 points of text take one row of 18, or two of 10; the space between the lines counts in rows.
+        fun next(look: ParaLook) = pages(listOf(para("a", look), bar(red))).single().rows(200, 250).first() - 50
+        assertEquals(18, next(ParaLook(gridPt = 18f)))
+        assertEquals(20, next(ParaLook(gridPt = 10f)))
+        assertEquals(27, next(ParaLook(gridPt = 18f, lineMultiple = 1.5f)))
+        assertEquals("an exact height is that", 20, next(ParaLook(gridPt = 18f, lineExactPt = 20f)))
+    }
+
+    @Test fun thickLinesOfATablePushItsTextDown() {
+        val thick = BorderLine(10f, red)
+        val c = LayoutCell(0, 1, 1, null, thick, thick, thick, thick, 0, listOf(bar(green)), CellPadding(0f, 0f, 0f, 0f))
+        val made = pages(listOf(LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(null, false, listOf(c)), LayoutRow(null, false, listOf(c))), Alignment.START, 0f)), bar(blue))).single()
+        val x = 200
+        fun at(color: Long) = (0 until 400).filter { made.has(x, it, color.toInt()) }
+        assertEquals("three lines", (50..59) + (80..89) + (110..119), at(red))
+        assertEquals("the text between them", (60..79) + (90..109), at(green))
+        assertEquals("what follows is below the last one", 120, at(blue).first())
+    }
+
+    @Test fun rowsThatBelongTogetherStayTogether() {
+        fun row(color: Long, keep: Boolean) = LayoutRow(null, false, listOf(cell(0, null, 1, bar(color, ParaLook(keepNext = keep)))))
+        fun table(vararg rows: LayoutRow) = LayoutItem.Table(TableLayout(listOf(200f), rows.toList(), Alignment.START, 5f))
+        // Two of the three rows would fit.
+        val made = pages(listOf(lines(12), table(row(red, false), row(green, true), row(blue, false))))
+        assertEquals(2, made.size)
+        assertTrue("the first stays", made[0].has(200, 300, red.toInt()))
+        assertTrue("the second goes with the third", !made[0].has(200, 325, green.toInt()) && made[1].has(200, 60, green.toInt()) && made[1].has(200, 80, blue.toInt()))
+        // A table whose rows all stay together goes to the page of the text below it.
+        val below = pages(listOf(lines(12), table(row(red, true), row(green, true)), bar(blue)))
+        assertTrue("all on the second page", !below[0].has(200, 300, red.toInt()) && below[1].has(200, 60, red.toInt()) && below[1].has(200, 105, blue.toInt()))
+        // One that is too long for a page is divided all the same.
+        assertEquals(2, pages(listOf(lines(3), table(*Array(20) { row(red, true) }))).size)
+    }
+
+    @Test fun doubleAndDottedLines() {
+        fun line(b: BorderLine): Sheet {
+            val c = LayoutCell(0, 1, 1, null, b, null, null, null, 0, emptyList())
+            return pages(listOf(LayoutItem.Table(TableLayout(listOf(200f), listOf(LayoutRow(40f, true, listOf(c))), Alignment.START, 0f)))).single()
+        }
+        val two = line(BorderLine.named("double", 4f, red)!!)
+        assertEquals("two lines with a gap between them", (50..53) + (58..61), two.rows(100, 101))
+        val dots = line(BorderLine.named("dotted", 4f, red)!!).columns(51, 53).filter { it in 60 until 240 }
+        assertTrue("gaps: ${dots.size}", dots.size in 80..130)
+        assertEquals(null, BorderLine.named("nil", 4f, red))
+    }
+
+    @Test fun tabsGoOnInTheNextLine() {
+        // The stops are at 36, 72 and so on; the line ends at 200.
+        fun x(text: String) = pages(listOf(LayoutItem.Para(listOf(LayoutRun(text, black.copy(color = 0xFFFFFFFFL)), LayoutRun("\u2588", black.copy(color = red))), Alignment.START, look = ParaLook(lineExactPt = 20f)))).single()
+            .let { s -> s.rows().first() to s.columns(s.rows().first(), s.rows().last()).first() - 50 }
+        val (row, at) = x("\t\t\t")
+        assertTrue("$row $at", row < 70 && at in 107..110)
+        val (row2, at2) = x("\t\t\t\t\t\t\t")
+        assertTrue("two stops into the second line: $row2 $at2", row2 >= 70 && at2 in 71..74)
     }
 
     @Test fun realFilesHaveAsManyPagesAsInWord() {

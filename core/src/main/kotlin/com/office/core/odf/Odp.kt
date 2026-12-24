@@ -1,6 +1,5 @@
 package com.office.core.odf
 
-import com.office.core.docx.BorderLine
 import com.office.core.docx.CellPadding
 import com.office.core.docx.LayoutCell
 import com.office.core.docx.LayoutRow
@@ -21,6 +20,7 @@ import com.office.core.pptx.SlideShape
 import com.office.core.pptx.TextPlace
 import com.office.core.pptx.item
 import com.office.core.text.Alignment
+import com.office.core.text.BorderLine
 import com.office.core.xml.XmlElement
 import com.office.core.zip.ZipPackage
 import java.text.DateFormat

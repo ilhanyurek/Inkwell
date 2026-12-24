@@ -3,6 +3,7 @@ package com.office.core
 import com.office.core.docx.DocxFormatting
 import com.office.core.docx.DocxLayout
 import com.office.core.docx.DocxReader
+import com.office.core.docx.DocxWriter
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.PageField
 import com.office.core.docx.PaperDocument
@@ -11,14 +12,14 @@ import com.office.core.text.Alignment
 import com.office.core.text.TabStop
 import com.office.core.text.TextDocument
 import com.office.core.zip.ZipPackage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 
 /** What a Word document says about its pages: sections, headers, notes, list labels, tab stops and table styles. */
 class DocxPagesTest {
@@ -32,7 +33,7 @@ class DocxPagesTest {
     private val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 1, 2, 3)
 
     /** A Word file with [body] and the other [parts], which are named by their file name without the ending. */
-    private fun word(body: String, vararg parts: Pair<String, String>): ZipPackage {
+    private fun word(body: String, vararg parts: Pair<String, String>, front: String = ""): ZipPackage {
         val rels = StringBuilder()
         val types = StringBuilder()
         val files = LinkedHashMap<String, ByteArray>()
@@ -50,7 +51,7 @@ class DocxPagesTest {
                 "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>$types</Types>").toByteArray(),
             "_rels/.rels" to ("<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" " +
                 "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/></Relationships>").toByteArray(),
-            "word/document.xml" to "<?xml version=\"1.0\"?><w:document $names><w:body>$body</w:body></w:document>".toByteArray(),
+            "word/document.xml" to "<?xml version=\"1.0\"?><w:document $names>$front<w:body>$body</w:body></w:document>".toByteArray(),
             "word/_rels/document.xml.rels" to ("<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">$rels" +
                 "<Relationship Id=\"img\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/a.png\"/></Relationships>").toByteArray(),
         ) + files
@@ -237,6 +238,81 @@ class DocxPagesTest {
         val pkg = word("<w:p><w:r><w:t>Old page</w:t></w:r>$br<w:r><w:t>New page</w:t></w:r></w:p><w:p>$br</w:p>" + p("Next"))
         val items = paper(pkg).sections.single().items
         assertEquals(listOf("Old page", "|", "New page", "", "|", "Next"), items.map { if (it is LayoutItem.Para) it.text else "|" })
+    }
+
+    @Test fun grounds() {
+        fun ground(shd: String) = paras(paper(word(p("a", "<w:shd $shd/>"))).sections.single().items).single().look.fill
+        assertEquals(0xFFFFFF00L, ground("w:val=\"clear\" w:color=\"auto\" w:fill=\"FFFF00\""))
+        assertNull(ground("w:val=\"clear\" w:color=\"auto\" w:fill=\"auto\""))
+        assertEquals("black dots on white", 0xFFE6E6E6L, ground("w:val=\"pct10\" w:color=\"auto\" w:fill=\"auto\""))
+        assertEquals("black all over", 0xFF000000L, ground("w:val=\"solid\" w:color=\"auto\" w:fill=\"auto\""))
+        assertEquals("half blue, half red", 0xFF800080L, ground("w:val=\"pct50\" w:color=\"0000FF\" w:fill=\"FF0000\""))
+        val table = "<w:tbl><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:shd w:val=\"pct25\" w:color=\"auto\" w:fill=\"FFFFFF\"/></w:tcPr>${p("x")}</w:tc></w:tr></w:tbl>"
+        val cell = (paper(word(table)).sections.single().items.first() as LayoutItem.Table).layout.rows.single().cells.single()
+        assertEquals("cells too", 0xFFBFBFBFL, cell.fill)
+    }
+
+    @Test fun aStyleThatNamesItsListHasTheLastWordAboutTheIndent() {
+        val styles = "<w:style w:type=\"paragraph\" w:styleId=\"Base\"><w:name w:val=\"Base\"/><w:pPr><w:ind w:left=\"4000\"/></w:pPr></w:style>" +
+            "<w:style w:type=\"paragraph\" w:styleId=\"Plain\"><w:name w:val=\"Plain\"/><w:basedOn w:val=\"Base\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr></w:pPr></w:style>" +
+            "<w:style w:type=\"paragraph\" w:styleId=\"Own\"><w:name w:val=\"Own\"/><w:basedOn w:val=\"Base\"/><w:pPr><w:numPr><w:numId w:val=\"1\"/></w:numPr><w:ind w:left=\"200\" w:hanging=\"200\"/></w:pPr></w:style>" +
+            "<w:style w:type=\"paragraph\" w:styleId=\"Later\"><w:name w:val=\"Later\"/><w:basedOn w:val=\"Plain\"/><w:pPr><w:ind w:left=\"1000\"/></w:pPr></w:style>"
+        val pkg = word(listOf("Plain", "Own", "Later").joinToString("") { p(it, "<w:pStyle w:val=\"$it\"/>") } + item("Direct").replace("<w:numPr>", "<w:pStyle w:val=\"Own\"/><w:numPr>"), "numbering" to numbering, "styles" to styles)
+        val all = paras(paper(pkg).sections.single().items)
+        assertEquals(listOf("1)\t", "2)\t", "3)\t", "4)\t"), all.map { it.label?.text })
+        assertEquals("the list, the style, the later style, and the list again where the paragraph names it", listOf(36f, 10f, 50f, 36f), all.map { it.look.indentLeft })
+        assertEquals(listOf(-18f, -10f, -18f, -18f), all.map { it.look.firstLine })
+    }
+
+    @Test fun pagesHaveAColourAFrameAndRowsForTheirLines() {
+        val sectPr = "<w:sectPr><w:pgBorders w:offsetFrom=\"page\" w:display=\"firstPage\" w:zOrder=\"back\"><w:top w:val=\"double\" w:sz=\"12\" w:space=\"24\" w:color=\"FF0000\"/><w:left w:val=\"nil\"/></w:pgBorders>" +
+            "<w:vAlign w:val=\"center\"/><w:docGrid w:type=\"lines\" w:linePitch=\"312\"/></w:sectPr>"
+        val table = "<w:tbl><w:tblGrid><w:gridCol w:w=\"3000\"/></w:tblGrid><w:tr><w:tc>${p("x")}</w:tc></w:tr></w:tbl>"
+        val body = p("a") + p("b", "<w:snapToGrid w:val=\"0\"/>") + table + sectPr
+        val background = "<w:background w:color=\"002060\"/>"
+        val s = paper(word(body, "settings" to "<w:displayBackgroundShape/>", front = background)).sections.single()
+        assertEquals(0xFF002060L, s.page.fill)
+        assertEquals("the middle", 1, s.page.vAlign)
+        val frame = s.page.frame!!
+        assertTrue(frame.fromPaper && frame.behind && frame.roundHeader)
+        assertTrue(frame.on(first = true) && !frame.on(first = false))
+        assertEquals("two lines and the gap between them", listOf(1.5f, 1.5f, 1.5f), frame.lines.top!!.line.stripes)
+        assertEquals(24f, frame.lines.top!!.spacePt)
+        assertNull(frame.lines.left)
+        assertEquals(listOf(15.6f, 0f), paras(s.items).take(2).map { it.look.gridPt })
+        fun cell(doc: PaperDocument) = paras((doc.sections.single().items.first { it is LayoutItem.Table } as LayoutItem.Table).layout.rows.single().cells.single().items).single().look.gridPt
+        assertEquals("not in tables", 0f, cell(paper(word(body))))
+        assertEquals("unless the document says so", 15.6f, cell(paper(word(body, "settings" to "<w:compat><w:adjustLineHeightInTable/></w:compat>"))))
+        assertNull("a colour that is not to be shown", paper(word(body, front = background)).sections.single().page.fill)
+        assertEquals("no rows without a kind", 0f, paras(paper(word(p("a") + "<w:sectPr><w:docGrid w:linePitch=\"360\"/></w:sectPr>")).sections.single().items).single().look.gridPt)
+    }
+
+    @Test fun boxesAndListsOfAFormShowWhatIsChosen() {
+        fun field(data: String, name: String) = "<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"x\"/>$data</w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space=\"preserve\"> $name </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+        val list = "<w:ddList><w:result w:val=\"1\"/><w:listEntry w:val=\"İzmir\"/><w:listEntry w:val=\"Ankara\"/></w:ddList>"
+        val pkg = word(
+            "<w:p><w:r><w:t xml:space=\"preserve\">a </w:t></w:r>" + field("<w:checkBox><w:sizeAuto/><w:default w:val=\"0\"/><w:checked/></w:checkBox>", "FORMCHECKBOX") +
+                field("<w:checkBox><w:sizeAuto/><w:default w:val=\"0\"/></w:checkBox>", "FORMCHECKBOX") + field(list, "FORMDROPDOWN") + "<w:r><w:t xml:space=\"preserve\"> z</w:t></w:r></w:p>",
+        )
+        val doc = DocxReader.read(pkg)
+        assertEquals("a \u2612\u2610Ankara z", doc.readableText(doc.paragraphs.single()))
+        assertEquals("a \u2612\u2610Ankara z", paras(paper(pkg, doc).sections.single().items).single().text)
+
+        // Without its end the beginning of a field would swallow the rest of the text.
+        val source = doc.paragraphs.single()
+        val cut = source.copy(runs = source.runs.filterIndexed { i, r -> i < 2 || r.embedId == null })
+        val out = ByteArrayOutputStream()
+        DocxWriter.write(doc.copy(paragraphs = listOf(cut)), out, pkg)
+        val saved = ZipPackage.read(ByteArrayInputStream(out.toByteArray()))
+        assertFalse("fldChar" in String(saved.bytes("word/document.xml")!!))
+        assertEquals("a  z", DocxReader.read(saved).paragraphs.single().text)
+    }
+
+    @Test fun lettersCanBeRaisedAndStretched() {
+        val pkg = word("<w:p><w:r><w:rPr><w:position w:val=\"-6\"/><w:w w:val=\"150\"/></w:rPr><w:t>a</w:t></w:r></w:p>")
+        val look = paras(paper(pkg).sections.single().items).single().runs.single().look
+        assertEquals(-3f, look.raisedPt)
+        assertEquals(1.5f, look.stretch)
     }
 
     @Test fun capitalsFollowTheLanguageOfTheText() {

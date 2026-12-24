@@ -3,6 +3,7 @@ package com.office.app
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
+import androidx.core.content.FileProvider
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.office.app.data.AppLock
@@ -11,10 +12,10 @@ import com.office.app.data.FileInfo
 import com.office.app.data.OpenTabs
 import com.office.app.data.RecentFile
 import com.office.app.data.Settings
-import com.office.app.data.SettingsStore
 import com.office.app.data.ThemeMode
 import com.office.app.data.withEnding
 import com.office.core.FileKind
+import java.io.File
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -29,7 +30,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** What the app keeps about files, and how it reads, writes, renames and lists them. */
 @RunWith(AndroidJUnit4::class)
@@ -352,6 +352,8 @@ class FilesTest {
 
     @Test
     fun whatOtherAppsAreGivenIsACopyTheyCanRead() = runBlocking {
+        // It keeps the folders of the app, which are others in every test.
+        FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() }
         val private = Uri.fromFile(File(c.privateFiles.dir, "Diary 1.txt").apply { writeText("dear diary") })
         val unpacked = Uri.fromFile(c.files.unpacked(Uri.parse("content://x/a.zip"), "2026/Diary 1.txt").apply { writeText("from the archive") })
         for ((uri, text) in listOf(private to "dear diary", unpacked to "from the archive")) {
