@@ -240,4 +240,67 @@ class WordDrawingsTest {
         val p = pictures(items("<w:p>${run(anchor(group))}</w:p>")).single()
         assertEquals(127000L to 254000L, p.shapes.single().frame.let { it.x to it.width })
     }
+
+    // --- frames and tables at places of their own ---------------------------------------------------
+
+    private fun framed(frame: String, words: String, more: String = "") = "<w:p><w:pPr><w:framePr $frame/>$more</w:pPr>${text(words)}</w:p>"
+
+    @Test fun paragraphsOfAFrameStandInOneBox() {
+        val same = "w:w=\"2000\" w:h=\"1000\" w:hRule=\"exact\" w:hSpace=\"100\" w:vSpace=\"40\" w:wrap=\"around\" w:vAnchor=\"page\" w:hAnchor=\"margin\" w:xAlign=\"right\" w:y=\"600\""
+        val all = items(framed(same, "One") + framed(same, "Two") + framed("w:wrap=\"notBeside\" w:x=\"40\"", "Three") + "<w:p>${text("Text")}</w:p>")
+        assertEquals("only the last one is part of the text", listOf("Text"), paras(all).map { it.text })
+        val (first, second) = pictures(all)
+        assertEquals(100f to 50f, first.widthPt to first.heightPt)
+        val words = first.shapes.single() as SlideShape.Words
+        assertEquals(listOf("One", "Two"), paras(words.items).map { it.text })
+        assertFalse("its height is fixed", words.place.fitted)
+        val at = first.place!!
+        assertEquals(PicturePlace.From.MARGIN to Alignment.END, at.xFrom to at.xAlign)
+        assertEquals(PicturePlace.From.PAGE to 30f, at.yFrom to at.y)
+        assertEquals(listOf(5f, 2f, 5f, 2f), listOf(at.left, at.top, at.right, at.bottom))
+        assertEquals(PicturePlace.Wrap.SIDES, at.wrap)
+        assertEquals("nothing beside it", PicturePlace.Wrap.LINES, second.place!!.wrap)
+        assertEquals("what is not said", Triple(PicturePlace.From.TEXT, 2f, PicturePlace.From.MARGIN), second.place!!.let { Triple(it.xFrom, it.x, it.yFrom) })
+        assertEquals("its size follows from its text", 0f to 0f, second.widthPt to second.heightPt)
+        assertTrue((second.shapes.single() as SlideShape.Words).place.fitted)
+        // A large first letter in the margin, and text that lies on its side.
+        pictures(items(framed("w:dropCap=\"margin\" w:lines=\"3\" w:hSpace=\"60\" w:vAnchor=\"text\"", "A") + "<w:p/>")).single().place!!.let { assertEquals(Triple(PicturePlace.From.BEFORE, Alignment.END, 3f), Triple(it.xFrom, it.xAlign, it.right)) }
+        val side = pictures(items(framed("w:w=\"400\" w:h=\"2000\"", "Side", "<w:textDirection w:val=\"btLr\"/>"))).single().shapes.single() as SlideShape.Words
+        assertEquals(270f, side.place.turned)
+    }
+
+    private fun table(properties: String, vararg cells: String) =
+        "<w:tbl><w:tblPr>$properties</w:tblPr><w:tblGrid>${cells.withIndex().joinToString("") { (i, _) -> "<w:gridCol w:w=\"${1000 * (i + 1)}\"/>" }}</w:tblGrid><w:tr>${cells.joinToString("") { "<w:tc>$it</w:tc>" }}</w:tr></w:tbl>"
+
+    private fun tables(items: List<LayoutItem>) = items.filterIsInstance<LayoutItem.Table>()
+
+    @Test fun tablesAtPlacesOfTheirOwn() {
+        val place = "<w:tblpPr w:leftFromText=\"141\" w:rightFromText=\"60\" w:horzAnchor=\"page\" w:tblpX=\"500\" w:tblpYSpec=\"bottom\"/>"
+        val inner = table(place.replace("w:tblpX=\"500\"", "w:tblpXSpec=\"center\""), "<w:p>${text("In")}</w:p>")
+        val made = tables(items(table(place, "<w:p>${text("Cell")}</w:p>$inner<w:p/>") + "<w:p>${text("Text")}</w:p>")).single()
+        val at = made.place!!
+        assertEquals(PicturePlace.From.PAGE to 25f, at.xFrom to at.x)
+        assertEquals("counted from the margin", PicturePlace.From.MARGIN to Alignment.END, at.yFrom to at.yAlign)
+        assertEquals(7.05f to 3f, at.left to at.right)
+        assertTrue(at.onPaper)
+        val inside = tables(made.layout.rows.single().cells.single().items).single()
+        assertNull("in a cell it is part of the text", inside.place)
+        assertEquals(Alignment.CENTER, inside.layout.alignment)
+        assertNull("distances alone move nothing", tables(items(table("<w:tblpPr w:leftFromText=\"141\"/>", "<w:p/>"))).single().place)
+        // The paragraphs of a table may say that it stands in a frame.
+        val byText = tables(items(table("", framed("w:hAnchor=\"margin\" w:x=\"200\"", "Label")))).single()
+        assertEquals(PicturePlace.From.MARGIN to 10f, byText.place!!.xFrom to byText.place!!.x)
+        assertEquals("Label", byText.layout.text)
+    }
+
+    @Test fun tablesFromRightToLeft() {
+        fun layout(more: String) = tables(items(table("<w:bidiVisual/>$more", "<w:tcPr><w:tcBorders><w:left w:val=\"single\" w:sz=\"8\"/></w:tcBorders></w:tcPr><w:p>${text("First")}</w:p>", "<w:p/>"))).single().layout
+        val made = layout("")
+        assertEquals("the first column is the last one from the left", listOf(100f, 50f) to listOf(1, 0), made.columnsPt to made.rows.single().cells.map { it.col })
+        val first = made.rows.single().cells.first()
+        assertEquals("First", first.text)
+        assertTrue("its first edge is the right one", first.right != null && first.left == null)
+        assertEquals(Alignment.END, made.alignment)
+        assertEquals(Alignment.START, layout("<w:jc w:val=\"right\"/>").alignment)
+    }
 }

@@ -230,6 +230,51 @@ class DocumentPagesTest {
         for ((l, x) in listOf(130, 103, 77).withIndex()) assertTrue("$starts", starts[l] in x - 1..x + 2)
     }
 
+    private fun placed(place: PicturePlace, rows: Int, high: Float, fill: Long = red, columns: List<Float> = listOf(80f)) =
+        LayoutItem.Table(TableLayout(columns, List(rows) { LayoutRow(high, true, columns.indices.map { cell(it, fill) }) }, Alignment.START, 0f), place)
+
+    @Test fun tablesStandBesideTheText() {
+        val words = para("word ".repeat(40).trim(), ParaLook(lineExactPt = 20f))
+        val beside = pages(listOf(lines(2, ParaLook(lineExactPt = 20f)), placed(at(0f, 10f, PicturePlace.Wrap.SIDES, from = PicturePlace.From.TEXT), 2, 25f), words)).single()
+        assertTrue("ten points below the place of its paragraph", !beside.has(60, 97, red.toInt()) && beside.has(60, 104, red.toInt()) && beside.has(60, 145, red.toInt()) && !beside.has(60, 153, red.toInt()))
+        assertTrue("the text is at its right", beside.columns(125, 140).let { c -> c.any { it in 131..140 } && c.last() > 215 })
+        // One at a place of the page, and one that would begin above it.
+        val page = pages(listOf(placed(at(150f, 300f, PicturePlace.Wrap.SIDES), 1, 40f), placed(at(20f, -30f, PicturePlace.Wrap.SIDES).copy(onPaper = true), 1, 30f, blue), para("x"))).single()
+        assertTrue(page.has(160, 305, red.toInt()) && page.has(220, 335, red.toInt()) && page.has(30, 3, blue.toInt()) && page.has(30, 27, blue.toInt()))
+    }
+
+    @Test fun aLongTableAtItsPlaceIsDivided() {
+        // Four of the ten rows fit on the first page below the line, six on the second one.
+        val look = ParaLook(lineExactPt = 20f)
+        val long = placed(at(0f, 0f, PicturePlace.Wrap.SIDES, from = PicturePlace.From.TEXT), 10, 50f)
+        fun rows(s: Sheet) = (0 until 400).count { s.has(100, it, red.toInt()) } / 48
+        fun text(s: Sheet) = (50 until 350).any { y -> (131 until 250).any { x -> s.has(x, y, Color.BLACK) } }
+        val content = listOf(lines(4, look), long, para("word ".repeat(60).trim(), look))
+        val made = pages(content)
+        assertEquals(listOf(4, 6), made.map(::rows))
+        assertTrue("the text goes on beside its end", !text(made[0]) && text(made[1]))
+        val both = draw(DocumentPages(PaperDocument(listOf(LayoutSection(PageSetup(300f, 400f, 50f, 50f, 50f, 50f), content)), emptyMap(), besideParts = true), DocxFormatting.ofNewDocument()::spaceBetween))
+        assertEquals(listOf(4, 6), both.map(::rows))
+        assertTrue("or beside all of it", text(both[0]) && text(both[1]))
+        assertTrue("nothing under the table", both.all { s -> (50 until 350).none { y -> s.has(100, y, Color.BLACK) && s.has(100, y + 1, Color.BLACK) && s.has(100, y + 2, Color.BLACK) } })
+        // Nothing comes behind it: the rest of it is there all the same.
+        assertEquals(listOf(6, 6, 3), pages(listOf(placed(at(0f, 0f, PicturePlace.Wrap.SIDES, from = PicturePlace.From.TEXT), 15, 50f))).map(::rows))
+    }
+
+    @Test fun framesAreAsWideAsTheirText() {
+        fun frame(vararg inside: LayoutItem) = LayoutItem.Picture(
+            null, 0f, 0f, Alignment.START, place = PicturePlace(PicturePlace.From.MARGIN, 0f, Alignment.END, PicturePlace.From.TEXT, 0f, null, PicturePlace.Wrap.SIDES, left = 0f, right = 0f),
+            shapes = listOf(SlideShape.Words(Frame(0, 0, 0, 0), ShapeLook.NONE, TextPlace(0f, 0f, 0f, 0f, fitted = true), inside.toList())),
+        )
+        val words = para("word ".repeat(30).trim(), ParaLook(lineExactPt = 20f))
+        val made = pages(listOf(frame(para("MMMM", ParaLook(lineExactPt = 20f))), words)).single()
+        val free = (50 until 250).filter { x -> (52 until 68).all { made.bitmap.getPixel(x, it) == Color.WHITE } }
+        assertTrue("a gap in front of it, not a wide one", free.zipWithNext().any { (a, b) -> b == a + 1 } && made.columns(50, 70).last() in 240..250)
+        val plain = pages(listOf(words)).single()
+        val empty = pages(listOf(frame(para("")), words)).single()
+        assertEquals("nothing goes around an empty one", plain.columns(50, 70), empty.columns(50, 70))
+    }
+
     @Test fun linesWithABreakAreJustified() {
         fun ends(full: Boolean) = pages(listOf(para("one two three\u2028four five", ParaLook(lineExactPt = 20f, fullBreaks = full), alignment = Alignment.JUSTIFY))).single().let { s -> (0..1).map { s.columns(50 + 20 * it, 70 + 20 * it).last() } }
         val plain = ends(false)

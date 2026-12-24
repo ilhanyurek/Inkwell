@@ -70,8 +70,12 @@ class DocxFormatting(private val pkg: ZipPackage?) : TextFormatting {
     internal val showsBackground: Boolean = on(settings?.child("displayBackgroundShape")) == true
 
     /** The document is laid out as older versions of Word do it. */
-    internal val oldTables: Boolean =
-        pkg != null && (compat?.children("compatSetting")?.firstOrNull { it.attr("name") == "compatibilityMode" }?.attr("val")?.toIntOrNull() ?: 12) < 15
+    internal val oldTables: Boolean = pkg != null && (setting("compatibilityMode") ?: 12) < 15
+
+    /** Text also goes beside the first parts of a table that is divided between pages. */
+    internal val besideParts: Boolean = setting("allowTextAfterFloatingTableBreak") == 1
+
+    private fun setting(name: String) = compat?.children("compatSetting")?.firstOrNull { it.attr("name") == name }?.attr("val")?.toIntOrNull()
 
     init {
         val root = runCatching { pkg?.xml(DocxReader.part(pkg, "styles")) }.getOrNull()
@@ -245,6 +249,23 @@ class DocxFormatting(private val pkg: ZipPackage?) : TextFormatting {
             onGrid = on(props["snapToGrid"]) != false,
         )
     }
+
+    /** The frame that a paragraph stands in, a `w:framePr` with what its styles and the paragraph itself say, or null. */
+    internal fun frame(paragraph: ParaAttrs): XmlElement? {
+        val props = LinkedHashMap<String, XmlElement>()
+        for (s in chain(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle)) s.pPr?.child("framePr")?.let { put(props, it) }
+        if (paragraph.extraXml?.contains("framePr") == true) fragments(paragraph.extraXml).forEach { if (it.localName == "framePr") put(props, it) }
+        return props["framePr"]
+    }
+
+    /** Which way the text of a paragraph runs when it stands in a frame: 0 across, 90 downwards, 270 upwards. */
+    internal fun turned(paragraph: ParaAttrs): Int {
+        val own = if (paragraph.extraXml?.contains("textDirection") == true) fragments(paragraph.extraXml).lastOrNull { it.localName == "textDirection" } else null
+        val all = own ?: chain(styleIdOf(paragraph.style, paragraph.customStyleId) ?: defaultParagraphStyle).lastOrNull { it.pPr?.child("textDirection") != null }?.pPr?.child("textDirection")
+        return turned(all?.attr("val"))
+    }
+
+    internal fun turned(direction: String?): Int = when (direction) { "btLr", "lr" -> 270; "tbRl", "tbRlV", "rl", "rlV", "tbLrV" -> 90; else -> 0 }
 
     private fun tabs(e: XmlElement?): List<TabStop> {
         val stops = java.util.TreeMap<Float, TabStop>()
@@ -483,7 +504,7 @@ class DocxFormatting(private val pkg: ZipPackage?) : TextFormatting {
             return DocxFormatting(ZipPackage.read(out.toByteArray()))
         }
 
-        private val COMBINED = setOf("ind", "spacing", "rFonts")
+        private val COMBINED = setOf("ind", "spacing", "rFonts", "framePr")
 
         /** Size and boldness of the styles the editor adds to documents that lack them (see DocxWriter). */
         private val BUILTIN = mapOf(

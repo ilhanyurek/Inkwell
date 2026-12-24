@@ -57,7 +57,13 @@ class PageFrame(
 class LayoutSection(val page: PageSetup, val items: List<LayoutItem>)
 
 /** A document as it goes on paper. */
-class PaperDocument(val sections: List<LayoutSection>, /** What the footnotes say, by the numbers the text has for them. */ val notes: Map<Int, List<LayoutItem>>)
+class PaperDocument(
+    val sections: List<LayoutSection>,
+    /** What the footnotes say, by the numbers the text has for them. */
+    val notes: Map<Int, List<LayoutItem>>,
+    /** Text goes beside every part of a table that stands at a place of its own and is divided between pages, not only beside the last one. */
+    val besideParts: Boolean = false,
+)
 
 /** Reads the parts of a document that only matter on paper: sections, margins, headers, footers and notes. */
 internal class DocxPages(private val pkg: ZipPackage?, private val layout: DocxLayout) {
@@ -143,8 +149,9 @@ internal class DocxPages(private val pkg: ZipPackage?, private val layout: DocxL
         return PaperDocument(sections.dropLastWhile { it.items.isEmpty() && sections.size > 1 }, notes("footnotes", "footnote", reader.footnotes)).let { made ->
             // Endnotes come after everything else.
             val ends = notes("endnotes", "endnote", reader.endnotes, "lowerRoman").values.flatten()
-            if (ends.isEmpty()) made
-            else PaperDocument(made.sections.dropLast(1) + LayoutSection(made.sections.last().page, made.sections.last().items + ends), made.notes)
+            val beside = layout.formatting.besideParts
+            if (ends.isEmpty()) PaperDocument(made.sections, made.notes, beside)
+            else PaperDocument(made.sections.dropLast(1) + LayoutSection(made.sections.last().page, made.sections.last().items + ends), made.notes, beside)
         }
     }
 

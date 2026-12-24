@@ -1,7 +1,10 @@
 package com.office.core.docx
 
 import com.office.core.drawing.Fill
+import com.office.core.drawing.ShapeLook
+import com.office.core.pptx.Frame
 import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.CharStyle
@@ -54,7 +57,7 @@ sealed class LayoutItem {
         val text: String get() = runs.joinToString("") { it.text }
     }
 
-    data class Table(val layout: TableLayout) : LayoutItem()
+    data class Table(val layout: TableLayout, /** Where it stands when it is not part of the text. */ val place: PicturePlace? = null) : LayoutItem()
 
     class Picture(
         val bytes: ByteArray?, val widthPt: Float, val heightPt: Float, val alignment: Alignment,
@@ -117,6 +120,13 @@ data class LayoutRow(
 )
 
 data class TableLayout(val columnsPt: List<Float>, val rows: List<LayoutRow>, val alignment: Alignment, val marginPt: Float, val indentPt: Float = 0f) {
+    /** The same with its first column at the right. */
+    internal fun mirrored(): TableLayout {
+        val side = when (alignment) { Alignment.START -> Alignment.END; Alignment.END -> Alignment.START; else -> alignment }
+        val turned = rows.map { r -> r.copy(cells = r.cells.map { it.copy(col = columnsPt.size - it.col - it.span, left = it.right, right = it.left) }) }
+        return copy(columnsPt = columnsPt.reversed(), rows = turned, alignment = side, indentPt = 0f)
+    }
+
     val widthPt: Float get() = columnsPt.sum()
     val text: String get() = rows.joinToString("\n") { r -> r.cells.filter { it.rowSpan > 0 }.joinToString(" ") { it.text } }
 }
@@ -190,7 +200,7 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
                 for (el in c.elements) {
                     when (el.localName) {
                         "p" -> paragraphs += el
-                        "tbl" -> { flush(); table(el)?.let { out += LayoutItem.Table(it) } }
+                        "tbl" -> { flush(); table(el)?.let { out += LayoutItem.Table(it, place(el)) } }
                         "sdt" -> el.child("sdtContent")?.let(::walk)
                         "customXml", "ins", "moveTo" -> walk(el)
                     }
@@ -207,13 +217,41 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
             val looks = doc.paragraphs.map { p ->
                 formatting.paraLook(p.attrs(), cell).let { if (lines) it.copy(spaceBefore = 0f, spaceAfter = 0f) else if (rows > 0f && it.onGrid) it.copy(gridPt = rows) else it }
             }
+            var frame: XmlElement? = null
+            val framed = ArrayList<LayoutItem>()
+            var turned = 0
             for ((n, p) in doc.paragraphs.withIndex()) {
                 val attrs = p.attrs()
+                // Neighbours with the same frame stand in it together.
+                val own = if (paper && cellDepth == 0) formatting.frame(attrs) else null
+                if (own?.attributes != frame?.attributes) { frame?.let { out += framed(it, framed, turned) }; frame = own; turned = if (own != null) formatting.turned(attrs) else 0 }
                 val marker = label(attrs)?.let { LayoutRun(it.text + formatting.labelSuffix(attrs), formatting.labelLook(attrs, cell)) } ?: ownLabel(attrs, cell)
                 val look = if (marker != null && looks[n].indentLeft == 0f && attrs.list != ListType.NONE) looks[n].copy(indentLeft = 36f, firstLine = -18f) else looks[n]
-                Lines(attrs, look, cell, looks.getOrNull(n - 1), n < looks.lastIndex, marker, out).read(p.runs, doc.embeds)
+                Lines(attrs, look, cell, looks.getOrNull(n - 1), n < looks.lastIndex, marker, if (frame == null) out else framed).read(p.runs, doc.embeds)
             }
+            frame?.let { out += framed(it, framed, turned) }
             return out
+        }
+
+        /** The box that the paragraphs of a frame are written in. What it does not say about its size follows from them. */
+        private fun framed(frame: XmlElement, items: MutableList<LayoutItem>, turned: Int): LayoutItem {
+            fun pt(name: String) = frame.attr(name)?.toFloatOrNull()?.div(20f)
+            val (wide, high) = (pt("w") ?: 0f) to if (frame.attr("hRule") == "auto") 0f else pt("h") ?: 0f
+            val words = SlideShape.Words(
+                Frame(0, 0, (wide * 12700).toLong(), (high * 12700).toLong()), ShapeLook.NONE,
+                TextPlace(0f, 0f, 0f, 0f, fitted = frame.attr("hRule") != "exact" || high == 0f, turned = if (wide > 0f && high > 0f) turned.toFloat() else 0f), items.filter { it !is LayoutItem.PageBreak },
+            )
+            items.clear()
+            return LayoutItem.Picture(null, wide, high, Alignment.START, place = FramePlace.of(frame), shapes = listOf(words))
+        }
+
+        /** The place of a table that the text goes around, or null when it is part of the text. */
+        private fun place(tbl: XmlElement): PicturePlace? {
+            if (!paper || cellDepth > 0) return null
+            tbl.path("tblPr", "tblpPr")?.let { return FramePlace.ofTable(it) }
+            // A table is in a frame when its paragraphs say so.
+            val first = tbl.descendants("p").firstOrNull()?.let { DocxReader.readParagraphs(XmlElement("w:body", emptyMap(), listOf(it)), pkg).paragraphs.firstOrNull() } ?: return null
+            return formatting.frame(first.attrs())?.let(FramePlace::of)
         }
 
         /** A list item that was made here has its number only when the file is saved. */
@@ -286,14 +324,17 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
                         embed.wrapper != null -> {}
                         embed.label == DocxReader.MARKER_LABEL -> mark(embed.xml)
                         embed.kind == EmbedKind.IMAGE || embed.kind == EmbedKind.OBJECT && "imagedata" in embed.xml -> picture(embed)
-                        embed.kind == EmbedKind.TABLE -> (table(embed) ?: simpleTable(embed.tableRows))?.let { out += LayoutItem.Table(it); began = true }
+                        embed.kind == EmbedKind.TABLE -> table(embed)?.let { out += it; began = true }
                         embed.kind == EmbedKind.LINK -> link(embed)
                         else -> other(embed)
                     }
                 }
             }
 
-            private fun table(embed: Embed): TableLayout? = runCatching { table(XmlParser.parse(embed.xml)) }.getOrNull()
+            private fun table(embed: Embed): LayoutItem.Table? {
+                val root = runCatching { XmlParser.parse(embed.xml) }.getOrNull()
+                return root?.let { runCatching { table(it) }.getOrNull() }?.let { LayoutItem.Table(it, place(root)) } ?: simpleTable(embed.tableRows)?.let { LayoutItem.Table(it) }
+            }
 
             /** Marks of fields: what they say is worked out, not shown. */
             private fun mark(xml: String) {
@@ -558,19 +599,21 @@ class DocxLayout(private val pkg: ZipPackage?, internal val formatting: DocxForm
                         padding = if (mar == null) padding else CellPadding(
                             side(mar, "left") ?: padding.left, side(mar, "top") ?: padding.top, side(mar, "right") ?: padding.right, side(mar, "bottom") ?: padding.bottom,
                         ),
-                        turned = when (tcPr?.child("textDirection")?.attr("val")) { "btLr", "lr" -> 270; "tbRl", "tbRlV", "rl", "rlV", "tbLrV" -> 90; else -> 0 },
+                        turned = formatting.turned(tcPr?.child("textDirection")?.attr("val")),
                     )
                 }
                 LayoutRow(height, trH?.attr("hRule") == "exact", cells, on(trPr?.child("tblHeader")), on(trPr?.child("cantSplit")))
             }
-            val jc = when (tblPr?.child("jc")?.attr("val")) {
+            // A table in a cell is always part of its text, but not at the left when it says something else.
+            val jc = when (tblPr?.path("tblpPr")?.attr("tblpXSpec")?.takeIf { cellDepth > 0 } ?: tblPr?.child("jc")?.attr("val")) {
                 "center" -> Alignment.CENTER
                 "right", "end" -> Alignment.END
                 else -> Alignment.START
             }
             // Up to Word 2010 the text of a table began at the margin and its border outside of it.
             val outside = if (formatting.oldTables && cellDepth == 0) padding.left else 0f
-            return TableLayout(columns, rows, jc, padding.left, (side(tblPr, "tblInd") ?: 0f) - outside)
+            val made = TableLayout(columns, rows, jc, padding.left, (side(tblPr, "tblInd") ?: 0f) - outside)
+            return if (on(tblPr?.child("bidiVisual"))) made.mirrored() else made
         }
     }
 

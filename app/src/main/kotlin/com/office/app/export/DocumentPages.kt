@@ -3,6 +3,7 @@ package com.office.app.export
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import com.office.app.ui.slides.SlidePainter
 import com.office.app.ui.slides.SlidePictures
 import com.office.core.docx.LayoutItem
@@ -12,6 +13,7 @@ import com.office.core.docx.PageSetup
 import com.office.core.docx.PaperDocument
 import com.office.core.docx.PicturePlace
 import com.office.core.pptx.SlideShape
+import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
 import com.office.core.text.ParaLook
@@ -182,6 +184,7 @@ internal class DocumentPages(
 
         fun pages(): List<Page> {
             for ((i, s) in doc.sections.withIndex()) section(s, i == 0)
+            while (rest.isNotEmpty()) newPage(hard = false)
             if (pages.isNotEmpty()) ended()
             return pages
         }
@@ -230,6 +233,40 @@ internal class DocumentPages(
             lowest = y
             atTop = true
             wanted = hard
+            // Tables that began on the page before go on at the top of this one.
+            val going = rest.toList()
+            rest.clear()
+            for (r in going) divide(r.table, r.left, y, r.from, r.place)
+        }
+
+        /** What is left of a table that stands at a place of its own and did not fit on its page. */
+        private inner class Rest(val table: TableBlock, val left: Float, val from: Float, val place: PicturePlace)
+
+        private val rest = ArrayList<Rest>()
+
+        /** Puts as much of a table as fits at ([left], [top]), from [from] on; the text goes around it on every page. */
+        private fun divide(t: TableBlock, left: Float, top: Float, from: Float, place: PicturePlace, around: Boolean = true) {
+            val head = t.headHeight
+            val again = if (from > 0f && head > 0f && head < (page.bottom - page.top) / 2) head else 0f
+            val fresh = top < page.top + 1f
+            val to = part(t, from, again, 0f, page.bottom - page.notesHeight - top, !fresh) ?: from
+            if (to > from) {
+                if (again > 0f) page.over += place.order to { c -> t.draw(c, left, top, 0f, again) }
+                page.over += place.order to { c -> t.draw(c, left, top + again, from, to) }
+                if (around) page.around.add(RectF(left, top, left + t.width, top + again + (to - from)), place)
+                atTop = false
+            }
+            if (to < t.height - 0.5f) rest += Rest(t, left, to, place)
+        }
+
+        /** Where the part of a table ends that begins at [from] and has [free] room, or null when it should begin on the next page. */
+        private fun part(t: TableBlock, from: Float, again: Float, more: Float, free: Float, mayMove: Boolean): Float? {
+            val whole = page.bottom - page.top - again
+            if (t.height - from + again + (if (more < whole / 2) more else 0f) <= free + 0.5f) return t.height
+            // Rows that belong together go to the next page together, when they have room there.
+            val kept = t.cut(from, free - again, keep = true)
+            val cut = if (kept > from + 0.5f) kept else if (mayMove && t.together(from) - from <= whole) 0f else t.cut(from, free - again)
+            return if (cut > from + 0.5f) cut else if (mayMove) null else min(t.height, from + max(free - again, 20f))
         }
 
         /** On to the next column, or the next page after the last one. */
@@ -242,7 +279,7 @@ internal class DocumentPages(
             val blocks = HashMap<Int, TextBlock>()
             val tables = HashMap<Int, TableBlock>()
             fun block(i: Int) = blocks.getOrPut(i) { (items[i] as LayoutItem.Para).let { TextBlock(it, columnWidth, inkOn(it.look.fill, ink), numbers) } }
-            fun table(i: Int) = tables.getOrPut(i) { TableBlock((items[i] as LayoutItem.Table).layout, columnWidth, numbers, if (setup.columns == 1) setup.width - setup.left - EDGE else columnWidth, ink) }
+            fun table(i: Int) = tables.getOrPut(i) { TableBlock((items[i] as LayoutItem.Table).let { t -> t.place?.let { inText(t) } ?: t.layout }, columnWidth, numbers, if (setup.columns == 1) setup.width - setup.left - EDGE else columnWidth, ink) }
             fun gap(i: Int): Float {
                 val a = (items.above(i) as? LayoutItem.Para)?.look
                 val b = (items[i] as? LayoutItem.Para)?.look
@@ -284,9 +321,14 @@ internal class DocumentPages(
                         }
                         text(block(i), item, space(), above, below)
                     }
-                    is LayoutItem.Table -> {
+                    is LayoutItem.Table -> if (item.place != null && (setup.columns == 1 || standsAlone(item, waiting))) waiting += boxed(item, numbers, setup) else {
                         val t = table(i)
                         if (waiting.isNotEmpty()) place(waiting) { 0f }
+                        // One that is too long for its place begins there all the same.
+                        item.place?.let { p ->
+                            val top = placed(boxed(item, numbers, setup), setup, x, columnWidth, y).top
+                            if (top > y && top + t.least <= page.bottom && (p.yFrom != PicturePlace.From.TEXT || !atTop)) y = top
+                        }
                         // Its last rows may have to stay with the text below it.
                         val more = if (t.keepNext && i < items.lastIndex) gap(i + 1) + when (items[i + 1]) { is LayoutItem.Para -> block(i + 1).least; is LayoutItem.Table -> table(i + 1).least; else -> 0f } else 0f
                         table(t, gap(i), more)
@@ -300,6 +342,16 @@ internal class DocumentPages(
             y = lowest
         }
 
+        /** Whether a table has room at its place; a longer one is divided between pages like any other. */
+        private fun standsAlone(t: LayoutItem.Table, before: List<LayoutItem.Picture>): Boolean {
+            val box = boxed(t, numbers, setup)
+            if (t.place!!.yFrom != PicturePlace.From.TEXT) return placed(box, setup, x, columnWidth, y).let { it.top + box.heightPt <= setup.height }
+            return max(0f, t.place!!.y) + box.heightPt <= room || before.isNotEmpty() && box.heightPt < page.bottom - page.top
+        }
+
+        /** The layout of a table that should stand at a place of its own but has become part of the text. */
+        private fun inText(t: LayoutItem.Table) = t.layout.copy(alignment = Alignment.START, indentPt = placed(boxed(t, numbers, setup), setup, x, columnWidth, y).left - x)
+
         private fun sameFrame(a: ParaLook?, b: ParaLook) =
             a != null && a.fill == b.fill && a.borders == b.borders && a.indentLeft == b.indentLeft && a.indentRight == b.indentRight && (b.fill != null || b.borders != null)
 
@@ -309,9 +361,11 @@ internal class DocumentPages(
             if (!atTop && space + block.least > room) { next(); space = 0f }
             var from0 = y
             y += space
-            fun around(at: Float) = page.around.beside(p, made, x, columnWidth, at) { TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, it) }
-            if (!page.around.none) block = around(y)
             var line = 0
+            // The lines that are not on a page yet go around what stands on this one.
+            fun around(): TextBlock = if (page.around.none && block.beside == null) made
+                else page.around.beside(p, made, x, columnWidth, y, line, block.beside.takeIf { line > 0 }) { TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, it) }
+            block = around()
             while (true) {
                 var to = line
                 var height = 0f
@@ -321,7 +375,7 @@ internal class DocumentPages(
                     // The line may have to go below something, or stop above it.
                     val first = block.bottom(line) - block.bottom(line - 1)
                     val at = page.around.clear(x, x + columnWidth, y, first)
-                    if (at > y && at + first > page.bottom - page.notesHeight + 0.5f && !atTop) { next(); if (line == 0) block = if (page.around.none) made else around(y); from0 = y; continue }
+                    if (at > y && at + first > page.bottom - page.notesHeight + 0.5f && !atTop) { next(); block = around(); from0 = y; continue }
                     if (at > y) { y = at; if (line == 0) from0 = y }
                     end = page.around.next(x, x + columnWidth, y) - y
                 }
@@ -345,7 +399,7 @@ internal class DocumentPages(
                         if (line == 0 && to == 1 && block.lines > 1 && !atTop) to = 0
                     }
                     if (to <= line) {
-                        if (!atTop) { next(); if (line == 0) block = if (page.around.none) made else around(y); from0 = y; continue }
+                        if (!atTop) { next(); block = around(); from0 = y; continue }
                         // It does not fit on any page.
                         to = line + 1
                     }
@@ -369,7 +423,7 @@ internal class DocumentPages(
                 atTop = false
                 line = to
                 if (line >= block.lines) break
-                if (!stopped) next()
+                if (!stopped) { next(); block = around() }
             }
         }
 
@@ -386,22 +440,20 @@ internal class DocumentPages(
         /** With [more] below it that has to be on the page of its last rows. */
         private fun table(t: TableBlock, gap: Float, more: Float) {
             var space = if (atTop) 0f else gap
-            // Beside a picture there is no room for a table.
-            if (!page.around.none) y = max(y, page.around.clearTable(x, x + columnWidth, y + space) - space)
             val head = t.headHeight
-            if (!atTop && space + t.least > room) { next(); space = 0f }
+            while (true) {
+                // Beside a picture there is no room for a table.
+                if (!page.around.none) y = max(y, page.around.clearTable(x, x + columnWidth, y + space) - space)
+                if (atTop || space + t.least <= room) break
+                next()
+                space = 0f
+            }
             y += space
             var from = 0f
             while (true) {
                 val again = if (from > 0f && head > 0f && head < (page.bottom - page.top) / 2) head else 0f
-                val rest = t.height - from
-                val whole = page.bottom - page.top - again
-                val to = if (rest + again + (if (more < whole / 2) more else 0f) <= room + 0.5f) t.height else {
-                    // Rows that belong together go to the next page together, when they have room there.
-                    val kept = t.cut(from, room - again, keep = true)
-                    val cut = if (kept > from + 0.5f) kept else if (!atTop && t.together(from) - from <= whole) 0f else t.cut(from, room - again)
-                    if (cut > from + 0.5f) cut else if (!atTop) { next(); null } else min(t.height, from + max(room - again, 20f))
-                } ?: continue
+                if (!page.around.none) y = max(y, page.around.clearTable(x, x + columnWidth, y))
+                val to = part(t, from, again, more, room, !atTop) ?: run { next(); null } ?: continue
                 val left = x
                 val top = y
                 val a = from
@@ -421,14 +473,21 @@ internal class DocumentPages(
             // They go to the next page together with their paragraph when there is no room for them here.
             if (!atTop && all.any { p ->
                     val place = p.place!!
-                    place.wrap != PicturePlace.Wrap.NONE && place.yFrom == PicturePlace.From.TEXT && place.yAlign == null && place.y >= 0f && p.shownHeight + place.y + below() > room && p.shownHeight < page.bottom - page.top
+                    !(setup.columns == 1 && p.isTable) && place.wrap != PicturePlace.Wrap.NONE && place.yFrom == PicturePlace.From.TEXT && place.yAlign == null && place.y >= 0f && p.shownHeight + place.y + below() > room && p.shownHeight < page.bottom - page.top
                 }) next()
             val here = pages.size - 1
             val on = numbersOf(page)
             val color = ink
             for ((i, p) in all.withIndex()) {
                 val place = p.place!!
-                val r = placed(p, setup, x, columnWidth, y + below())
+                val mayDivide = setup.columns == 1 && p.isTable
+                val r = placed(p, setup, x, columnWidth, y + below(), mayDivide)
+                if (mayDivide && r.bottom > (if (place.yFrom == PicturePlace.From.TEXT) page.bottom - page.notesHeight else setup.height) + 0.5f) {
+                    val known = waiting[i] in early[here].orEmpty()
+                    if (place.yFrom != PicturePlace.From.TEXT && r.top < y - 1f) found[here] = found[here].orEmpty() + waiting[i]
+                    divide(tableIn(p, r.width(), on, color), r.left, r.top, 0f, place, !known)
+                    continue
+                }
                 val op = { c: Canvas -> picture(c, p, r.left, r.top, r.width(), r.height(), numbers = on, ink = color) }
                 (if (place.behind) page.under else page.over) += place.order to op
                 if (place.wrap == PicturePlace.Wrap.NONE) continue
@@ -437,7 +496,13 @@ internal class DocumentPages(
                 if (place.yFrom != PicturePlace.From.TEXT && r.top < y - 1f && r.bottom > page.top) found[here] = found[here].orEmpty() + waiting[i]
             }
             waiting.clear()
+            if (!doc.besideParts) while (rest.isNotEmpty()) newPage(hard = false)
         }
+
+        private val LayoutItem.Picture.isTable: Boolean get() = (shapes.singleOrNull() as? SlideShape.Words)?.items?.singleOrNull() is LayoutItem.Table
+
+        private fun tableIn(p: LayoutItem.Picture, width: Float, numbers: (PageField) -> String, ink: Int) =
+            TableBlock(((p.shapes.single() as SlideShape.Words).items.single() as LayoutItem.Table).layout, width, numbers, width, ink)
 
         private fun numbersOf(p: Page) = { f: PageField -> if (f == PageField.NUMBER) p.setup.number(p.number) else count.toString() }
     }

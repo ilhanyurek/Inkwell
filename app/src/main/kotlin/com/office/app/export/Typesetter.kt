@@ -30,8 +30,11 @@ import com.office.core.docx.PageSetup
 import com.office.core.docx.PicturePlace
 import com.office.core.docx.TableLayout
 import com.office.core.drawing.Fill
+import com.office.core.drawing.ShapeLook
 import com.office.core.drawing.Stroke
+import com.office.core.pptx.Frame
 import com.office.core.pptx.SlideShape
+import com.office.core.pptx.TextPlace
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
 import com.office.core.text.ParaBorder
@@ -61,8 +64,8 @@ internal abstract class Typesetter(
     /** What letters are painted with that have more than one colour, for a line [w] wide and [h] high. */
     protected open fun shader(fill: Fill, w: Float, h: Float): Shader? = null
 
-    /** Where a picture goes that is placed on the page or next to text that begins at ([x], [y]) and is [width] wide. */
-    fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float): RectF {
+    /** Where a picture goes that is placed on the page or next to text that begins at ([x], [y]) and is [width] wide. One that is [divided] may end below the page. */
+    fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float, divided: Boolean = false): RectF {
         val place = p.place!!
         val left = when (place.xFrom) {
             PicturePlace.From.PAGE -> along(0f, setup.width, p.shownWidth, place.x, place.xAlign, place.xPart)
@@ -77,9 +80,10 @@ internal abstract class Typesetter(
             PicturePlace.From.BEFORE -> along(0f, setup.top, p.shownHeight, place.y, place.yAlign, place.yPart)
             PicturePlace.From.AFTER -> along(setup.height - setup.bottom, setup.bottom, p.shownHeight, place.y, place.yAlign, place.yPart)
             // What belongs to a line of the text is not moved off the paper.
-            PicturePlace.From.TEXT -> (y + if (place.yAlign == null) place.y else 0f).let { if (it + p.shownHeight > setup.height) max(min(it, 0f), setup.height - p.shownHeight) else it }
+            PicturePlace.From.TEXT -> (y + if (place.yAlign == null) place.y else 0f).let { if (!divided && it + p.shownHeight > setup.height) max(min(it, 0f), setup.height - p.shownHeight) else it }
         }
-        return RectF(left, top, left + p.shownWidth, top + p.shownHeight)
+        val shown = if (place.onPaper) max(top, 0f) else top
+        return RectF(left, shown, left + p.shownWidth, shown + p.shownHeight)
     }
 
     private fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?, part: Float? = null) = when (align) {
@@ -180,16 +184,16 @@ internal abstract class Typesetter(
             return at
         }
 
-        /** A paragraph that begins at [y] with its lines made shorter where something stands beside them. */
-        fun beside(p: LayoutItem.Para, block: TextBlock, x: Float, width: Float, y: Float, make: (Beside) -> TextBlock): TextBlock {
+        /** A paragraph whose line [first] is at [y] with its lines made shorter where something stands beside them; those above [first] stay as they are in [above]. */
+        fun beside(p: LayoutItem.Para, block: TextBlock, x: Float, width: Float, y: Float, first: Int = 0, above: Beside? = null, make: (Beside) -> TextBlock): TextBlock {
             val right = x + width
             val here = all.filter { it.touches(x, right) && it.box.bottom > y }
-            if (here.isEmpty() || p.text.isEmpty() && p.runs.isEmpty()) return block
+            if (here.isEmpty() && above == null || p.text.isEmpty() && p.runs.isEmpty()) return block
             val h = block.height / block.lines
-            val end = here.maxOf { it.box.bottom }
-            val before = ArrayList<Float>()
-            val behind = ArrayList<Float>()
-            val joined = ArrayList<Boolean>()
+            val end = here.maxOfOrNull { it.box.bottom } ?: y
+            val before = MutableList(first) { above?.left?.getOrNull(it) ?: 0f }
+            val behind = MutableList(first) { above?.right?.getOrNull(it) ?: 0f }
+            val joined = MutableList(first) { above?.joined?.getOrNull(it) ?: false }
             var at = y
             while (at < end && before.size < 400) {
                 at = clear(x, right, at, h)
@@ -224,9 +228,33 @@ internal abstract class Typesetter(
         return LayoutItem.Picture(p.bytes, w, h, p.alignment, p.view, p.place, shapes)
     }
 
+    /** Frames without a width of their own are as wide as their longest line. */
+    private fun fit(p: LayoutItem.Picture, numbers: (PageField) -> String, setup: PageSetup): LayoutItem.Picture {
+        val words = p.shapes.singleOrNull() as? SlideShape.Words ?: return p
+        if (p.widthPt > 0f) return p
+        val room = setup.width - setup.left - setup.right
+        // Nothing goes around an empty one.
+        val written = words.items.any { i -> i !is LayoutItem.Para || i.text.isNotBlank() || i.label != null || i.runs.any { it.picture != null } }
+        val w = if (written) min(Stack(words.items, room, numbers).widest + 1f, room) else 1f
+        return LayoutItem.Picture(null, w, p.heightPt, p.alignment, p.view, p.place, listOf(words.copy(frame = words.frame.copy(width = (w * EMU).toLong()))))
+    }
+
+    private val boxes = IdentityHashMap<LayoutItem.Table, LayoutItem.Picture>()
+
+    /** A table that stands at a place of its own, as a box with nothing else in it. */
+    fun boxed(t: LayoutItem.Table, numbers: (PageField) -> String, setup: PageSetup?): LayoutItem.Picture = boxes.getOrPut(t) {
+        val layout = t.layout.copy(alignment = Alignment.START, indentPt = 0f)
+        val w = min(layout.widthPt, setup?.width ?: layout.widthPt)
+        val h = TableBlock(layout, w, numbers, w).height
+        LayoutItem.Picture(
+            null, w, h, Alignment.START, place = t.place,
+            shapes = listOf(SlideShape.Words(Frame(0, 0, (w * EMU).toLong(), (h * EMU).toLong()), ShapeLook.NONE, TextPlace(0f, 0f, 0f, 0f, fitted = true), listOf(LayoutItem.Table(layout)))),
+        )
+    }
+
     /** A box that is as high as what is written in it. */
     fun grown(asked: LayoutItem.Picture, numbers: (PageField) -> String, setup: PageSetup?): LayoutItem.Picture {
-        val p = if (setup == null) asked else sized(asked, setup)
+        val p = if (setup == null) asked else fit(sized(asked, setup), numbers, setup)
         val words = (p.shapes.singleOrNull() as? SlideShape.Words)?.takeIf { it.place.fitted && it.place.turned == 0f && it.look.geometry.isRectangle } ?: return p
         val inside = words.place
         val room = p.widthPt - inside.left - inside.right
@@ -278,7 +306,7 @@ internal abstract class Typesetter(
                         var t = block(null)
                         if (around.none) { pieces += Piece(y, t.height, t, null, item); y += t.height }
                         else {
-                            t = around.beside(item, t, 0f, width, y, ::block)
+                            t = around.beside(item, t, 0f, width, y, make = ::block)
                             var line = 0
                             while (line < t.lines) {
                                 y = around.clear(0f, width, y, t.bottom(line) - t.bottom(line - 1))
@@ -293,7 +321,7 @@ internal abstract class Typesetter(
                         }
                         if (items.below(i) == null && !onSlide) y += item.look.spaceAfter
                     }
-                    is LayoutItem.Table -> {
+                    is LayoutItem.Table -> if (item.place != null) waiting += boxed(item, numbers, page) else {
                         y += gap
                         if (waiting.isNotEmpty()) place(y)
                         val t = TableBlock(item.layout, width, numbers, tables, ink)
@@ -359,7 +387,7 @@ internal abstract class Typesetter(
     /** The item above or below that belongs to the text; what stands at a place of its own does not. */
     protected fun List<LayoutItem>.above(i: Int): LayoutItem? = (i - 1 downTo 0).firstOrNull { !this[it].floats }?.let(::get)
     protected fun List<LayoutItem>.below(i: Int): LayoutItem? = (i + 1 until size).firstOrNull { !this[it].floats }?.let(::get)
-    protected val LayoutItem.floats: Boolean get() = this is LayoutItem.Picture && place != null
+    protected val LayoutItem.floats: Boolean get() = this is LayoutItem.Picture && place != null || this is LayoutItem.Table && place != null
 
     // --- tables -----------------------------------------------------------------------------------
 
@@ -374,7 +402,7 @@ internal abstract class Typesetter(
 
         private val scale = if (t.widthPt > max(room, limit) + 0.5f) max(room, limit) / t.widthPt else 1f
         private val xs = t.columnsPt.runningFold(0f) { a, b -> a + b * scale }
-        private val width = xs.last()
+        val width = xs.last()
         private val shift = when (t.alignment) {
             Alignment.CENTER -> (room - width) / 2
             Alignment.END -> room - width
@@ -502,7 +530,7 @@ internal abstract class Typesetter(
 
     inner class TextBlock(
         p: LayoutItem.Para, width: Float, ink: Int, numbers: (PageField) -> String,
-        beside: Beside? = null,
+        val beside: Beside? = null,
     ) {
         private val layout: StaticLayout
         private val left: Float

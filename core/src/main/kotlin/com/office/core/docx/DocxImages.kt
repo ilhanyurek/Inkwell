@@ -34,6 +34,8 @@ data class PicturePlace(
     val inCell: Boolean = true,
     /** Where the text goes along it. */
     val side: Side = Side.BOTH,
+    /** It is moved down when it would begin above the paper. */
+    val onPaper: Boolean = false,
 ) {
     data class Share(val of: From, val part: Float)
 
