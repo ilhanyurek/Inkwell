@@ -63,6 +63,8 @@ sealed class LayoutItem {
         val place: PicturePlace? = null,
         /** What is drawn in place of a single picture: shapes, text and pictures that belong together. Their places are counted from the corner of this one. */
         val shapes: List<SlideShape> = emptyList(),
+        /** Its width as a share of that of the text around it, for lines that go from side to side. */
+        val across: Float = 0f,
     ) : LayoutItem() {
         /** A picture that lies on its side: [widthPt] and [heightPt] are its size before it is turned. */
         private val onSide get() = view.turned.let { it == 90f || it == 270f }

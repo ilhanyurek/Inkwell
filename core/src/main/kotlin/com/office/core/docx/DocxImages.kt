@@ -26,10 +26,20 @@ data class PicturePlace(
     val left: Float = 9f, val top: Float = 0f, val right: Float = 9f, val bottom: Float = 0f,
     /** Its width and height when they are shares of something on the page. */
     val wide: Share? = null, val high: Share? = null,
+    /** What its place is moved on, as a share of what it is counted from. */
+    val xPart: Float? = null, val yPart: Float? = null,
+    /** The edge that the text follows, as shares of the width and height of the picture, where it is not a box. */
+    val edge: List<Pair<Float, Float>>? = null,
+    /** False when it stands in a cell of a table without being part of it, so that the cell does not grow with it. */
+    val inCell: Boolean = true,
+    /** Where the text goes along it. */
+    val side: Side = Side.BOTH,
 ) {
     data class Share(val of: From, val part: Float)
 
     /** The whole page, the room for text on it, the text itself, or the margins in front of the text and behind it. */
+    enum class Side { BOTH, LEFT, RIGHT, LARGEST }
+
     enum class From { PAGE, MARGIN, TEXT, BEFORE, AFTER }
 
     /** How the text goes around the picture: not at all, only above and below, or also beside it. */
@@ -86,14 +96,14 @@ object DocxImages {
         return null
     }
 
-    private fun css(style: String?): Map<String, String> =
+    internal fun css(style: String?): Map<String, String> =
         style.orEmpty().split(';').mapNotNull { p -> p.split(':', limit = 2).takeIf { it.size == 2 }?.let { (k, v) -> k.trim().lowercase() to v.trim() } }.toMap()
 
-    /** A length of a style in points. */
-    private fun length(v: String?): Float? {
+    /** A length of a style in points. One without a unit counts [plain] points for each. */
+    internal fun length(v: String?, plain: Float = 0.75f): Float? {
         val m = Regex("^(-?[0-9.]+)([a-z]*)$").find(v?.trim()?.lowercase() ?: return null) ?: return null
         val n = m.groupValues[1].toFloatOrNull() ?: return null
-        return when (m.groupValues[2]) { "pt" -> n; "in" -> n * 72; "cm" -> n * 28.3465f; "mm" -> n * 2.83465f; "px", "" -> n * 0.75f; "pc" -> n * 12; else -> null }
+        return when (m.groupValues[2]) { "pt" -> n; "in" -> n * 72; "cm" -> n * 28.3465f; "mm" -> n * 2.83465f; "px" -> n * 0.75f; "" -> n * plain; "pc", "pi" -> n * 12; "emu" -> n / 12700; else -> null }
     }
 
     /** How much of the picture is shown, and which way up. Word turns photos taken upright this way. */

@@ -11,6 +11,7 @@ import com.office.core.text.Alignment
 import com.office.core.zip.ZipPackage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -130,5 +131,113 @@ class WordDrawingsTest {
         assertEquals("room for its effects", 110f, framed.widthPt, 0.01f)
         assertEquals(1270000L, shape.frame.width)
         assertEquals("two in one run are both there", 2, pictures(items("<w:p>${run(picture("") + picture(""))}</w:p>")).size)
+    }
+
+    // --- the shapes of older files ----------------------------------------------------------------
+
+    private fun old(inside: String): List<LayoutItem.Picture> = pictures(items("<w:p>${run("<w:pict>$inside</w:pict>")}</w:p>"))
+
+    @Test fun shapesOfOlderFiles() {
+        val p = old(
+            "<v:rect style=\"position:absolute;margin-left:10pt;margin-top:1in;width:100pt;height:50pt;z-index:-3;mso-position-horizontal-relative:page;mso-position-vertical:bottom;" +
+                "mso-position-vertical-relative:margin;mso-width-percent:400;mso-width-relative:margin;mso-wrap-distance-left:3pt\" fillcolor=\"#4f81bd [3204]\" strokecolor=\"red\" strokeweight=\"2pt\">" +
+                "<v:fill opacity=\".5\"/><v:textbox inset=\"1pt,2pt,,4pt\" style=\"layout-flow:vertical\"><w:txbxContent><w:p>${text("Old box")}</w:p></w:txbxContent></v:textbox></v:rect>",
+        ).single()
+        assertEquals(100f to 50f, p.widthPt to p.heightPt)
+        val at = p.place!!
+        assertEquals(PicturePlace.From.PAGE to 10f, at.xFrom to at.x)
+        assertEquals(PicturePlace.From.MARGIN to Alignment.END, at.yFrom to at.yAlign)
+        assertTrue("a number below zero is behind the text", at.behind && at.order == -3L && at.wrap == PicturePlace.Wrap.NONE)
+        assertEquals(PicturePlace.Share(PicturePlace.From.MARGIN, 0.4f), at.wide)
+        assertEquals(3f to 9f, at.left to at.right)
+        val words = p.shapes.single() as SlideShape.Words
+        assertEquals("Old box", paras(words.items).single().text)
+        assertEquals(0x804F81BDL, (words.look.fill as Fill.Solid).color)
+        assertEquals(2f to 0xFFFF0000L, words.look.stroke!!.let { it.widthPt to it.color })
+        assertEquals("what is left out is as usual", listOf(1f, 2f, 7.2f, 4f), words.place.let { listOf(it.left, it.top, it.right, it.bottom) })
+        assertEquals(90f, words.place.turned)
+    }
+
+    @Test fun formsThatOlderFilesDescribeThemselves() {
+        // The form is described once, with a place that can be moved, and used later.
+        val type = "<v:shapetype id=\"mine\" coordsize=\"200,100\" adj=\"50\" path=\"m,l@0,,200,100,,100xe\"><v:formulas><v:f eqn=\"sum #0 10 0\"/></v:formulas></v:shapetype>"
+        fun shape(more: String) = old("$type<v:shape type=\"#mine\" style=\"width:20pt;height:10pt\" $more/>").single()
+        val plain = shape("").shapes.single() as SlideShape.Figure
+        assertFalse(plain.look.geometry.isRectangle)
+        assertEquals("black lines around white unless something else is said", 0xFFFFFFFFL to 0xFF000000L, (plain.look.fill as Fill.Solid).color to plain.look.stroke!!.color)
+        fun points(s: SlideShape) = s.let { it as SlideShape.Figure }.look.geometry.outline(200.0, 100.0).paths.single().points.map { Math.round(it) }
+        assertTrue("sixty of two hundred", 60 in points(plain))
+        assertTrue("moved", 90 in points(shape("adj=\"80\"").shapes.single()))
+        assertNull("stands in the line", shape("").place)
+        assertTrue("without a form of its own it is a box", (old("<v:shape type=\"#other\" style=\"width:20pt;height:10pt\"/>").single().shapes.single() as SlideShape.Figure).look.geometry.isRectangle)
+        assertTrue("one that is hidden is not there", old("<v:rect style=\"width:20pt;height:10pt;visibility:hidden\"/>").isEmpty())
+    }
+
+    @Test fun groupsLinesAndPicturesOfOlderFiles() {
+        val shapes = old(
+            "<v:group style=\"width:100pt;height:50pt\" coordorigin=\"1000,500\" coordsize=\"2000,1000\">" +
+                "<v:oval style=\"position:absolute;left:2000;top:500;width:1000;height:500\" filled=\"f\"/>" +
+                "<v:line from=\"3000,1500\" to=\"1000,500\" strokecolor=\"blue\"><v:stroke endarrow=\"block\"/></v:line>" +
+                "<v:shape type=\"#_x0000_t75\" style=\"position:absolute;left:1000;top:1000;width:500;height:500;rotation:90\"><v:imagedata r:id=\"img\" cropleft=\".25\" gain=\"19661f\" blacklevel=\"22938f\"/></v:shape></v:group>",
+        ).single().shapes
+        fun box(s: SlideShape) = s.frame.let { listOf(it.x, it.y, it.width, it.height).map { v -> v / 12700 } }
+        assertEquals(listOf(50L, 0L, 50L, 25L), box(shapes[0]))
+        assertNull((shapes[0] as SlideShape.Figure).look.fill)
+        assertEquals(listOf(0L, 0L, 100L, 50L), box(shapes[1]))
+        assertTrue("it runs from the lower right to the upper left", shapes[1].frame.flipH && shapes[1].frame.flipV)
+        assertNotNull((shapes[1] as SlideShape.Figure).look.stroke!!.end)
+        val picture = shapes[2] as SlideShape.Picture
+        assertEquals(listOf(0L, 25L, 25L, 25L), box(picture))
+        assertEquals(90f to 0.25f, picture.frame.turned to picture.cut.left)
+        assertEquals("washed out", 0.7f to -0.7f, picture.changes.let { (it.brightness * 100).roundToInt() / 100f to (it.contrast * 100).roundToInt() / 100f })
+        // A picture that is nothing more is read as one, also the one that stands for something from another program.
+        val alone = pictures(items("<w:p>${run("<w:object><v:shape type=\"#_x0000_t75\" style=\"width:30pt;height:20pt\"><v:imagedata r:id=\"img\"/></v:shape><o:OLEObject Type=\"Embed\"/></w:object>")}</w:p>")).single()
+        assertTrue(alone.bytes!!.contentEquals(png) && alone.shapes.isEmpty() && alone.widthPt == 30f)
+    }
+
+    @Test fun wordArtAndRulesOfOlderFiles() {
+        val art = old("<v:shape type=\"#_x0000_t136\" style=\"width:100pt;height:20pt\" fillcolor=\"red\"><v:textpath style=\"font-family:&quot;Impact&quot;;font-size:12pt;font-weight:bold\" string=\"Big sale\"/></v:shape>").single().shapes.single() as SlideShape.TextBox
+        assertEquals("Big sale", art.text)
+        assertNotNull(art.place.warp)
+        art.paragraphs.single().runs.first().let { assertEquals(Triple("Impact", true, 0xFFFF0000L), Triple(it.font, it.bold, it.color ?: (it.fill as? Fill.Solid)?.color)) }
+        val rule = old("<v:rect style=\"width:0;height:1.5pt\" o:hralign=\"center\" o:hrstd=\"t\" o:hr=\"t\" fillcolor=\"#a0a0a0\" stroked=\"f\"/>").single()
+        assertEquals("as wide as the text", 1f to 1.5f, rule.across to rule.heightPt)
+        assertEquals(0.5f, old("<v:rect style=\"width:200pt;height:1pt\" o:hrpct=\"500\" o:hr=\"t\"/>").single().across)
+    }
+
+    @Test fun lettersWithEffects() {
+        fun run(effects: String) = paras(items("<w:p><w:r xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"><w:rPr><w:color w:val=\"112233\"/>$effects</w:rPr><w:t>x\ny</w:t></w:r></w:p>")).single().runs.single()
+        assertEquals("a new line in the file is only a space", "x y", run("").text)
+        assertEquals(0xFF112233L, run("").look.color)
+        // Here it is counted how much one sees through, not how much is seen.
+        assertEquals(0x40FF0000L, run("<w14:textFill><w14:solidFill><w14:srgbClr w14:val=\"FF0000\"><w14:alpha w14:val=\"75000\"/></w14:srgbClr></w14:solidFill></w14:textFill>").look.color)
+        val hollow = run("<w14:textOutline w14:w=\"12700\"><w14:solidFill><w14:srgbClr w14:val=\"0000FF\"/></w14:solidFill></w14:textOutline><w14:textFill><w14:noFill/></w14:textFill>").look
+        assertEquals(Fill.None, hollow.fill)
+        assertEquals(1f to 0xFF0000FFL, hollow.outline!!.let { it.widthPt to it.color })
+        assertNull("letters are never left out", run("<w14:textFill><w14:noFill/></w14:textFill>").look.fill)
+        assertEquals(2f, run("<w14:shadow w14:blurRad=\"0\" w14:dist=\"25400\" w14:dir=\"0\"><w14:srgbClr w14:val=\"000000\"/></w14:shadow>").look.shadow!!.rightPt)
+    }
+
+    @Test fun textFollowsTheEdgeOfAPicture() {
+        fun place(xml: String) = pictures(items("<w:p>${run(xml)}</w:p>")).single().place!!
+        fun edge(vararg points: Pair<Int, Int>, name: String = "wrapTight") = "<wp:$name wrapText=\"right\"><wp:wrapPolygon>" + points.withIndex().joinToString("") { (i, p) -> "<wp:${if (i == 0) "start" else "lineTo"} x=\"${p.first}\" y=\"${p.second}\"/>" } + "</wp:wrapPolygon></wp:$name>"
+        val round = place(anchor(box("<w:p/>"), wrap = edge(0 to 0, 10800 to 21600, 21600 to 0, 0 to 0)))
+        assertEquals(listOf(0f to 0f, 0.5f to 1f, 1f to 0f, 0f to 0f), round.edge)
+        assertEquals(PicturePlace.Side.RIGHT, round.side)
+        assertNull("one that is just the box", place(anchor(box("<w:p/>"), wrap = edge(0 to 0, 0 to 21400, 21500 to 21400, 21500 to 0, 0 to 0))).edge)
+        // A shape that is turned takes the room it has then: 100 by 50 points become 50 by 100.
+        val turned = place(anchor(box("<w:p/>", xfrm = "rot=\"5400000\""), wrap = "<wp:wrapSquare wrapText=\"bothSides\"/>")).edge!!
+        assertEquals(listOf(25, 75, -50, 150), listOf(turned.minOf { it.first }, turned.maxOf { it.first }, turned.minOf { it.second }, turned.maxOf { it.second }).map { Math.round(it * 100) })
+        assertFalse(place(anchor(box("<w:p/>"), attrs = "layoutInCell=\"0\"")).inCell)
+    }
+
+    @Test fun bentTextAndPicturesInAGroup() {
+        val bent = pictures(items("<w:p>${run(anchor(box("<w:p>${text("Wave")}</w:p>").replace("anchor=\"ctr\" />", "><a:prstTxWarp prst=\"textWave1\"/></wps:bodyPr>")))}</w:p>")).single().shapes.single() as SlideShape.TextBox
+        assertEquals("Wave" to "textWave1", bent.text to bent.place.warp!!.name)
+        // One picture in a drawing that is larger than it stays where it is.
+        val group = "<wpg:wgp><wpg:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"1270000\" cy=\"635000\"/></a:xfrm></wpg:grpSpPr>" +
+            "<pic:pic xmlns:pic=\"p\"><pic:blipFill><a:blip r:embed=\"img\"/></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"127000\" y=\"127000\"/><a:ext cx=\"254000\" cy=\"254000\"/></a:xfrm></pic:spPr></pic:pic></wpg:wgp>"
+        val p = pictures(items("<w:p>${run(anchor(group))}</w:p>")).single()
+        assertEquals(127000L to 254000L, p.shapes.single().frame.let { it.x to it.width })
     }
 }

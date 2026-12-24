@@ -88,6 +88,9 @@ internal class ArtProps private constructor(private val own: Map<Int, Int>, priv
         private val KINDS = setOf(0xF00B, 0xF121, 0xF122)
         private val LISTS = setOf(0x0145, 0x0146, 0x0151, 0x0152, 0x0155, 0x0156, 0x0157, 0x0197, 0x01CF, 0x0383)
 
+        /** Properties by their numbers. Each one of [more] needs one in [own] as well. */
+        fun of(own: Map<Int, Int>, more: Map<Int, ByteArray>) = ArtProps(own, more, null)
+
         /** The properties that stand among the [records] of a shape. */
         fun of(records: List<Rec>): ArtProps {
             val own = HashMap<Int, Int>()

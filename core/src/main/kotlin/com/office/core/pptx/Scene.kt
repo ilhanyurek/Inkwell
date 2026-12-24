@@ -185,7 +185,16 @@ internal class Scene(
             ?.let { if (it.path("spPr", "effectLst") != null) looks.shadow(it.child("spPr")) else looks.styleShadow(it.child("style")) }
         val look = ShapeLook(geometry, fill.takeIf { it != Fill.None && (it as? Fill.Solid)?.color?.ushr(24) != 0L }, stroke?.stroke(), shadow)
         val written = el.path("txbx", "txbxContent")?.let { words?.invoke(it) }?.takeIf(::seen)
-        if (written != null) { out += SlideShape.Words(frame, look, place(bodyPr, frame), written, palette.inside(el.path("style", "fontRef"))); return }
+        if (written != null) {
+            val place = place(bodyPr, frame)
+            val ink = palette.inside(el.path("style", "fontRef"))
+            // Letters that are bent into a form are drawn as those of a slide are.
+            if (place.warp != null && written.all { it is LayoutItem.Para }) {
+                val bent = written.filterIsInstance<LayoutItem.Para>().map { p -> SlideParagraph(p.runs.map { it.slide(ink) }, alignment = p.alignment, look = p.look) }
+                out += SlideShape.TextBox(frame, bent, look, place = place)
+            } else out += SlideShape.Words(frame, look, place, written, ink)
+            return
+        }
         // Where there is nothing but text it is the text that throws the shadow.
         if (shadow != null && look.fill == null) paragraphs = paragraphs.map { p -> p.copy(runs = p.runs.map { if (it.shadow == null) it.copy(shadow = shadow) else it }) }
 

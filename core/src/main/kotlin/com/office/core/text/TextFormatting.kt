@@ -130,6 +130,8 @@ data class ParaLook(
     val onGrid: Boolean = true,
     /** The distance of these rows, in points; 0 where there are none. */
     val gridPt: Float = 0f,
+    /** Lines that end with a line break are as wide as the others when the text is justified. */
+    val fullBreaks: Boolean = false,
 )
 
 /** The marker of a list paragraph, e.g. "2.1" or "•", and its nesting level. */

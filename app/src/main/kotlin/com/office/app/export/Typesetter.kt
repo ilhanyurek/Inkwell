@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -64,25 +65,25 @@ internal abstract class Typesetter(
     fun placed(p: LayoutItem.Picture, setup: PageSetup, x: Float, width: Float, y: Float): RectF {
         val place = p.place!!
         val left = when (place.xFrom) {
-            PicturePlace.From.PAGE -> along(0f, setup.width, p.shownWidth, place.x, place.xAlign)
-            PicturePlace.From.MARGIN -> along(setup.left, setup.width - setup.left - setup.right, p.shownWidth, place.x, place.xAlign)
-            PicturePlace.From.BEFORE -> along(0f, setup.left, p.shownWidth, place.x, place.xAlign)
-            PicturePlace.From.AFTER -> along(setup.width - setup.right, setup.right, p.shownWidth, place.x, place.xAlign)
-            PicturePlace.From.TEXT -> along(x, width, p.shownWidth, place.x, place.xAlign)
+            PicturePlace.From.PAGE -> along(0f, setup.width, p.shownWidth, place.x, place.xAlign, place.xPart)
+            PicturePlace.From.MARGIN -> along(setup.left, setup.width - setup.left - setup.right, p.shownWidth, place.x, place.xAlign, place.xPart)
+            PicturePlace.From.BEFORE -> along(0f, setup.left, p.shownWidth, place.x, place.xAlign, place.xPart)
+            PicturePlace.From.AFTER -> along(setup.width - setup.right, setup.right, p.shownWidth, place.x, place.xAlign, place.xPart)
+            PicturePlace.From.TEXT -> along(x, width, p.shownWidth, place.x, place.xAlign, place.xPart)
         }
         val top = when (place.yFrom) {
-            PicturePlace.From.PAGE -> along(0f, setup.height, p.shownHeight, place.y, place.yAlign)
-            PicturePlace.From.MARGIN -> along(setup.top, setup.height - setup.top - setup.bottom, p.shownHeight, place.y, place.yAlign)
-            PicturePlace.From.BEFORE -> along(0f, setup.top, p.shownHeight, place.y, place.yAlign)
-            PicturePlace.From.AFTER -> along(setup.height - setup.bottom, setup.bottom, p.shownHeight, place.y, place.yAlign)
+            PicturePlace.From.PAGE -> along(0f, setup.height, p.shownHeight, place.y, place.yAlign, place.yPart)
+            PicturePlace.From.MARGIN -> along(setup.top, setup.height - setup.top - setup.bottom, p.shownHeight, place.y, place.yAlign, place.yPart)
+            PicturePlace.From.BEFORE -> along(0f, setup.top, p.shownHeight, place.y, place.yAlign, place.yPart)
+            PicturePlace.From.AFTER -> along(setup.height - setup.bottom, setup.bottom, p.shownHeight, place.y, place.yAlign, place.yPart)
             // What belongs to a line of the text is not moved off the paper.
             PicturePlace.From.TEXT -> (y + if (place.yAlign == null) place.y else 0f).let { if (it + p.shownHeight > setup.height) max(min(it, 0f), setup.height - p.shownHeight) else it }
         }
         return RectF(left, top, left + p.shownWidth, top + p.shownHeight)
     }
 
-    private fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?) = when (align) {
-        null -> from + offset
+    private fun along(from: Float, size: Float, own: Float, offset: Float, align: Alignment?, part: Float? = null) = when (align) {
+        null -> from + offset + (part ?: 0f) * size
         Alignment.CENTER -> from + (size - own) / 2
         Alignment.END -> from + size - own
         else -> from
@@ -90,30 +91,87 @@ internal abstract class Typesetter(
 
     /** Things at places of their own that the text goes around. */
     inner class Obstacles {
-        private inner class One(val box: RectF, val lines: Boolean) {
+        private inner class One(val box: RectF, val lines: Boolean, private val side: PicturePlace.Side, /** The points of its edge, where that is no box, and the room beside it. */ private val edge: List<PointF>? = null, private val gap: Edge? = null) {
+            private fun between(y: Float, height: Float) = box.bottom > y + 0.5f && box.top < y + height - 0.5f
+
+            /** How far it reaches to the left and the right beside something [height] high at [y]; null when it is not there. */
+            fun reach(y: Float, height: Float): Pair<Float, Float>? {
+                if (!between(y, height)) return null
+                val all = edge ?: return box.left to box.right
+                val top = y - gap!!.bottom
+                val bottom = y + height + gap.top
+                var (l, r) = Float.MAX_VALUE to -Float.MAX_VALUE
+                fun see(x: Float) { l = min(l, x); r = max(r, x) }
+                for ((i, a) in all.withIndex()) {
+                    val b = all[(i + 1) % all.size]
+                    if (a.y in top..bottom) see(a.x)
+                    for (at in floatArrayOf(top, bottom)) if (at > min(a.y, b.y) && at < max(a.y, b.y)) see(a.x + (b.x - a.x) * (at - a.y) / (b.y - a.y))
+                }
+                return if (l > r) null else l - gap.left to r + gap.right
+            }
+
             fun touches(x: Float, right: Float) = box.right > x + 0.5f && box.left < right - 0.5f
 
-            /** No line can stand beside it. */
-            fun closes(x: Float, right: Float) = touches(x, right) && (lines || max(box.left - x, right - box.right) < BESIDE)
+            /** What the text has to leave free when it only goes along one side. */
+            fun closed(at: Pair<Float, Float>, x: Float, right: Float): Pair<Float, Float> = when (side) {
+                PicturePlace.Side.BOTH -> at
+                PicturePlace.Side.LEFT -> at.first to right
+                PicturePlace.Side.RIGHT -> x to at.second
+                PicturePlace.Side.LARGEST -> if (at.first - x >= right - at.second) at.first to right else x to at.second
+            }
+
+            /** The first place below [y] where it may no longer be in the way. */
+            fun below(y: Float) = if (edge == null) box.bottom else min(y + STEP, box.bottom)
+
+            /** The places from [y] on where it may get in the way. */
+            fun tops(y: Float): List<Float> {
+                if (box.bottom <= y + 0.5f) return emptyList()
+                if (edge == null) return if (box.top >= y - 0.5f) listOf(box.top) else emptyList()
+                val from = max(y, box.top)
+                return List(((box.bottom - from) / STEP).toInt() + 1) { from + it * STEP }
+            }
         }
+
+        private inner class Edge(val left: Float, val top: Float, val right: Float, val bottom: Float)
 
         private val all = ArrayList<One>()
         val none: Boolean get() = all.isEmpty()
 
         /** Something that stands at [r] with the room that its [place] leaves around it. */
         fun add(r: RectF, place: PicturePlace) {
-            if (place.wrap != PicturePlace.Wrap.NONE) all += One(RectF(r.left - place.left, r.top - place.top, r.right + place.right, r.bottom + place.bottom), place.wrap == PicturePlace.Wrap.LINES)
+            if (place.wrap == PicturePlace.Wrap.NONE) return
+            val edge = place.edge?.map { (x, y) -> PointF(r.left + x * r.width(), r.top + y * r.height()) }
+            val seen = if (edge == null) r else RectF(edge.minOf { it.x }, edge.minOf { it.y }, edge.maxOf { it.x }, edge.maxOf { it.y })
+            val room = RectF(seen.left - place.left, seen.top - place.top, seen.right + place.right, seen.bottom + place.bottom)
+            all += One(room, place.wrap == PicturePlace.Wrap.LINES, place.side, edge, edge?.let { Edge(place.left, place.top, place.right, place.bottom) })
+        }
+
+        /** Where something [height] high has room at [y] between [x] and [right], from one side to the other. */
+        private fun rooms(x: Float, right: Float, y: Float, height: Float): List<Pair<Float, Float>> {
+            val here = all.mapNotNull { o -> o.reach(y, height)?.takeIf { (l, r) -> r > x + 0.5f && l < right - 0.5f }?.let { o to it } }
+            if (here.isEmpty()) return listOf(x to right)
+            if (here.any { it.first.lines }) return emptyList()
+            val out = ArrayList<Pair<Float, Float>>()
+            var from = x
+            for ((l, r) in here.map { (o, at) -> o.closed(at, x, right) }.sortedBy { it.first } + (right to right)) {
+                if (l - from >= BESIDE) out += from to l
+                from = max(from, r)
+            }
+            return out
         }
 
         /** The first place from [y] on where something [height] high has room between [x] and [right]. */
         fun clear(x: Float, right: Float, y: Float, height: Float): Float {
             var at = y
-            for (i in 0..all.size) at = all.filter { it.closes(x, right) && it.box.bottom > at + 0.5f && it.box.top < at + height - 0.5f }.maxOfOrNull { it.box.bottom } ?: break
+            for (i in 0..5000) {
+                if (rooms(x, right, at, height).isNotEmpty()) return at
+                at = all.filter { it.touches(x, right) && it.reach(at, height) != null }.minOfOrNull { it.below(at) }?.takeIf { it > at } ?: return at
+            }
             return at
         }
 
         /** Where the next thing below [y] begins that no line can stand beside. */
-        fun next(x: Float, right: Float, y: Float): Float = all.filter { it.closes(x, right) && it.box.top >= y - 0.5f && it.box.bottom > y + 0.5f }.minOfOrNull { it.box.top } ?: Float.MAX_VALUE
+        fun next(x: Float, right: Float, y: Float): Float = all.filter { it.touches(x, right) }.flatMap { it.tops(y) }.sorted().firstOrNull { rooms(x, right, it, STEP).isEmpty() } ?: Float.MAX_VALUE
 
         /** The same as [clear] for a table, which stands beside nothing. */
         fun clearTable(x: Float, right: Float, y: Float): Float {
@@ -123,28 +181,30 @@ internal abstract class Typesetter(
         }
 
         /** A paragraph that begins at [y] with its lines made shorter where something stands beside them. */
-        fun beside(p: LayoutItem.Para, block: TextBlock, x: Float, width: Float, y: Float, make: (FloatArray, FloatArray) -> TextBlock): TextBlock {
+        fun beside(p: LayoutItem.Para, block: TextBlock, x: Float, width: Float, y: Float, make: (Beside) -> TextBlock): TextBlock {
             val right = x + width
-            val here = all.filter { it.touches(x, right) && !it.closes(x, right) && it.box.bottom > y }
+            val here = all.filter { it.touches(x, right) && it.box.bottom > y }
             if (here.isEmpty() || p.text.isEmpty() && p.runs.isEmpty()) return block
             val h = block.height / block.lines
             val end = here.maxOf { it.box.bottom }
             val before = ArrayList<Float>()
             val behind = ArrayList<Float>()
+            val joined = ArrayList<Boolean>()
             var at = y
             while (at < end && before.size < 400) {
                 at = clear(x, right, at, h)
-                val now = here.filter { it.box.bottom > at + 0.5f && it.box.top < at + h - 0.5f }
-                val (left, other) = now.partition { it.box.left - x < right - it.box.right }
-                before += (left.maxOfOrNull { it.box.right - x } ?: 0f)
-                behind += (other.maxOfOrNull { right - it.box.left } ?: 0f)
+                val rooms = rooms(x, right, at, h).ifEmpty { listOf(x to right) }
+                for ((i, r) in (if (p.look.rtl) rooms.reversed() else rooms).withIndex()) { before += r.first - x; behind += right - r.second; joined += i > 0 }
                 at += h
             }
             if (before.all { it <= 0f } && behind.all { it <= 0f }) return block
             // Those below have all of the width again.
-            return make((before + 0f).toFloatArray(), (behind + 0f).toFloatArray())
+            return make(Beside((before + 0f).toFloatArray(), (behind + 0f).toFloatArray(), joined.toBooleanArray()))
         }
     }
+
+    /** Room to leave at the sides of the single lines of a paragraph, and which of them stand next to the line in front, with something between them. */
+    class Beside(val left: FloatArray, val right: FloatArray, val joined: BooleanArray)
 
     /** [p] with the size it has on a page of this kind. */
     private fun sized(p: LayoutItem.Picture, setup: PageSetup): LayoutItem.Picture {
@@ -214,8 +274,8 @@ internal abstract class Typesetter(
                     is LayoutItem.Para -> {
                         y += gap
                         if (waiting.isNotEmpty()) place(y - min(gap, item.look.spaceBefore))
-                        fun block(left: FloatArray?, right: FloatArray?) = TextBlock(item, width, inkOn(item.look.fill, ink), numbers, left, right)
-                        var t = block(null, null)
+                        fun block(beside: Beside?) = TextBlock(item, width, inkOn(item.look.fill, ink), numbers, beside)
+                        var t = block(null)
                         if (around.none) { pieces += Piece(y, t.height, t, null, item); y += t.height }
                         else {
                             t = around.beside(item, t, 0f, width, y, ::block)
@@ -247,7 +307,7 @@ internal abstract class Typesetter(
             }
             place(y)
             // What stands in a cell or a box is part of it.
-            height = if (page != null) y else max(y, floats.filter { it.picture.place?.wrap != PicturePlace.Wrap.NONE }.maxOfOrNull { it.box.bottom } ?: 0f)
+            height = if (page != null) y else max(y, floats.filter { it.picture.place!!.let { p -> p.wrap != PicturePlace.Wrap.NONE && p.inCell } }.maxOfOrNull { it.box.bottom } ?: 0f)
         }
 
         /** The place of a picture in a cell or a box, which stands for the page. */
@@ -353,7 +413,9 @@ internal abstract class Typesetter(
             for (b in boxes) if (b.c.rowSpan > 1) {
                 val end = min(b.row + b.c.rowSpan, heights.size)
                 val missing = b.need - (b.row until end).sumOf { heights[it].toDouble() }.toFloat()
-                if (missing > 0f) heights[end - 1] += missing
+                // Rows whose height is fixed stay as they are.
+                val last = (end - 1 downTo b.row).firstOrNull { !t.rows[it].exact || t.rows[it].heightPt == null }
+                if (missing > 0f && last != null) heights[last] += missing
             }
             ys = FloatArray(heights.size + 1).also { for (i in heights.indices) it[i + 1] = it[i] + heights[i] }
             // Text that lies on its side has lines as long as its cell is high.
@@ -440,8 +502,7 @@ internal abstract class Typesetter(
 
     inner class TextBlock(
         p: LayoutItem.Para, width: Float, ink: Int, numbers: (PageField) -> String,
-        /** Room to leave at the sides of the single lines. */
-        besideLeft: FloatArray? = null, besideRight: FloatArray? = null,
+        beside: Beside? = null,
     ) {
         private val layout: StaticLayout
         private val left: Float
@@ -450,9 +511,13 @@ internal abstract class Typesetter(
         private val outlined = p.runs.any { it.look.outline != null }
         private val noteAt = ArrayList<Pair<Int, Int>>()
         val lines: Int get() = layout.lineCount
-        val height: Float get() = layout.height / SCALE
+        val height: Float get() = bottom(lines - 1)
 
-        fun bottom(line: Int): Float = if (line < 0) 0f else layout.getLineBottom(line) / SCALE
+        /** Where the bottom of every line is and how far it is moved from its place in the layout, when several of them stand side by side. */
+        private val bottoms: IntArray?
+        private val moved: IntArray?
+
+        fun bottom(line: Int): Float = if (line < 0) 0f else (bottoms?.get(line) ?: layout.getLineBottom(line)) / SCALE
 
         /** How far the longest line reaches, with the indents at both sides. */
         val widest: Float get() = (0 until lines).maxOf { layout.getLineMax(it) } / SCALE + aside
@@ -487,8 +552,9 @@ internal abstract class Typesetter(
                 val size = r.look.sizePt ?: DEFAULT_SIZE
                 val shown = r.picture
                 if (shown != null) {
-                    val fit = min(1f, (width - rest - look.indentRight).coerceAtLeast(20f) / shown.shownWidth)
-                    val tall = shown.shownHeight * fit
+                    val room = (width - rest - look.indentRight).coerceAtLeast(20f)
+                    val fit = if (shown.across > 0f) room * min(1f, shown.across) / shown.shownWidth else min(1f, room / shown.shownWidth)
+                    val tall = shown.shownHeight * if (shown.across > 0f) 1f else fit
                     val bullet = '\t' in text
                     // A picture in place of a bullet is next to the middle of the letters.
                     val drop = if (bullet) ((tall - (p.runs.firstOrNull()?.look?.sizePt ?: size) * 0.72f) / 2).coerceAtLeast(0f) else 0f
@@ -537,7 +603,7 @@ internal abstract class Typesetter(
             val needed = if (stops > width - look.indentRight) first + Layout.getDesiredWidth(sb, paint) / SCALE + 1f else 0f
             val beyond = needed > 0f && needed <= max(stops, width) + 72f
             val wide = ((if (beyond) max(needed, width - look.indentRight) else width - look.indentRight) - edge).coerceAtLeast(8f)
-            val builder = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, (wide * SCALE).toInt())
+            fun lay() = StaticLayout.Builder.obtain(sb, 0, sb.length, paint, (wide * SCALE).toInt())
                 .setIncludePad(false)
                 .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
                 .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
@@ -549,12 +615,49 @@ internal abstract class Typesetter(
                         else -> Layout.Alignment.ALIGN_NORMAL
                     },
                 )
-            if (p.alignment == Alignment.JUSTIFY) builder.setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
-            if (besideLeft != null && besideRight != null) {
-                builder.setIndents(IntArray(besideLeft.size) { (besideLeft[it] * SCALE).toInt() }, IntArray(besideRight.size) { (besideRight[it] * SCALE).toInt() })
-            }
-            layout = builder.build()
+                .apply {
+                    if (p.alignment == Alignment.JUSTIFY) setJustificationMode(Layout.JUSTIFICATION_MODE_INTER_WORD)
+                    if (beside != null) setIndents(IntArray(beside.left.size) { (beside.left[it] * SCALE).toInt() }, IntArray(beside.right.size) { (beside.right[it] * SCALE).toInt() })
+                }.build()
+            layout = lay().let { if (p.alignment == Alignment.JUSTIFY && look.fullBreaks && widened(sb, it, wide, beside)) lay() else it }
+            if (beside != null && beside.joined.any { it }) {
+                val ends = IntArray(lines)
+                val moves = IntArray(lines)
+                var top = 0
+                var i = 0
+                while (i < lines) {
+                    var to = i + 1
+                    while (to < lines && beside.joined.getOrElse(to) { false }) to++
+                    // They stand on the same line.
+                    val up = (i until to).maxOf { layout.getLineBaseline(it) - layout.getLineTop(it) }
+                    val down = (i until to).maxOf { layout.getLineBottom(it) - layout.getLineBaseline(it) }
+                    for (k in i until to) { moves[k] = top + up - layout.getLineBaseline(k); ends[k] = top + up + down }
+                    top += up + down
+                    i = to
+                }
+                bottoms = ends
+                moved = moves
+            } else { bottoms = null; moved = null }
             least = if (look.keepLines || lines <= (if (look.widowControl) 3 else 1)) height else bottom(if (look.widowControl) 1 else 0)
+        }
+
+        /** Makes the spaces wider in lines that end with a line break, which Android does not justify. True when there are any. */
+        private fun widened(sb: SpannableStringBuilder, made: StaticLayout, wide: Float, beside: Beside?): Boolean {
+            var any = false
+            for (i in 0 until made.lineCount - 1) {
+                val from = made.getLineStart(i)
+                val end = made.getLineEnd(i)
+                if (end - from < 2 || sb[end - 1] != '\n' || sb.indexOf(TAB, from).let { it in from until end }) continue
+                val text = sb.substring(from, end - 1)
+                val inner = text.length - text.trimStart().length until text.trimEnd().length
+                val spaces = inner.filter { text[it] == ' ' }
+                val room = wide * SCALE - (beside?.let { b -> (b.left.getOrElse(i) { 0f } + b.right.getOrElse(i) { 0f }) * SCALE } ?: 0f) - made.getLineMax(i) - 1f
+                if (spaces.isEmpty() || room <= spaces.size) continue
+                val more = room / spaces.size
+                for (at in spaces) sb.setSpan(WideSpace(more), from + at, from + at + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                any = true
+            }
+            return any
         }
 
         /** Gives every tab between [from] and [to] the width that takes it to its stop. */
@@ -612,6 +715,13 @@ internal abstract class Typesetter(
         }
 
         fun draw(c: Canvas, x: Float, y: Float, from: Int = 0, to: Int = lines) {
+            if (moved != null) {
+                val start = bottom(from - 1)
+                for (i in from until to) drawn(c, x, y - start + (layout.getLineTop(i) + moved[i]) / SCALE, i, i + 1)
+            } else drawn(c, x, y, from, to)
+        }
+
+        private fun drawn(c: Canvas, x: Float, y: Float, from: Int, to: Int) {
             c.save()
             c.translate(x + left, y)
             c.scale(1 / SCALE, 1 / SCALE)
@@ -678,6 +788,12 @@ internal abstract class Typesetter(
             fm.bottom = fm.descent
             fm.leading = 0
         }
+    }
+
+    /** A space with [more] room than its letter has. */
+    private class WideSpace(private val more: Float) : MetricAffectingSpan() {
+        override fun updateMeasureState(p: TextPaint) { p.letterSpacing += more / (p.textSize * p.textScaleX) }
+        override fun updateDrawState(p: TextPaint) = updateMeasureState(p)
     }
 
     /** What is painted right now: the text in plain colours, that with a [fill] of its own or the [lines] around letters. */
@@ -762,11 +878,11 @@ internal abstract class Typesetter(
 
     fun picture(c: Canvas, p: LayoutItem.Picture, x: Float, y: Float, w: Float, h: Float, scale: Float = 1f, numbers: (PageField) -> String = { "" }, ink: Int = INK) {
         if (p.shapes.isNotEmpty()) {
-            val k = if (p.widthPt > 0.1f) w / p.widthPt else if (p.heightPt > 0.1f) h / p.heightPt else scale
+            val k = if (p.across > 0f) 1f else if (p.widthPt > 0.1f) w / p.widthPt else if (p.heightPt > 0.1f) h / p.heightPt else scale
             c.save()
             c.translate(x, y)
             c.scale(k, k)
-            shapes(c, p.shapes, numbers, ink)
+            shapes(c, if (p.across > 0f) p.shapes.map { it.at(it.frame.copy(width = (w * EMU).toLong())) } else p.shapes, numbers, ink)
             c.restore()
             return
         }
@@ -888,6 +1004,9 @@ internal abstract class Typesetter(
 
         /** With less room next to a picture than this the text goes on below it. */
         private const val BESIDE = 72f
+
+        /** How closely the edge of a picture is followed. */
+        private const val STEP = 2f
 
         /** Stands for a tab: Android would move a real one to stops of its own. A line may end behind it. */
         const val TAB = '\u2001'

@@ -270,7 +270,8 @@ internal class SlidePaints(private val pictures: SlidePictures, private val dots
         p.blackBelow?.let { at -> val k = 200f; m.postConcat(ColorMatrix(floatArrayOf(k, 0f, 0f, 0f, -k * 255 * at, 0f, k, 0f, 0f, -k * 255 * at, 0f, 0f, k, 0f, -k * 255 * at, 0f, 0f, 0f, 1f, 0f))) }
         if (p.brightness != 0f || p.contrast != 0f) {
             val k = if (p.contrast >= 0f) 1 / (1 - min(p.contrast, 0.99f)) else 1 + p.contrast
-            val plus = (0.5f - 0.5f * k + p.brightness) * 255
+            // One half of the brightness is added before the contrast changes, the other half afterwards.
+            val plus = (0.5f - 0.5f * k + p.brightness * (1 + min(k, 1f)) / 2) * 255
             m.postConcat(ColorMatrix(floatArrayOf(k, 0f, 0f, 0f, plus, 0f, k, 0f, 0f, plus, 0f, 0f, k, 0f, plus, 0f, 0f, 0f, 1f, 0f)))
         }
         colorFilter = ColorMatrixColorFilter(m)

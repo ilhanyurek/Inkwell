@@ -309,7 +309,7 @@ internal class DocumentPages(
             if (!atTop && space + block.least > room) { next(); space = 0f }
             var from0 = y
             y += space
-            fun around(at: Float) = page.around.beside(p, made, x, columnWidth, at) { left, right -> TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, left, right) }
+            fun around(at: Float) = page.around.beside(p, made, x, columnWidth, at) { TextBlock(p, columnWidth, inkOn(p.look.fill, ink), numbers, it) }
             if (!page.around.none) block = around(y)
             var line = 0
             while (true) {

@@ -26,6 +26,13 @@ fun SlideParagraph.item(): LayoutItem.Para = LayoutItem.Para(
     numbering = numbering, number = number, startsList = startsList,
 )
 
+fun LayoutRun.slide(ink: Long?): SlideRun = look.let { l ->
+    SlideRun(
+        if (l.caps) text.uppercase() else text, l.bold, l.italic, l.underline, l.sizePt, l.color ?: ink, l.font, l.strike, l.vertical, l.highlight, l.smallCaps,
+        spacingPt = l.spacingPt, shadow = l.shadow, fill = l.fill, outline = l.outline,
+    )
+}
+
 fun SlideRun.look() = RunLook(
     font = font ?: "Calibri", sizePt = sizePt ?: 18f, color = color, highlight = highlight, bold = bold, italic = italic, underline = underline, strike = strike, vertical = vertical, smallCaps = smallCaps,
     spacingPt = spacingPt, shadow = shadow, fill = fill, outline = outline,

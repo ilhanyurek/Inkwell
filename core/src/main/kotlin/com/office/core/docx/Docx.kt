@@ -245,7 +245,7 @@ object DocxReader {
         val sb = StringBuilder()
         fun walk(e: XmlElement) {
             when (e.localName) {
-                "t" -> sb.append(e.text())
+                "t" -> sb.append(words(e))
                 "tab", "ptab" -> if (e.children.isEmpty()) sb.append('\t')
                 "br", "cr" -> sb.append(' ')
                 "instrText", "delText", "delInstrText", "rPr", "pPr", "del", "moveFrom", "Fallback" -> {}
@@ -317,11 +317,14 @@ object DocxReader {
 
     private fun isEditableRun(r: XmlElement): Boolean = r.elements.all(::isText)
 
+    /** What a piece of text says. It may be written on several lines in the file, which is not seen in Word. */
+    internal fun words(t: XmlElement): String = t.text().replace('\n', ' ').replace("\r", "")
+
     private fun readRun(r: XmlElement): TextRun? {
         val sb = StringBuilder()
         for (c in r.elements) {
             when (c.localName) {
-                "t" -> sb.append(c.text())
+                "t" -> sb.append(words(c))
                 "tab", "ptab" -> sb.append('\t')
                 "br", "cr" -> sb.append('\n')
                 "noBreakHyphen" -> sb.append('‑')

@@ -567,6 +567,7 @@ internal class DocConverter(bytes: ByteArray) {
         if (endnotes.isNotEmpty()) x.append("<w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>")
         // Room above and below paragraphs adds up unless the document says that it does as web pages do.
         x.append("<w:compat>")
+        if (!on(9, 0x20)) x.append("<w:doNotExpandShiftReturn/>")
         if (size < 516 || on(512, 4)) x.append("<w:doNotUseHTMLParagraphAutoSpacing/>")
         x.append("</w:compat>")
     }

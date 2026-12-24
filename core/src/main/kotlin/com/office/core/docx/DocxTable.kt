@@ -62,7 +62,7 @@ object DocxTable {
         val sb = StringBuilder()
         fun walk(e: XmlElement) {
             when (e.localName) {
-                "t" -> sb.append(e.text())
+                "t" -> sb.append(DocxReader.words(e))
                 "tab", "ptab" -> sb.append('\t')
                 "br", "cr" -> if (e.attr("type").let { it == null || it == "textWrapping" }) sb.append('\n')
                 "noBreakHyphen" -> sb.append('\u2011')

@@ -211,6 +211,43 @@ class DocumentPagesTest {
         assertTrue("text only below it", !below.has(60, 100, red.toInt()) && below.has(60, 120, red.toInt()))
     }
 
+    @Test fun textGoesAlongBothSides() {
+        val place = PicturePlace(PicturePlace.From.PAGE, 180f, null, PicturePlace.From.TEXT, 0f, null, PicturePlace.Wrap.SIDES, false, left = 0f, right = 0f)
+        val wide = PageSetup(440f, 400f, 50f, 50f, 50f, 50f)
+        val words = para("word ".repeat(70).trim(), ParaLook(lineExactPt = 20f))
+        fun drawn(p: PicturePlace) = pages(listOf(picture(p), words), wide).single()
+        fun written(s: Sheet, from: Int, to: Int, y: Int = 50) = (y until y + 20).any { r -> (from until to).any { s.has(it, r, Color.BLACK) } }
+        val both = drawn(place)
+        assertTrue("text on both sides of the first line", written(both, 50, 178) && written(both, 262, 390))
+        assertTrue("nothing over the picture", !written(both, 181, 259) && both.has(220, 80, green.toInt()))
+        val lines = { s: Sheet -> s.rows(50, 170).last() }
+        assertTrue("less room, more lines", lines(both) < lines(drawn(place.copy(side = PicturePlace.Side.RIGHT))))
+        drawn(place.copy(side = PicturePlace.Side.LEFT)).let { assertTrue(written(it, 50, 178) && !written(it, 262, 390)) }
+        drawn(place.copy(side = PicturePlace.Side.LARGEST, x = 170f)).let { assertTrue(!written(it, 50, 168) && written(it, 252, 390)) }
+        // A triangle that stands on its tip leaves more room further down.
+        val tip = pages(listOf(box(place.copy(x = 50f, edge = listOf(0f to 0f, 1f to 0f, 0f to 1f)), 80f, 60f, null), words), wide).single()
+        val starts = (0..2).map { l -> tip.columns(52 + 20 * l, 68 + 20 * l).first() }
+        for ((l, x) in listOf(130, 103, 77).withIndex()) assertTrue("$starts", starts[l] in x - 1..x + 2)
+    }
+
+    @Test fun linesWithABreakAreJustified() {
+        fun ends(full: Boolean) = pages(listOf(para("one two three\u2028four five", ParaLook(lineExactPt = 20f, fullBreaks = full), alignment = Alignment.JUSTIFY))).single().let { s -> (0..1).map { s.columns(50 + 20 * it, 70 + 20 * it).last() } }
+        val plain = ends(false)
+        val full = ends(true)
+        assertTrue("$plain $full", plain[0] < 150 && full[0] in 244..250)
+        assertEquals("not the last one", plain[1], full[1])
+    }
+
+    @Test fun rowsOfAFixedHeightDoNotGrow() {
+        fun row(first: LayoutCell, h: Float, exact: Boolean) = LayoutRow(h, exact, listOf(first, cell(1, blue)))
+        val tall = cell(0, null, 2, lines(8, ParaLook(lineExactPt = 10f)))
+        fun height(lastFixed: Boolean) = pages(listOf(LayoutItem.Table(TableLayout(listOf(100f, 100f), listOf(row(tall, 20f, false), row(cell(0, null, 0), 20f, lastFixed)), Alignment.START, 0f))))
+            .single().let { s -> (0 until 400).count { s.has(200, it, blue.toInt()) } }
+        assertTrue("the row above grows", height(true) in 74..84)
+        val fixed = pages(listOf(LayoutItem.Table(TableLayout(listOf(100f, 100f), listOf(row(tall, 20f, true), row(cell(0, null, 0), 20f, true)), Alignment.START, 0f)))).single()
+        assertTrue("both are fixed", (0 until 400).count { fixed.has(200, it, blue.toInt()) } in 34..40)
+    }
+
     private fun box(place: PicturePlace?, w: Float, h: Float, fill: Long?, vararg items: LayoutItem, room: TextPlace = TextPlace(5f, 5f, 5f, 5f)) = LayoutItem.Picture(
         null, w, h, Alignment.START, place = place,
         shapes = listOf(SlideShape.Words(Frame(0, 0, (w * 12700).toLong(), (h * 12700).toLong()), ShapeLook(fill = fill?.let { Fill.Solid(it) }), room, items.toList())),

@@ -1,5 +1,7 @@
 package com.office.core.docx
 
+import com.office.core.drawing.Fill
+import com.office.core.drawing.LookReader
 import com.office.core.drawing.Palette
 import com.office.core.text.Alignment
 import com.office.core.text.BorderLine
@@ -27,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  * styles it is based on, the list level, the character style and finally the direct formatting.
  * The model keeps unmodelled properties as raw XML; this class reads them for display only.
  */
-class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
+class DocxFormatting(private val pkg: ZipPackage?) : TextFormatting {
 
     private class Style(
         val id: String, val type: String, val basedOn: String?, val pPr: XmlElement?, val rPr: XmlElement?, val tblPr: XmlElement?,
@@ -53,6 +55,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
 
     private val settings = runCatching { pkg?.xml(DocxReader.part(pkg, "settings")) }.getOrNull()
     private val compat = settings?.child("compat")
+    private val fullBreaks = pkg != null && on(compat?.child("doNotExpandShiftReturn")) != true
     private val tabEvery = twips(settings?.child("defaultTabStop")?.attr("val"))?.takeIf { it > 0f }
 
     override val addsSpace: Boolean = on(compat?.child("doNotUseHTMLParagraphAutoSpacing")) == true
@@ -235,7 +238,7 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             fill = shade(props["shd"]),
             borders = borders(props["pBdr"]),
             tabs = tabs(props["tabs"]),
-            tabEvery = tabEvery,
+            tabEvery = tabEvery, fullBreaks = fullBreaks,
             lineAtLeast = rule == "atLeast",
             keepLines = on(props["keepLines"]) == true,
             widowControl = on(props["widowControl"]) != false,
@@ -405,10 +408,14 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             "subscript" -> -1
             else -> 0
         }
+        // What Word 2010 and later paint letters with counts before their colour.
+        val fill = props["textFill"]?.let { effects.fill(plain(it)) }
+        val outline = props["textOutline"]?.let { effects.line(plain(it))?.stroke() }
+        val shadow = props["shadow"]?.takeIf { it.attr("blurRad") != null }?.let { effects.shadow(XmlElement("x", emptyMap(), listOf(XmlElement("effectLst", emptyMap(), listOf(XmlElement("outerShdw", it.attributes, plain(it).children)))))) }
         return RunLook(
             font = font,
             sizePt = st.sizePt ?: props["sz"]?.attr("val")?.toFloatOrNull()?.div(2f) ?: builtin?.first,
-            color = color(props["color"]),
+            color = (fill as? Fill.Solid)?.color ?: color(props["color"]),
             highlight = HIGHLIGHTS[props["highlight"]?.attr("val")] ?: shade(props["shd"]),
             bold = st.bold || on(props["b"]) == true || (builtin?.second == true && on(props["b"]) != false),
             italic = st.italic || on(props["i"]) == true,
@@ -421,9 +428,18 @@ class DocxFormatting(pkg: ZipPackage?) : TextFormatting {
             language = props["lang"]?.attr("val"),
             spacingPt = props["spacing"]?.attr("val")?.toFloatOrNull()?.div(20f)?.takeIf { it in -20f..100f } ?: 0f,
             raisedPt = props["position"]?.attr("val")?.toFloatOrNull()?.div(2f)?.takeIf { it in -200f..200f } ?: 0f,
+            fill = fill?.takeIf { it !is Fill.Solid && (it != Fill.None || outline != null) }, outline = outline, shadow = shadow,
             stretch = props["w"]?.attr("val")?.removeSuffix("%")?.toFloatOrNull()?.div(100f)?.takeIf { it in 0.01f..6f } ?: 1f,
         )
     }
+
+    private val effects by lazy { LookReader(WordDrawings.palette(pkg)) { null } }
+
+    /** The words that Word uses for the effects of letters, as drawings say them. These count what is seen through, those what is not. */
+    private fun plain(e: XmlElement): XmlElement = XmlElement(
+        e.localName, e.attributes.entries.associate { (k, v) -> k.substringAfter(':') to if (e.localName == "alpha" && k.endsWith("val")) (100_000 - (v.toFloatOrNull() ?: 0f).toInt()).toString() else v },
+        e.children.map { if (it is XmlElement) plain(it) else it },
+    )
 
     private fun color(e: XmlElement?): Long? = e?.let { color(it, "val", "theme") }
 
