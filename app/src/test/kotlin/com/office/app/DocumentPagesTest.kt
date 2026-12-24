@@ -325,6 +325,8 @@ class DocumentPagesTest {
     @Test fun aBoxGrowsWithItsTextAndCutsWhatDoesNotFit() {
         val grows = pages(listOf(box(at(50f, 100f), 100f, 20f, blue, lines(4), room = TextPlace(0f, 0f, 0f, 0f, fitted = true)), para("x"))).single()
         assertTrue("80 points for four lines", grows.has(145, 175, blue.toInt()) && !grows.has(145, 185, blue.toInt()))
+        val shrinks = pages(listOf(box(at(50f, 100f), 100f, 150f, blue, lines(2), room = TextPlace(0f, 0f, 0f, 0f, fitted = true)), para("x"))).single()
+        assertTrue("and 40 for two, whatever it says itself", shrinks.has(145, 135, blue.toInt()) && !shrinks.has(145, 145, blue.toInt()))
         val cut = pages(listOf(box(at(50f, 100f), 100f, 50f, null, bar(red, lines = 5), room = TextPlace(0f, 0f, 0f, 0f)), para("x"))).single()
         assertTrue("whole lines only", cut.has(145, 130, red.toInt()) && !cut.has(145, 158, red.toInt()))
     }

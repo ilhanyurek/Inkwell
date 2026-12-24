@@ -23,7 +23,8 @@ internal class DocConverter(bytes: ByteArray) {
     private val props = DocProps(fonts.names)
     private val styles = DocStyles(file, props, fonts.names)
     private val out = WordPackage()
-    private val pictures = DocPictures(file, out)
+    private val shapes = DocShapes(file, out) { from, to, part, into -> story(from, to, Kind.BOX, part, into = into) }
+    private val pictures = DocPictures(file, out, shapes)
 
     private class Paragraph(val start: Int, val mark: Int, val style: Int, val facts: ParagraphFacts, val sprms: List<Sprms>)
     private class Section(val end: Int, val sprms: Sprms)
@@ -39,6 +40,7 @@ internal class DocConverter(bytes: ByteArray) {
     /** Where notes are mentioned in the text, with their numbers. */
     private val footnotes = notes(0xAA)
     private val endnotes = notes(0x20A)
+    private val comments = notes(0xBA, 30)
     private val authors = strings(0x232)
     private val bookmarks = HashMap<Int, StringBuilder>()
 
@@ -47,7 +49,9 @@ internal class DocConverter(bytes: ByteArray) {
         runCatching { DocLists(file, props, styles).write { out.numbering } }
         fonts.write(out.fonts)
         runCatching { readBookmarks() }
+        runCatching { readRemarks() }
 
+        shapes.background()?.let { out.document.xml.append(it); out.settings.xml.append("<w:displayBackgroundShape/>") }
         val body = out.document.xml.append("<w:body>")
         val ends = sections.dropLast(1).mapIndexed { i, s -> s.end - 1 to i }.toMap()
         story(0, file.footnotes, Kind.TEXT, out.document, ends)
@@ -55,13 +59,14 @@ internal class DocConverter(bytes: ByteArray) {
 
         noteTexts(footnotes, 0xB2, file.footnotes, file.headers, Kind.FOOTNOTE)
         noteTexts(endnotes, 0x212, file.endnotes, file.boxes, Kind.ENDNOTE)
+        commentTexts()
         settings()
         return out.build()
     }
 
     // --- parts of the text --------------------------------------------------------------------------------
 
-    private enum class Kind { TEXT, HEADER, FOOTNOTE, ENDNOTE }
+    private enum class Kind { TEXT, HEADER, FOOTNOTE, ENDNOTE, COMMENT, BOX }
 
     /** One part of the text with the fields in it, by each of their signs, and the paragraphs with which its sections end. */
     private class Story(val part: WordPackage.Part, val kind: Kind, val ends: Map<Int, Int>, val marks: Map<Int, Field>) {
@@ -72,11 +77,11 @@ internal class DocConverter(bytes: ByteArray) {
         fun code() = open.any { !it.inResult }
     }
 
-    /** Writes the text between two places into [part]. */
-    private fun story(from: Int, to: Int, kind: Kind, part: WordPackage.Part, ends: Map<Int, Int> = emptyMap()) {
+    /** Writes the text between two places into [part], [into] a place of its own there or at its end. */
+    private fun story(from: Int, to: Int, kind: Kind, part: WordPackage.Part, ends: Map<Int, Int> = emptyMap(), into: StringBuilder = part.xml) {
         val end = minOf(to, text.size)
         val list = paragraphs(from, end, kind == Kind.TEXT)
-        if (list.isEmpty()) part.xml.append("<w:p/>") else blocks(list, 0, list.size, 0, part.xml, Story(part, kind, ends, fields(from, end)))
+        if (list.isEmpty()) into.append("<w:p/>") else blocks(list, 0, list.size, 0, into, Story(part, kind, ends, fields(from, end)))
     }
 
     /** The paragraphs between two places in the text. */
@@ -264,6 +269,8 @@ internal class DocConverter(bytes: ByteArray) {
                 c == '\u0001' -> if (f.special && f.picture >= 0 && !f.data) runCatching { pictures.inline(f.picture, story.part) }.getOrNull()?.let { put(l, it) }
                 c == '\u0002' && story.kind == Kind.FOOTNOTE -> put(l, "<w:footnoteRef/>")
                 c == '\u0002' && story.kind == Kind.ENDNOTE -> put(l, "<w:endnoteRef/>")
+                c == '\u0005' -> if (story.kind == Kind.COMMENT) put(l, "<w:annotationRef/>") else comments[cp]?.let { put(l, "<w:commentReference w:id=\"$it\"/>") }
+                c == '\u0008' -> if (f.special) runCatching { shapes.at(cp, story.part) }.getOrNull()?.let { put(l, it) }
                 c == '\u000B' -> put(l, "<w:br/>")
                 c == '\u000C' -> put(l, "<w:br w:type=\"page\"/>")
                 c == '\u000E' -> put(l, "<w:br w:type=\"column\"/>")
@@ -390,7 +397,7 @@ internal class DocConverter(bytes: ByteArray) {
 
     // --- notes, names and people --------------------------------------------------------------------------
 
-    private fun notes(at: Int): Map<Int, Int> = runCatching { file.list(at, 2).let { list -> (0 until list.count).associate { list.cp(it) to it + 1 } } }.getOrDefault(emptyMap())
+    private fun notes(at: Int, size: Int = 2): Map<Int, Int> = runCatching { file.list(at, size).let { list -> (0 until list.count).associate { list.cp(it) to it + 1 } } }.getOrDefault(emptyMap())
 
     private fun noteTexts(notes: Map<Int, Int>, at: Int, from: Int, to: Int, kind: Kind) {
         if (notes.isEmpty()) return
@@ -406,6 +413,69 @@ internal class DocConverter(bytes: ByteArray) {
             val end = minOf(from + places.cp(i + 1), to)
             if (i < places.count && start in from until end) story(start, end, kind, part) else part.xml.append("<w:p/>")
             part.xml.append("</w:$name>")
+        }
+    }
+
+    /** What people have written beside the text, with their names. */
+    private fun commentTexts() {
+        if (comments.isEmpty()) return
+        val signs = file.list(0xBA, 30)
+        val places = file.list(0xC2, 0)
+        val t = file.table
+        val people = runCatching { owners() }.getOrDefault(emptyList())
+        // Only newer files know when.
+        val (days, room) = file.position(0x41A)
+        for (i in 0 until comments.size) {
+            val o = signs.data(i)
+            val short = String(CharArray(t.u16(o).coerceIn(0, 9)) { t.u16(o + 2 + it * 2).toChar() })
+            val name = people.getOrNull(t.u16(o + 20))?.ifEmpty { null } ?: short.ifEmpty { "?" }
+            val time = if (i * 18 + 4 <= room) date(t.i32(days + i * 18)) else null
+            val into = out.comments.xml
+            into.append("<w:comment w:id=\"${i + 1}\" w:author=\"${xmlEscape(name, attribute = true)}\"${time?.let { " w:date=\"$it\"" } ?: ""} w:initials=\"${xmlEscape(short, attribute = true)}\">")
+            val start = file.comments + places.cp(i)
+            val end = minOf(file.comments + places.cp(i + 1), file.endnotes)
+            if (i < places.count && start in file.comments until end) story(start, end, Kind.COMMENT, out.comments) else into.append("<w:p/>")
+            into.append("</w:comment>")
+        }
+    }
+
+    /** The names of those who wrote comments, one behind the other. */
+    private fun owners(): List<String> {
+        val (from, size) = file.position(0x1BA)
+        val list = ArrayList<String>()
+        var p = from
+        while (p + 2 <= from + size) {
+            val n = file.table.u16(p)
+            if (p + 2 + n * 2 > from + size) break
+            list += String(CharArray(n) { file.table.u16(p + 2 + it * 2).toChar() })
+            p += 2 + n * 2
+        }
+        return list
+    }
+
+    /** The words that comments are about. */
+    private fun readRemarks() {
+        if (comments.isEmpty()) return
+        val t = file.table
+        val (at, size) = file.position(0x1C2)
+        if (size < 6) return
+        val extra = t.u16(at + 4)
+        val starts = file.list(0x1EA, 4)
+        val ends = file.list(0x1F2, 0)
+        val places = HashMap<Int, IntRange>()
+        var p = at + 6
+        for (i in 0 until minOf(t.u16(at + 2), starts.count)) {
+            p += 2 + t.u16(p) * 2
+            if (p + extra > at + size) break
+            places[t.i32(p + 2)] = starts.cp(i)..ends.cp(t.u16(starts.data(i)))
+            p += extra
+        }
+        val signs = file.list(0xBA, 30)
+        for (i in 0 until comments.size) {
+            val place = places[t.i32(signs.data(i) + 26)] ?: continue
+            if (place.first < 0 || place.last <= place.first || place.last > text.size) continue
+            bookmarks.getOrPut(place.first) { StringBuilder() }.append("<w:commentRangeStart w:id=\"${i + 1}\"/>")
+            bookmarks.getOrPut(place.last) { StringBuilder() }.insert(0, "<w:commentRangeEnd w:id=\"${i + 1}\"/>")
         }
     }
 

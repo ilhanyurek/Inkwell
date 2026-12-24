@@ -29,7 +29,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Going to another open file and back no longer reads the file again
 - Slides look as they were made in PowerPoint: all of its shapes, gradients, patterns, shadows, WordArt, picture backgrounds, table styles, charts and SmartArt, and text that is numbered, outlined, turned, set in columns or made smaller to fit. The same goes for slides that become a PDF
 - Presentations from PowerPoint 97 to 2003 (.ppt) show their backgrounds, shapes, groups, pictures, numbered lists, picture bullets, headers and footers as they were made
-- Old Word files (.doc) open with everything Word 97 to 2003 put into them: fonts, colours, styles, numbered lists, tables, pictures in the text, headers and footers, footnotes, links, columns, sections and tracked changes. All of it stays when they are saved as .docx
+- Old Word files (.doc) open with everything Word 97 to 2003 put into them: fonts, colours, styles, numbered lists, tables, pictures, shapes, text boxes, WordArt, watermarks, page colours, headers and footers, footnotes, links, columns, sections, comments and tracked changes. All of it stays when they are saved as .docx
 - OpenDocument presentations (.odp) can be edited and are saved as .pptx. They show their backgrounds, shapes, gradients, lists, tables, Fontwork, footers, charts and formulas as they were made
 - Two fingers or a double tap enlarge a slide. The slide show uses the whole screen, keeps it on and leaves out hidden slides
 

@@ -74,6 +74,8 @@ internal abstract class MetafilePlayer(bytes: ByteArray) {
     /** Lines that go on from where the last one ended. */
     private var chain: Path? = null
     private var mask: Triple<Bitmap, RectF, Bitmap>? = null
+    /** Light that was put on the ground, for a picture that takes away what is too much of it. */
+    private var light: Pair<Bitmap, RectF>? = null
 
     abstract fun run()
 
@@ -267,6 +269,7 @@ internal abstract class MetafilePlayer(bytes: ByteArray) {
     /** Draws what is still waiting: a chain of lines, or a mask that no picture came for. */
     protected fun flush() {
         chain?.let { p -> chain = null; strokePaint()?.let { c.drawPath(p, it) } }
+        light?.let { (dots, at) -> light = null; c.drawBitmap(holes(dots, dots, inside = true), null, at, Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN) }) }
         mask?.let { (_, at, original) -> mask = null; c.drawBitmap(original, null, at, Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY) }) }
     }
 
@@ -373,6 +376,8 @@ internal abstract class MetafilePlayer(bytes: ByteArray) {
         if (image == null) { pattern(x, y, w, h, rop); return }
         val before = mask
         mask = null
+        val lit = light
+        light = null
         chain?.let { flush() }
         val part = src?.let { r -> Rect(min(r.left, r.right).coerceIn(0, image.width), min(r.top, r.bottom).coerceIn(0, image.height), max(r.left, r.right).coerceIn(0, image.width), max(r.top, r.bottom).coerceIn(0, image.height)) }
             ?.takeIf { it.width() > 0 && it.height() > 0 } ?: Rect(0, 0, image.width, image.height)
@@ -385,14 +390,19 @@ internal abstract class MetafilePlayer(bytes: ByteArray) {
             c.drawBitmap(holes(shown, before.first), null, to, Paint(Paint.FILTER_BITMAP_FLAG))
             return
         }
-        if (before != null) { mask = before; flush() }
+        // Or the ground becomes white first, and the picture with white around it leaves the rest as it was.
+        if (lit != null && rop == AND && lit.second.near(to)) {
+            c.drawBitmap(holes(shown, lit.first, inside = true), null, to, Paint(Paint.FILTER_BITMAP_FLAG))
+            return
+        }
+        if (before != null || lit != null) { mask = before; light = lit; flush() }
         when (rop) {
             AND -> { mask = Triple(shown, to, shown); return }
+            PAINT -> { light = shown to to; return }
             NOTHING -> return
         }
         val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
             alpha = opacity
-            if (rop == PAINT) xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
         }
         // Mirrored when the drawing asks for it with a negative size.
         c.save()
@@ -403,13 +413,14 @@ internal abstract class MetafilePlayer(bytes: ByteArray) {
 
     private fun RectF.near(o: RectF) = abs(left - o.left) < 2f && abs(top - o.top) < 2f && abs(right - o.right) < 2f && abs(bottom - o.bottom) < 2f
 
-    private fun holes(image: Bitmap, mask: Bitmap): Bitmap {
+    /** [image] where [mask] is black, or white when it says what is [inside]. */
+    private fun holes(image: Bitmap, mask: Bitmap, inside: Boolean = false): Bitmap {
         val w = image.width
         val h = image.height
         val m = if (mask.width == w && mask.height == h) mask else Bitmap.createScaledBitmap(mask, w, h, false)
         val a = IntArray(w * h).also { image.getPixels(it, 0, w, 0, 0, w, h) }
         val k = IntArray(w * h).also { m.getPixels(it, 0, w, 0, 0, w, h) }
-        for (i in a.indices) a[i] = (a[i] and 0xFFFFFF) or ((255 - Color.green(k[i])) shl 24)
+        for (i in a.indices) a[i] = (a[i] and 0xFFFFFF) or ((if (inside) Color.green(k[i]) else 255 - Color.green(k[i])) shl 24)
         return Bitmap.createBitmap(a, w, h, Bitmap.Config.ARGB_8888)
     }
 

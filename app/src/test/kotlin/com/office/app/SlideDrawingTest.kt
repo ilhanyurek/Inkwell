@@ -260,13 +260,7 @@ class SlideDrawingTest {
             record(35, 1f.toRawBits(), 0, 0, 1f.toRawBits(), 50f.toRawBits(), 0),
             record(42, 0, 0, 50, 50), record(14, 0, 16, 20),
         ).fold(ByteArray(0)) { a, r -> a + r }
-        val head = bytes(108) {
-            putInt(1); putInt(108); putInt(0); putInt(0); putInt(99); putInt(49)
-            // 100 x 50 dots of a screen with 4 dots to the millimetre.
-            putInt(0); putInt(0); putInt(2500); putInt(1250); putInt(0x464D4520); putInt(0x10000); putInt(108 + body.size); putInt(13); putShort(3); putShort(0)
-            putInt(0); putInt(0); putInt(0); putInt(1280); putInt(1024); putInt(320); putInt(256)
-        }
-        val emf = head + body
+        val emf = enhanced(body)
         assertTrue(Metafile.isOne(emf))
         val b = Metafile.draw(emf, 200)!!
         assertEquals(2f, b.width.toFloat() / b.height, 0.05f)
@@ -274,6 +268,40 @@ class SlideDrawingTest {
         assertColor("the round beside it", 0xFF0000, b.getPixel(150, 50))
         assertEquals("its corner stays free", 0, Color.alpha(b.getPixel(197, 3)))
         for (n in 0 until emf.size step 5) Metafile.draw(emf.copyOf(n), 60)
+    }
+
+    /** The head of a picture of 100 x 50 dots, on a screen with 4 dots to the millimetre. */
+    private fun enhanced(body: ByteArray) = bytes(108) {
+        putInt(1); putInt(108); putInt(0); putInt(0); putInt(99); putInt(49)
+        putInt(0); putInt(0); putInt(2500); putInt(1250); putInt(0x464D4520); putInt(0x10000); putInt(108 + body.size); putInt(13); putShort(3); putShort(0)
+        putInt(0); putInt(0); putInt(0); putInt(1280); putInt(1024); putInt(320); putInt(256)
+    } + body
+
+    /** Two dots beside each other over half of the picture, brought together with what is there as [how] says. */
+    private fun dots(how: Int, left: Int, right: Int, x: Int = 0) = bytes(80 + 40 + 8) {
+        for (v in intArrayOf(81, 128, 0, 0, 0, 0, x, 0, 0, 0, 2, 1, 80, 40, 120, 8, 0, how, 50, 50, 40, 2, 1)) putInt(v)
+        putShort(1); putShort(24); repeat(6) { putInt(0) }
+        for (c in intArrayOf(left, right)) { put(c.toByte()); put((c shr 8).toByte()); put((c shr 16).toByte()) }
+    }
+
+    @Test
+    fun picturesInMetafilesHaveTheirHoles() {
+        val (and, or) = 0x008800C6 to 0x00EE0086
+        val white = 0xFFFFFF
+        val body = listOf(
+            // First the hole for it in the ground, then the picture with black around it.
+            dots(and, 0, white), dots(or, 0xFF0000, 0),
+            // First white where it will be, then the picture with white around it.
+            dots(or, white, 0, x = 50), dots(and, 0x0000FF, white, x = 50),
+            record(14, 0, 16, 20),
+        ).fold(ByteArray(0)) { a, r -> a + r }
+        val b = Metafile.draw(enhanced(body), 200)!!
+        assertColor("the first", 0xFF0000, b.getPixel(10, 50))
+        assertColor("the second", 0x0000FF, b.getPixel(110, 50))
+        assertEquals("nothing beside them", listOf(0, 0), listOf(90, 190).map { Color.alpha(b.getPixel(it, 50)) })
+        val alone = Metafile.draw(enhanced(dots(or, 0x00FF00, 0) + record(14, 0, 16, 20)), 200)!!
+        assertColor("light without a second part is light", 0x00FF00, alone.getPixel(10, 50))
+        assertEquals("and black is none", 0, Color.alpha(alone.getPixel(90, 50)))
     }
 
     // --- the show -------------------------------------------------------------------------------------

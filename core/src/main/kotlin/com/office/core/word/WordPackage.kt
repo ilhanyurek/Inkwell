@@ -90,6 +90,9 @@ internal class WordPackage {
             " xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"" +
             " xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"" +
             " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"" +
-            " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\""
+            " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\"" +
+            " xmlns:v=\"urn:schemas-microsoft-com:vml\"" +
+            " xmlns:o=\"urn:schemas-microsoft-com:office:office\"" +
+            " xmlns:w10=\"urn:schemas-microsoft-com:office:word\""
     }
 }

@@ -7,6 +7,9 @@ import com.office.core.docx.DocxReader
 import com.office.core.docx.DocxWriter
 import com.office.core.docx.LayoutItem
 import com.office.core.docx.PageField
+import com.office.core.docx.PicturePlace
+import com.office.core.drawing.Fill
+import com.office.core.pptx.SlideShape
 import com.office.core.text.Alignment
 import com.office.core.text.CharStyle
 import com.office.core.text.ParaAttrs
@@ -157,6 +160,50 @@ class OldWordTest {
         assertEquals(doc.paragraphs.map(doc::readableText), DocxReader.read(back).let { d -> d.paragraphs.map(d::readableText) })
         assertNotNull(back.xml("word/styles.xml")!!.children("style").firstOrNull { it.attr("styleId") == "Boxed" })
         assertEquals(1, back.xml("word/document.xml")!!.descendants("footnoteReference").count())
+    }
+
+    /** A second file with a page colour, a picture and shapes that stand beside the text, and a comment. */
+    private val drawn: ZipPackage by lazy { DocReader.convert(javaClass.getResourceAsStream("/fixtures/drawn.doc")!!.use { it.readBytes() }) }
+
+    @Test fun picturesAndShapesStandWhereTheyWere() {
+        val section = DocxLayout(drawn).paper(DocxReader.read(drawn), 595.3f to 841.9f).sections.single()
+        assertEquals("the colour of the page", 0xFFFFF2CCL, section.page.fill)
+        val (picture, box, oval, line) = section.items.flatMap { i -> if (i is LayoutItem.Para) i.runs.mapNotNull { it.picture } else listOfNotNull(i as? LayoutItem.Picture) }
+        for (p in listOf(picture, box, oval, line)) assertEquals(PicturePlace.From.PAGE to PicturePlace.From.PAGE, p.place!!.xFrom to p.place!!.yFrom)
+
+        assertNotNull(picture.bytes)
+        assertEquals("the text goes around it", PicturePlace.Wrap.SIDES, picture.place!!.wrap)
+        near("from the left", 340.2f, picture.place!!.x)
+        near("from the top", 85f, picture.place!!.y)
+        near("width", 113.4f, picture.widthPt)
+        near("height", 85f, picture.heightPt)
+        assertEquals("cut off at the right", 0.19f, picture.view.right, 0.01f)
+
+        val words = box.shapes.single() as SlideShape.Words
+        assertEquals(listOf("Kutudaki söz", "İkinci satır"), words.items.map { (it as LayoutItem.Para).text })
+        assertEquals(Fill.Solid(0xFFD9E2F3L), words.look.fill)
+        assertEquals(0xFF3465A4L, words.look.stroke!!.color)
+        assertEquals(PicturePlace.Wrap.NONE, box.place!!.wrap)
+        near("the box", 170f, box.widthPt)
+
+        val round = oval.shapes.single() as SlideShape.Words
+        assertEquals("ellipse", round.look.geometry.name)
+        assertEquals("Oval", (round.items.single() as LayoutItem.Para).text)
+        assertEquals(2.86f, round.look.stroke!!.widthPt, 0.05f)
+        assertTrue("behind the text", oval.place!!.behind && !box.place!!.behind)
+
+        near("the line", 56.7f, line.heightPt)
+        assertEquals("what is written later lies above", listOf(true, true), listOf(oval.place!!.order < line.place!!.order, box.place!!.order < line.place!!.order))
+    }
+
+    @Test fun commentsKeepTheirWordsAndPeople() {
+        val comment = drawn.xml("word/comments.xml")!!.children("comment").single()
+        assertEquals(listOf("Reviewer One", "RO", "2024-05-06T07:08:00Z"), listOf("author", "initials", "date").map { comment.attr(it) })
+        assertEquals("Bunu bir daha düşün", comment.descendants("t").joinToString("") { it.text() })
+        val body = xml(drawn.xml("word/document.xml")!!)
+        val about = body.substringAfter("<w:commentRangeStart").substringBefore("<w:commentRangeEnd").substringAfter(">")
+        assertEquals("üç sözcük", about.replace(Regex("<[^>]*>"), ""))
+        assertEquals(1, Regex("<w:commentReference w:id=\"${comment.attr("id")}\"").findAll(body).count())
     }
 
     private fun xml(e: XmlElement): String = XmlWriter.write(e)

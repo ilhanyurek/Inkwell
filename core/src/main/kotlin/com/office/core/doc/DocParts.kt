@@ -5,6 +5,7 @@ import com.office.core.ole.Bin
 import com.office.core.ole.Blips
 import com.office.core.ole.Rec
 import com.office.core.word.WordPackage
+import com.office.core.word.WordValues
 import com.office.core.xml.xmlEscape
 import kotlin.math.roundToInt
 
@@ -50,7 +51,7 @@ internal class DocFonts(file: DocFile) {
 }
 
 /** The pictures of an old Word file. */
-internal class DocPictures(private val file: DocFile, private val out: WordPackage) {
+internal class DocPictures(private val file: DocFile, private val out: WordPackage, private val shapes: DocShapes) {
 
     /** The picture that is described at [at] in the stream of data, as a part of the line it stands in. */
     fun inline(at: Int, part: WordPackage.Part): String? {
@@ -60,25 +61,28 @@ internal class DocPictures(private val file: DocFile, private val out: WordPacka
         if (at < 0 || head < 0x2E || size <= head || at + head >= d.b.size) return null
         val end = minOf(at.toLong() + size, d.b.size.toLong()).toInt()
         val kind = d.u16(at + 6)
-        // Twips, and by how much they were pulled larger or smaller, in thousandths.
-        var wide = d.u16(at + 0x1C) * (d.u16(at + 0x20).takeIf { it != 0 } ?: 1000) / 1000.0
-        var high = d.u16(at + 0x1E) * (d.u16(at + 0x22).takeIf { it != 0 } ?: 1000) / 1000.0
+        // The size of the whole picture in twips, and what became of it in the end, in thousandths.
+        fun size(goal: Int, first: Int, last: Int, share: Int) = (d.u16(at + goal) - d.i16(at + first) - d.i16(at + last)).coerceAtLeast(1) * (d.u16(at + share).takeIf { it != 0 } ?: 1000) / 1000.0
+        val wide = size(0x1C, 0x24, 0x28, 0x20)
+        val high = size(0x1E, 0x26, 0x2A, 0x22)
         var look: ArtProps? = null
         val image: ByteArray?
         if (kind == 0x64 || kind == 0x66) {
             var p = at + head
             if (kind == 0x66) p += 1 + d.u8(p)
             val records = Rec.list(d, p, end)
-            look = records.firstOrNull { it.type == 0xF004 }?.let { ArtProps.of(it.children) }
+            val shape = records.firstOrNull { it.type == 0xF004 }
+            look = shape?.let { ArtProps.of(it.children) }
             image = records.filter { it.type != 0xF004 }.firstNotNullOfOrNull(::blip)
+            // Lines from side to side and letters of any form are shapes too.
+            if (image == null && shape != null) return shapes.inline(shape, wide, high, part)
         } else image = if (kind == 8) Blips.placed(d.b.copyOfRange(at + head, end), (wide * 635).toInt(), (high * 635).toInt()) else null
         if (image == null) return null
         // What is cut off on the left, at the top, on the right and at the bottom, as a share of the whole picture.
         val cut = look?.let { p -> floatArrayOf(p.fixed(0x0102) ?: 0f, p.fixed(0x0100) ?: 0f, p.fixed(0x0103) ?: 0f, p.fixed(0x0101) ?: 0f) }
-        if (cut != null) { wide *= (1 - cut[0] - cut[2]).coerceIn(0.01f, 10f); high *= (1 - cut[1] - cut[3]).coerceIn(0.01f, 10f) }
         val w = (wide * 635).toLong().coerceAtLeast(12700)
         val h = (high * 635).toLong().coerceAtLeast(12700)
-        return "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"$w\" cy=\"$h\"/>" + picture(image, look, cut, w, h, part) + "</wp:inline></w:drawing>"
+        return "<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"$w\" cy=\"$h\"/>" + picture(image, look, cut, frame(d, at) ?: look?.let(shapes::frame) ?: "", w, h, part) + "</wp:inline></w:drawing>"
     }
 
     private fun blip(r: Rec): ByteArray? = Blips.read(r)?.first ?: if (r.type == 0xF007) {
@@ -87,15 +91,22 @@ internal class DocPictures(private val file: DocFile, private val out: WordPacka
         Rec.at(r.b, from, r.end)?.let { Blips.read(it)?.first }
     } else null
 
-    private fun picture(image: ByteArray, look: ArtProps?, cut: FloatArray?, w: Long, h: Long, part: WordPackage.Part): String {
+    /** The lines around the picture that is described at [at]; they are the same on all sides. */
+    private fun frame(d: Bin, at: Int): String? {
+        val kind = d.u8(at + 0x2F)
+        val width = d.u8(at + 0x2E)
+        return if (kind == 0 || kind == 0xFF || width == 0) null else shapes.line(width * 12700L / 8, WordValues.color(d.u8(at + 0x30)).takeIf { it.length == 6 } ?: "000000")
+    }
+
+    private fun picture(image: ByteArray, look: ArtProps?, cut: FloatArray?, frame: String, w: Long, h: Long, part: WordPackage.Part): String {
         val id = out.id()
         val about = look?.text(0x0381)?.let { " descr=\"${xmlEscape(it, attribute = true)}\"" } ?: ""
         fun share(v: Float) = (v * 100_000).roundToInt()
         val edges = if (cut == null || cut.all { it == 0f }) "" else "<a:srcRect l=\"${share(cut[0])}\" t=\"${share(cut[1])}\" r=\"${share(cut[2])}\" b=\"${share(cut[3])}\"/>"
         return "<wp:docPr id=\"$id\" name=\"Picture $id\"$about/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic>" +
             "<pic:nvPicPr><pic:cNvPr id=\"$id\" name=\"Picture $id\"/><pic:cNvPicPr/></pic:nvPicPr>" +
-            "<pic:blipFill><a:blip r:embed=\"${part.picture(image)}\"/>$edges<a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
-            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$w\" cy=\"$h\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>"
+            "<pic:blipFill><a:blip r:embed=\"${part.picture(image)}\"${look?.let(shapes::changes)?.ifEmpty { null }?.let { ">$it</a:blip>" } ?: "/>"}$edges<a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+            "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"$w\" cy=\"$h\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>$frame</pic:spPr></pic:pic></a:graphicData></a:graphic>"
     }
 }
 

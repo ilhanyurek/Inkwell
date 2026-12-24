@@ -260,7 +260,8 @@ internal abstract class Typesetter(
         val room = p.widthPt - inside.left - inside.right
         val written = Stack(words.items, room.coerceAtLeast(4f), numbers)
         val high = written.height + inside.top + inside.bottom
-        if (high <= p.heightPt + 0.5f) return p
+        // Frames are at least as high as they say, shapes exactly as high as their text.
+        if (abs(high - p.heightPt) <= 0.5f || high < p.heightPt && p.place?.onPaper != false) return p
         return LayoutItem.Picture(null, p.widthPt, high, p.alignment, p.view, p.place, listOf(words.copy(frame = words.frame.copy(height = (high * EMU).toLong()))))
     }
 
