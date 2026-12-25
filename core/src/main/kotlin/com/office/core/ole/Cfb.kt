@@ -21,6 +21,7 @@ object Cfb {
         require(sectorShift == 9 || sectorShift == 12) { "Bad sector size" }
         val sectorSize = 1 shl sectorShift
         val miniShift = b.u16(32)
+        require(miniShift in 1..12) { "Bad sector size" }
         val miniSize = 1 shl miniShift
         val numFatSectors = b.i32(44)
         val firstDirSector = b.i32(48)
@@ -68,13 +69,15 @@ object Cfb {
 
         fun readChain(start: Int, size: Long): ByteArray {
             val sectors = chain(start, fat, sectorCount + 1)
-            val total = if (size >= 0) size.coerceAtMost(MAX_STREAM.toLong()).toInt() else sectors.size * sectorSize
+            // A damaged file may claim more than it has.
+            val all = sectors.size.toLong() * sectorSize
+            val total = (if (size >= 0) minOf(size, all) else all).coerceAtMost(MAX_STREAM.toLong()).toInt()
             val out = ByteArray(total)
             var pos = 0
             for (s in sectors) {
                 if (pos >= total) break
                 val off = offset(s)
-                val n = minOf(sectorSize, total - pos, (bytes.size - off).toInt().coerceAtLeast(0))
+                val n = minOf(minOf(sectorSize, total - pos).toLong(), bytes.size - off).coerceAtLeast(0).toInt()
                 if (n <= 0) break
                 System.arraycopy(bytes, off.toInt(), out, pos, n)
                 pos += n
@@ -100,7 +103,7 @@ object Cfb {
 
         fun readMini(start: Int, size: Long): ByteArray {
             val sectors = chain(start, miniFat, miniFat.size + 1)
-            val total = size.coerceAtMost(MAX_STREAM.toLong()).toInt()
+            val total = minOf(size, sectors.size.toLong() * miniSize, miniStream.size.toLong()).toInt()
             val out = ByteArray(total)
             var pos = 0
             for (s in sectors) {

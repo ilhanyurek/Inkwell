@@ -249,7 +249,7 @@ object OdsWriter {
                     "table-row" -> {
                         var c = 0
                         for (x in r.elements) {
-                            val n = (x.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
+                            val n = (x.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceIn(1, TOTAL_COLS)
                             if (x.children.isNotEmpty() && c + n < TOTAL_COLS - 2) last = maxOf(last, c + n - 1)
                             c += n
                         }
@@ -349,7 +349,7 @@ object OdsWriter {
                     if (inner.isNotEmpty()) out.append('<').append(e.name).append(attributes(e.attributes)).append('>').append(inner).append("</").append(e.name).append('>')
                     return
                 }
-                val n = (e.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
+                val n = (e.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceIn(1, TOTAL_COLS)
                 val runs = Runs(out, "table:number-columns-repeated", TOTAL_COLS - nextColumn)
                 fun add(source: XmlElement, c: Int) {
                     val a = LinkedHashMap(source.attributes)
@@ -372,7 +372,7 @@ object OdsWriter {
                     add(e, c)
                     before = e
                 }
-                oldColumn += n
+                oldColumn = minOf(TOTAL_COLS, oldColumn + n)
                 runs.flush()
             }
 
@@ -389,7 +389,7 @@ object OdsWriter {
                     if (inner.isNotEmpty()) out.append('<').append(e.name).append(attributes(e.attributes)).append('>').append(inner).append("</").append(e.name).append('>')
                     return
                 }
-                val n = (e.attributes["table:number-rows-repeated"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
+                val n = (e.attributes["table:number-rows-repeated"]?.toIntOrNull() ?: 1).coerceIn(1, TOTAL_ROWS)
                 val runs = Runs(out, "table:number-rows-repeated", TOTAL_ROWS - nextRow)
                 val plain = LinkedHashMap(e.attributes).also { it.remove("table:number-rows-repeated") }
                 var i = 0
@@ -406,7 +406,7 @@ object OdsWriter {
                     row(runs, e, o, r)
                     nextRow = r + 1
                 }
-                oldRow += n
+                oldRow = minOf(TOTAL_ROWS, oldRow + n)
                 // Cells below the last row the file knew.
                 if (last) while (nextRow < rows - 1 && nextRow <= maxOf(sheet.usedMaxRow, sheet.merged.maxOfOrNull { it.bottom } ?: 0)) { row(runs, null, -1, nextRow); nextRow++ }
                 runs.flush()
@@ -437,7 +437,7 @@ object OdsWriter {
                     var c = 0
                     for (x in e.elements) {
                         if (x.localName != "table-cell" && x.localName != "covered-table-cell") continue
-                        val n = (x.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        val n = (x.attributes["table:number-columns-repeated"]?.toIntOrNull() ?: 1).coerceIn(1, TOTAL_COLS)
                         for (k in c until minOf(c + n, cols)) origin[k] = x
                         c += n
                         if (c > cols) tail = x

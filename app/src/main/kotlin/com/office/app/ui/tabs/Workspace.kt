@@ -3,6 +3,9 @@ package com.office.app.ui.tabs
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,17 +21,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.office.app.AppContainer
 import com.office.app.ui.EditorHost
 import com.office.core.FileKind
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The files the user has open, one shown at a time. Each file keeps its editor state with the open-files
@@ -39,7 +41,7 @@ import com.office.core.FileKind
 fun Workspace(container: AppContainer, onAllClosed: () -> Unit, onHome: () -> Unit) {
     val tabs = container.tabs
     val selected = tabs.selected
-    LaunchedEffect(selected == null) { if (selected == null) onAllClosed() }
+    LaunchedEffect(selected == null) { if (selected == null) withContext(Dispatchers.Main.immediate) { onAllClosed() } }
     if (selected == null) return
 
     var overview by rememberSaveable { mutableStateOf(false) }

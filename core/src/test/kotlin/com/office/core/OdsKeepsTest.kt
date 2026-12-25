@@ -47,6 +47,16 @@ class OdsKeepsTest {
         return OdsReader.read(pkg) to pkg
     }
 
+    @Test(timeout = 20_000) fun impossibleRepeatsDoNotTakeForever() {
+        val content = """<?xml version="1.0" encoding="UTF-8"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" office:version="1.3"><office:body><office:spreadsheet><table:table table:name="S"><table:table-column table:number-columns-repeated="2147483647"/>""" +
+            """<table:table-row table:number-rows-repeated="2147483647"><table:table-cell table:number-columns-repeated="2147483647"/></table:table-row><table:table-row><table:table-cell office:value-type="float" office:value="7"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"""
+        val out = ByteArrayOutputStream()
+        ZipPackage.write(out, listOf("mimetype" to "application/vnd.oasis.opendocument.spreadsheet".toByteArray(), "content.xml" to content.toByteArray()))
+        val book = OfficeReaders.workbook(out.toByteArray())
+        book.sheets[0].cells[ref("B2")] = "typed"
+        assertEquals("typed", saved(book, out.toByteArray()).first.sheets[0].cells[ref("B2")])
+    }
+
     @Test fun formulasInBothSpellings() {
         val pairs = listOf(
             "of:=SUM([.A1:.B3])*[\$Notes.C4]" to "=SUM(A1:B3)*Notes!C4",

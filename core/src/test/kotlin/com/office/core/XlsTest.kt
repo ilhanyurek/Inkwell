@@ -42,6 +42,19 @@ class XlsTest {
         for (r in listOf("A2", "B8", "D8", "E2", "F3", "H1")) assertEquals(r, ea.display(a, ref(r)), eb.display(b, ref(r)))
     }
 
+    /** Damaged files are refused or read as far as they go; they never bring the app down. */
+    @Test(timeout = 60_000) fun damagedFilesEndInAnError() {
+        val good = javaClass.getResourceAsStream("/fixtures/budget.xls")!!.readBytes()
+        val damaged = (0 until 512 step 4).flatMap { at ->
+            listOf(byteArrayOf(-1, -1, -1, 0x7F), byteArrayOf(0, 0, 0x7F, 0), byteArrayOf(-2, -1, -1, -1)).map { good.copyOf().also { b -> it.copyInto(b, at) } }
+        } + (512 until good.size step 997).map { good.copyOf(it) }
+        for (b in damaged) try {
+            com.office.core.odf.OfficeReaders.workbook(b)
+        } catch (e: Exception) {
+            org.junit.Assert.assertFalse(e.toString(), e is IndexOutOfBoundsException || e is NegativeArraySizeException)
+        }
+    }
+
     @Test fun readsExcel5() {
         val book = book("excel5.xls")
         val s = book.sheets[0]

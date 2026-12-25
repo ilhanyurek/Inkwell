@@ -99,6 +99,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Pinned files stay in the recent list however many files you open after them
 - The app lock also covers dialogs that were open, and the names of private files no longer show on Home or on the launcher
 - If saving fails, for example because the storage is full, the old file stays as it was
+- Damaged files end in a message or open as far as they can be read, and no longer freeze Inkwell when they are opened or saved
 
 ## [2.0.1] - 2026-12-22
 

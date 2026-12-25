@@ -345,7 +345,7 @@ private class XlsFile(private val book: ByteArray) {
                 0x007D -> {
                     val attrs = linkedMapOf("width" to (b.u16(4) / 256f).toString(), "customWidth" to "1")
                     if (b.u16(8) and 1 != 0) attrs["hidden"] = "1"
-                    if (b.u16(0) <= b.u16(2)) columns += ColumnRecord(b.u16(0), minOf(b.u16(2), 255), attrs, style(b.u16(6)))
+                    if (b.u16(0) <= minOf(b.u16(2), 255)) columns += ColumnRecord(b.u16(0), minOf(b.u16(2), 255), attrs, style(b.u16(6)))
                 }
                 0x0208 -> {
                     val options = b.i32(12)

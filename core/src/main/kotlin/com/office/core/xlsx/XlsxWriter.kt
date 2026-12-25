@@ -55,11 +55,16 @@ object XlsxWriter {
     /** The table of texts that all sheets share. */
     private class Strings {
         private val index = HashMap<String, Int>()
+        /** Long texts are in many cells at times and are made into XML only once. */
+        private val plain = HashMap<String, Int>()
         private val items = ArrayList<String>()
         var uses = 0
 
         private fun id(xml: String): Int { uses++; return index.getOrPut(xml) { items += xml; items.size - 1 } }
-        fun plain(text: String) = id("""<t xml:space="preserve">${xmlEscapeText(encode(text))}</t>""")
+        fun plain(text: String): Int {
+            plain[text]?.let { uses++; return it }
+            return id("""<t xml:space="preserve">${xmlEscapeText(encode(text))}</t>""").also { plain[text] = it }
+        }
         fun rich(xml: String) = id(xml)
         val isEmpty get() = items.isEmpty()
 
