@@ -2,7 +2,7 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [2.1.0] - Unreleased
+## [2.1.0] - 2026-12-25
 
 ### Added
 - Notes: a new tab for handwritten notes, with folders, favourites, search, sorting and a trash that keeps notes for 30 days

@@ -11,13 +11,17 @@ description: |
 
   **Documents (DOCX, DOC, RTF, ODT, TXT, Markdown):** bold, italic, headings, lists, alignment, find and replace. Tables and pictures appear in place; edit tables and insert new ones. Links, equations and styles are kept when you save. Export to PDF or print.
 
-  **Spreadsheets (XLSX, XLS, ODS, CSV):** cell formatting, number and date formats, 50+ formulas (VLOOKUP, XLOOKUP, INDEX/MATCH, SUMIFS, dates, TEXT…), sorting, multiple sheets, charts, freeze panes and filters.
+  **Spreadsheets (XLSX, XLS, ODS, CSV):** cell formatting, number and date formats, 220 functions (VLOOKUP, XLOOKUP, INDEX/MATCH, SUMIFS, dates, TEXT…), sorting, multiple sheets, charts, freeze panes and filters.
 
   **PDF:** edit the text on the page (tap a paragraph and type; the old text is taken out of the file), pen, marker, shapes, text boxes and stamps saved as real annotations, removable highlights and notes, signatures, form filling, redaction (blur or black box; Inkwell deletes the hidden content from the file), select and copy text, table of contents, rotate/delete/extract pages, drag pages to reorder, bookmarks, night and sepia pages, read aloud, merge, search, password-protected files.
 
   **Presentations (PPTX, PPT, ODP):** view and present with speaker notes, edit slide text, add, duplicate, move and delete slides, create new presentations, export to PDF. Old .ppt files open and are saved as .pptx.
 
   **Scan and templates:** a scanner that finds the page edges, straightens the page and cleans it up, text recognition on the phone for searchable PDFs, and templates for a CV, letters, invoices, budgets, notes and slides.
+
+  **Notes:** handwriting with a pen or a finger, five pens, marker, eraser, shapes and lasso; your hand can rest on the screen while you write. Folders, search, trash, backup and PDF export.
+
+  **Google Drive:** open files from your Drive and save them back through the Drive app on the phone. Inkwell itself has no internet permission.
 
   **Books, archives and privacy:** EPUB reader, ZIP archives, app lock with a PIN, fingerprint or face, and private files that other apps cannot see.
 
@@ -26,7 +30,7 @@ description: |
   Find all documents on the phone (optional), a home screen widget, several files open at once (or one at a time, if you prefer), undo and redo everywhere, autosaved drafts with crash recovery, folders, thumbnail grid, launcher shortcuts, 22 languages, light, dark and true black themes, six accent colours, an icon that follows your wallpaper. Free and open source, without ads or tracking.
 license: GPL-3.0-or-later
 website: https://github.com/ilhanyurek/Inkwell
-tags: [productivity, office, documents, pdf, spreadsheet]
+tags: [productivity, office, documents, pdf, spreadsheet, notes]
 
 icon: ./fastlane/metadata/android/en-US/images/icon.png
 images:
