@@ -232,6 +232,7 @@ internal class OdsFile(val pkg: ZipPackage) {
         }
         rows(t)
         sheet.merged = merged
+        sheet.charts = OdsCharts.read(pkg, t)
         return sheet
     }
 

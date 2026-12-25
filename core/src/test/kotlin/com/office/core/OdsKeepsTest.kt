@@ -12,6 +12,7 @@ import com.office.core.sheet.CellArea
 import com.office.core.sheet.CellBorders
 import com.office.core.sheet.CellRef
 import com.office.core.sheet.CellStyle
+import com.office.core.sheet.ChartType
 import com.office.core.sheet.DefinedName
 import com.office.core.sheet.HAlign
 import com.office.core.sheet.Sheet
@@ -45,6 +46,18 @@ class OdsKeepsTest {
         OdsWriter.write(book, out, original?.let { ZipPackage.read(it) })
         val pkg = ZipPackage.read(out.toByteArray())
         return OdsReader.read(pkg) to pkg
+    }
+
+    @Test fun chartsAreShown() {
+        val book = OfficeReaders.workbook(bytes("complex.ods"))
+        val charts = book.sheets.flatMap { it.charts }
+        assertEquals(listOf(ChartType.COLUMN, ChartType.LINE), charts.map { it.type })
+        val (bars, line) = charts
+        assertEquals(ref("A2") to ref("A6"), bars.categories!!.from to bars.categories!!.to)
+        assertEquals(ref("B2") to ref("B6"), bars.series.single().values!!.from to bars.series.single().values!!.to)
+        val names = book.sheet(bars.series.single().nameRef!!.sheet!!)!!
+        assertEquals(names.cells[ref("B1")], names.cells[bars.series.single().nameRef!!.from])
+        assertEquals(ref("C2") to ref("C6"), line.series.single().values!!.from to line.series.single().values!!.to)
     }
 
     @Test(timeout = 20_000) fun impossibleRepeatsDoNotTakeForever() {
