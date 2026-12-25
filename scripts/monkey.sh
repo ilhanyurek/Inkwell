@@ -4,18 +4,24 @@
 set -u
 app=com.inkwell.app
 main=$app/com.office.app.MainActivity
-events=${1:-250}
+events=${1:-1000}
 seed=1
 failed=0
 
 run() {
   adb logcat -c
   # Other apps cannot be opened, and a slow emulator is not an error of the app.
-  adb shell monkey -p $app -s $seed --throttle 30 --pct-syskeys 0 --pct-appswitch 2 --pct-anyevent 0 \
-    --ignore-timeouts --ignore-security-exceptions "$events" >/dev/null 2>&1
+  out=$(adb shell monkey -p $app -s $seed --throttle 20 --pct-syskeys 0 --pct-appswitch 1 --pct-anyevent 0 \
+    --ignore-timeouts --ignore-security-exceptions "$events" 2>&1)
+  done=$(echo "$out" | sed -n 's/.*Events injected: \([0-9]*\).*/\1/p' | tail -1)
+  echo "$1: ${done:-0} of $events events, last in $(adb shell dumpsys activity activities | grep -m1 -oE 'mResumedActivity.*|ResumedActivity:.*' | grep -oE '[a-z.]+/[A-Za-z.]+' | head -1)"
   if adb logcat -d | grep -qE "Process: $app|>>> $app <<<"; then
     echo "Crashed: $1, seed $seed"
     adb logcat -d | grep -E -A40 "FATAL EXCEPTION|>>> $app <<<" | head -80
+    failed=1
+  elif [ "${done:-0}" -lt "$events" ]; then
+    # Without a crash this says that the check itself did not work.
+    echo "$out" | tail -5
     failed=1
   fi
   adb shell am force-stop $app
