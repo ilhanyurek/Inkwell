@@ -42,6 +42,14 @@ class XlsTest {
         for (r in listOf("A2", "B8", "D8", "E2", "F3", "H1")) assertEquals(r, ea.display(a, ref(r)), eb.display(b, ref(r)))
     }
 
+    @Test fun namesInCapitalsAreRead() {
+        val good = javaClass.getResourceAsStream("/fixtures/budget.xls")!!.readBytes()
+        val name = "Workbook".toByteArray(Charsets.UTF_16LE)
+        val at = (0..good.size - name.size).first { i -> name.indices.all { good[i + it] == name[it] } }
+        val shouted = good.copyOf().also { "WORKBOOK".toByteArray(Charsets.UTF_16LE).copyInto(it, at) }
+        assertEquals(com.office.core.odf.OfficeReaders.workbook(good).sheets.map { it.name }, com.office.core.odf.OfficeReaders.workbook(shouted).sheets.map { it.name })
+    }
+
     /** Damaged files are refused or read as far as they go; they never bring the app down. */
     @Test(timeout = 60_000) fun damagedFilesEndInAnError() {
         val good = javaClass.getResourceAsStream("/fixtures/budget.xls")!!.readBytes()

@@ -31,7 +31,8 @@ object XlsReader {
         val streams = Cfb.read(bytes)
         // Newer files are packed like this when they have a password.
         if ("EncryptedPackage" in streams) throw EncryptedFileException()
-        val book = streams["Workbook"] ?: streams["Book"] ?: throw IllegalArgumentException("Not an Excel workbook")
+        fun stream(name: String) = streams[name] ?: streams.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        val book = stream("Workbook") ?: stream("Book") ?: throw IllegalArgumentException("Not an Excel workbook")
         return XlsFile(book).read()
     }
 
