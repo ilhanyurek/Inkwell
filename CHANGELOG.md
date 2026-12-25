@@ -50,6 +50,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Files that say .xls or .doc but hold a web page, XML or text can be opened, and so can e-books with faulty markup
 - Word documents keep list numbers, section ends, tracked changes and line breaks when they are saved, and show line spacing, borders and right-to-left text as Word does
 - OpenDocument texts (.odt) keep everything you did not touch when they are saved: lists in lists, numbers, sections, comments, tracked changes, bookmarks and the look of the text
+- RTF files keep everything when they are saved: pictures, links, tables, lists, fonts, spacing, headers and footnotes. Only what you changed is written anew. Their pictures, fonts and colours are shown
 - Photos taken with the phone turned stand upright in documents
 - Check boxes and drop-down lists of Word forms show what was chosen, and the fields stay whole when a form is edited
 - What you type while a file is being saved is no longer lost or counted as saved

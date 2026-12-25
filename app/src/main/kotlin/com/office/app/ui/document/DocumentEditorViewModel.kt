@@ -100,6 +100,8 @@ class DocumentEditorViewModel(
 
     /** The DOCX package the document came from, so saving keeps everything we do not edit. */
     private var originalPackage: ZipPackage? = null
+    /** An RTF file as it was opened: saving changes only what is new in it. */
+    private var originalRtf: ByteArray? = null
 
     /** The .doc file this editor was opened with, which saving must not overwrite. */
     private val initialLegacyUri: Uri? = initialUri
@@ -195,7 +197,7 @@ class DocumentEditorViewModel(
         val pkg: ZipPackage? = null,
         val legacy: Boolean = false,
         val odf: Boolean = false,
-        val rtf: Boolean = false,
+        val rtf: ByteArray? = null,
         val formatting: DocxFormatting? = null,
         val layout: DocxLayout? = null,
         val headerFooter: Pair<List<LayoutItem>?, List<LayoutItem>?> = null to null,
@@ -207,7 +209,7 @@ class DocumentEditorViewModel(
     private fun parse(bytes: ByteArray): Opened = when (kind) {
         FileKind.DOCUMENT -> {
             val pkg = OfficeReaders.documentPackage(bytes)
-            if (pkg == null) Rtf.isRtf(bytes).let { rich -> Opened(OfficeReaders.document(bytes), legacy = !rich, rtf = rich) }
+            if (pkg == null) Rtf.isRtf(bytes).let { rich -> Opened(OfficeReaders.document(bytes), legacy = !rich, rtf = bytes.takeIf { rich }) }
             else if (Odf.isOdf(pkg)) Opened(OdtReader.read(pkg), pkg, odf = true)
             else {
                 val look = runCatching { DocxFormatting(pkg) }.getOrNull()
@@ -234,7 +236,8 @@ class DocumentEditorViewModel(
         textFormat = file.format
         isLegacy = file.legacy
         isOdf = file.odf
-        isRtf = file.rtf
+        isRtf = file.rtf != null
+        originalRtf = file.rtf
         bitmaps.clear()
         // Other formats look the way new Word documents do.
         if (file.formatting != null) formatting = file.formatting
@@ -614,7 +617,7 @@ class DocumentEditorViewModel(
             when {
                 kind == FileKind.MARKDOWN -> MarkdownCodec.write(doc, textFormat)
                 kind != FileKind.DOCUMENT -> PlainTextCodec.write(doc, textFormat)
-                isRtf -> Rtf.write(doc)
+                isRtf -> Rtf.write(doc, originalRtf)
                 else -> ByteArrayOutputStream().also {
                     if (isOdf) OdtWriter.write(doc, it, originalPackage)
                     else DocxWriter.write(doc, it, originalPackage, extension?.takeIf { e -> e in WORD }, Locale.getDefault().toLanguageTag())
