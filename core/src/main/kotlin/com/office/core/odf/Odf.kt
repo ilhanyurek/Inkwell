@@ -1,5 +1,6 @@
 package com.office.core.odf
 
+import com.office.core.doc.EncryptedFileException
 import com.office.core.text.Alignment
 import com.office.core.xml.XmlElement
 import com.office.core.zip.ZipPackage
@@ -27,7 +28,12 @@ object Odf {
     /** Namespace declarations for a new document root. */
     val ROOT_NS = """xmlns:office="$OFFICE" xmlns:style="$STYLE" xmlns:text="$TEXT" xmlns:table="$TABLE" xmlns:draw="$DRAW" xmlns:fo="$FO" xmlns:xlink="$XLINK" xmlns:svg="$SVG" xmlns:number="$NUMBER" xmlns:of="$OF" xmlns:meta="$META""""
 
-    fun isOdf(pkg: ZipPackage): Boolean = pkg.bytes("mimetype")?.let { String(it, Charsets.US_ASCII).startsWith("application/vnd.oasis.opendocument") } == true
+    /** Whether this is an OpenDocument file; one with a password cannot be read. */
+    fun isOdf(pkg: ZipPackage): Boolean {
+        if (pkg.bytes("mimetype")?.let { String(it, Charsets.US_ASCII).startsWith("application/vnd.oasis.opendocument") } != true) return false
+        if (pkg.bytes("META-INF/manifest.xml")?.let { "encryption-data" in String(it, Charsets.UTF_8) } == true) throw EncryptedFileException()
+        return true
+    }
 
     /** Length like `2.5cm`, `1in`, `12pt`, `30mm` in EMU (914400 per inch). */
     fun toEmu(length: String?): Long? {
@@ -153,6 +159,13 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
         return s
     }
 
+    /** What the styles [names] of text inside of other text say together: the innermost, which is the last one, counts most. */
+    fun spans(names: List<String>): OdfStyle {
+        val all = names.asReversed().mapNotNull(::resolve)
+        fun <T : Any> first(of: (OdfStyle) -> T?): T? = all.firstNotNullOfOrNull(of)
+        return OdfStyle("", "text", null, true, first { it.bold }, first { it.italic }, first { it.underline }, first { it.strike }, first { it.sizePt }, first { it.color }, first { it.background })
+    }
+
     /** Names in the parent chain of [name], starting with [name]. */
     fun chain(name: String?): List<String> {
         val out = ArrayList<String>()
@@ -162,5 +175,10 @@ class OdfStyles(pkg: ZipPackage?, content: XmlElement?) {
             n = styles[n]?.parent
         }
         return out
+    }
+
+    companion object {
+        /** Stands between the names of the styles of text inside of other text. */
+        const val INSIDE = "/"
     }
 }

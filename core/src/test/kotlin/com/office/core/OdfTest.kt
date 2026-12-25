@@ -79,6 +79,80 @@ class OdfTest {
         assertTrue(pkg.entries.keys.any { it.startsWith("Pictures/") })
     }
 
+    /** An OpenDocument text with this [body] and these automatic [styles]. */
+    private fun odt(body: String, styles: String = "", manifest: String = ""): ZipPackage {
+        val content = """<office:document-content ${com.office.core.odf.Odf.ROOT_NS} office:version="1.3"><office:automatic-styles>$styles</office:automatic-styles><office:body><office:text>$body</office:text></office:body></office:document-content>"""
+        return ZipPackage(mapOf("mimetype" to com.office.core.odf.Odf.ODT_MIME, "META-INF/manifest.xml" to manifest, "content.xml" to content).mapValues { it.value.toByteArray() })
+    }
+
+    private fun content(pkg: ZipPackage) = String(pkg.bytes("content.xml")!!)
+
+    /** The text of [src] after [change] was made to it in the editor. */
+    private fun saved(src: ZipPackage, change: (RichText) -> RichText = { it }): ZipPackage {
+        val doc = OdtReader.read(src)
+        val out = ByteArrayOutputStream()
+        OdtWriter.write(change(RichText.fromDocument(doc)).toDocument(embeds = doc.embeds), out, src)
+        return ZipPackage.read(out.toByteArray())
+    }
+
+    private val listed = """<text:tracked-changes><text:changed-region text:id="c1"/></text:tracked-changes><text:p text:style-name="P1">Start</text:p>""" +
+        """<text:section text:name="Part"><text:list xml:id="l1" text:style-name="L1"><text:list-item text:start-value="4"><text:p text:style-name="P1">Fruit</text:p>""" +
+        """<text:list><text:list-item><text:p>Apple</text:p></text:list-item><text:list-item><text:p>Pear</text:p></text:list-item></text:list></text:list-item>""" +
+        """<text:list-item><text:p>Bread</text:p></text:list-item></text:list></text:section><text:h text:style-name="H" text:outline-level="5">Deep</text:h>"""
+
+    @Test fun whatNobodyChangedIsSavedAsItWas() {
+        val src = odt(listed)
+        assertEquals(src.xml("content.xml")!!.child("body")!!.let(com.office.core.xml.XmlWriter::write), saved(src).xml("content.xml")!!.child("body")!!.let(com.office.core.xml.XmlWriter::write))
+    }
+
+    @Test fun newItemsStandInTheListTheyWereTypedIn() {
+        val out = content(saved(odt(listed)) { rt -> val at = rt.text.indexOf("Apple") + 5; rt.replace(at, at, "\nPlum", rt.styleAt(at - 1)) })
+        assertTrue(out, """<text:p text:style-name="P1">Fruit</text:p><text:list><text:list-item><text:p>Apple</text:p></text:list-item><text:list-item>""" in out)
+        assertTrue(out, Regex("""<text:list-item><text:p[^>]*>Plum</text:p></text:list-item><text:list-item><text:p>Pear</text:p></text:list-item></text:list></text:list-item><text:list-item><text:p>Bread""").containsMatchIn(out))
+        assertEquals(1, Regex("text:start-value").findAll(out).count())
+    }
+
+    @Test fun aListDividedInTwoGoesOnCounting() {
+        val out = content(saved(odt(listed)) { rt -> val at = rt.text.indexOf("Pear"); rt.toggleList(at, at + 1, ListType.BULLET) })
+        assertTrue(out, Regex("""Apple</text:p></text:list-item></text:list></text:list-item></text:list><text:p[^>]*>Pear</text:p>""").containsMatchIn(out))
+        assertTrue(out, "text:continue-numbering=\"true\"" in out)
+        assertEquals(1, Regex("<text:section").findAll(out).count())
+        assertEquals(1, Regex("xml:id=\"l1\"").findAll(out).count())
+    }
+
+    @Test fun textKeepsItsLookWhenPartOfItChanges() {
+        val styles = """<style:style style:name="T1" style:family="text"><style:text-properties fo:color="#ff0000" fo:font-weight="bold"/></style:style><style:style style:name="T2" style:family="text"><style:text-properties fo:font-size="20pt"/></style:style>""" +
+            """<style:style style:name="P1" style:family="paragraph" style:parent-style-name="Standard" style:master-page-name="Wide"><style:paragraph-properties fo:margin-left="1cm"/></style:style>"""
+        val src = odt("""<text:p text:style-name="P1">One <text:span text:style-name="T1">red <text:span text:style-name="T2">large</text:span></text:span><text:s text:c="2"/>end</text:p><text:h text:style-name="H" text:outline-level="5">Deep</text:h>""", styles)
+        val pkg = saved(src) { rt ->
+            val at = rt.text.indexOf("large")
+            rt.toggleInline(at, at + 5, InlineAttr.BOLD).setAlignment(0, 1, Alignment.CENTER).let { r -> r.replace(r.text.length, r.text.length, "er", r.styleAt(r.text.length - 1)) }
+        }
+        val out = content(pkg)
+        assertTrue(out, Regex("""<text:span text:style-name="T1"><text:span text:style-name="T2"><text:span text:style-name="IwT1">large""").containsMatchIn(out))
+        assertTrue(out, "fo:font-weight=\"normal\"" in out)
+        // The page and the indent of the paragraph stay with it.
+        assertTrue(out, Regex("""style:name="IwP1"[^>]*style:master-page-name="Wide"><style:paragraph-properties fo:margin-left="1cm" fo:text-align="center"/>""").containsMatchIn(out))
+        assertTrue(out, """text:outline-level="5">Deeper</text:h>""" in out)
+        assertEquals("One red large  end", OdtReader.read(pkg).paragraphs[0].text)
+    }
+
+    @Test fun halvesOfMarksDoNotStayAlone() {
+        val src = odt("""<text:p>One <text:bookmark-start text:name="b"/>two</text:p><text:p>three<text:bookmark-end text:name="b"/> four</text:p>""")
+        val out = content(saved(src) { rt -> val from = rt.text.indexOf("three"); rt.replace(from, rt.text.length, "five", rt.styleAt(0)) })
+        assertTrue(out, "bookmark" !in out && "five" in out)
+        assertEquals(2, Regex("bookmark-").findAll(content(saved(src))).count())
+    }
+
+    @Test fun cellsShowAllOfTheirText() {
+        val table = """<table:table table:name="T"><table:table-row><table:table-cell><text:list><text:list-item><text:p>a<text:tab/>b</text:p></text:list-item></text:list><text:h>c<text:s text:c="2"/>d</text:h></table:table-cell></table:table-row></table:table>"""
+        assertEquals(listOf(listOf("a\tb\nc  d")), OdtReader.read(odt(table)).embeds.values.first { it.kind == EmbedKind.TABLE }.tableRows)
+    }
+
+    @Test(expected = com.office.core.doc.EncryptedFileException::class) fun filesWithAPasswordSaySo() {
+        com.office.core.odf.Odf.isOdf(odt("", manifest = "<manifest:encryption-data/>"))
+    }
+
     @Test fun newOdt() {
         var rt = RichText.plain("Title\nFirst item\nSecond item\nPlain  text")
         rt = rt.setParagraphStyle(0, 0, ParagraphStyle.HEADING1)
