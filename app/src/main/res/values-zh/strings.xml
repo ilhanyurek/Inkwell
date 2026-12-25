@@ -911,6 +911,8 @@
     <string name="book_protected">此书受版权保护，只能在其购买商店的应用中阅读。</string>
     <string name="book_back">返回刚才的位置</string>
     <string name="legacy_banner_odp">OpenDocument 演示文稿（.odp）。保存时会创建 .pptx 副本。</string>
+    <string name="pdf_signed_title">此 PDF 带有数字签名</string>
+    <string name="pdf_signed_message">您的更改会使签名失效。请保存副本，以保留原来的已签名文件。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

@@ -61,6 +61,7 @@ All notable changes to Inkwell are listed here. The format follows [Keep a Chang
 - Share, Print and "Open with" hand over what is on the screen, also when it is not saved yet, and tell the other app the right kind of file for .doc, .xls and .ppt
 - Find scrolls to the place it found
 - Lines to write or sign on that are made of underlined tabs are drawn in full
+- Before a digitally signed PDF is overwritten, Inkwell says that changes make the signature invalid and offers to save a copy
 - PDF forms show what is filled in, can be ticked and filled in by touching the page, and take Turkish, Arabic, Hindi and all other letters
 - Stamps and notes that other apps left in a PDF are seen on its pages, in prints and in pictures of them
 - A PDF with a password keeps it when you save, share or split it, and a draft of it is kept as well

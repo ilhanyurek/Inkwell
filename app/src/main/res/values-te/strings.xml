@@ -911,6 +911,8 @@
     <string name="book_protected">ఈ పుస్తకానికి కాపీ రక్షణ ఉంది. ఇది కొన్న స్టోర్ యాప్‌లో మాత్రమే చదవగలరు.</string>
     <string name="book_back">మీరు ఉన్న చోటికి తిరిగి వెళ్లండి</string>
     <string name="legacy_banner_odp">OpenDocument ప్రెజెంటేషన్ (.odp). సేవ్ చేస్తే .pptx కాపీ తయారవుతుంది.</string>
+    <string name="pdf_signed_title">ఈ PDFపై డిజిటల్ సంతకం ఉంది</string>
+    <string name="pdf_signed_message">మీ మార్పుల వల్ల సంతకం చెల్లదు. సంతకం చేసిన ఫైల్‌ను అలాగే ఉంచడానికి ఒక కాపీని సేవ్ చేయండి.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

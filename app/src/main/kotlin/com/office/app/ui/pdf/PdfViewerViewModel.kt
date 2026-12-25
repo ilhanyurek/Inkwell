@@ -834,6 +834,9 @@ class PdfViewerViewModel(
      * [changed], and otherwise when there is something to draw into them. Called with the edit lock held, so a slow
      * read never overwrites a newer one.
      */
+    /** The file has a digital signature, which changes make invalid; false once the user knows. */
+    var signed by mutableStateOf(false)
+
     private suspend fun readContents(changed: Boolean, moved: Boolean = false) {
         val file = working ?: return
         val before = shown
@@ -841,6 +844,7 @@ class PdfViewerViewModel(
         val contents = withContext(Dispatchers.IO) { runCatching { PdfContents.read(file, target) }.getOrNull() }
         shown = target.takeIf { contents?.drawn == true }
         contents?.lock?.let { lock = it }
+        if (!changed) signed = contents?.signed == true
         if (changed || shown != null || before != null) runCatching { openRenderer(moved) }.onFailure { state = State.Failed(it.message) }
         before?.delete()
         formFields = contents?.fields.orEmpty()

@@ -950,4 +950,6 @@
     <string name="book_protected">This book is copy-protected. It can only be read in the app of the shop it comes from.</string>
     <string name="book_back">Back to where you were</string>
     <string name="legacy_banner_odp">OpenDocument presentation (.odp). Saving creates a .pptx copy.</string>
+    <string name="pdf_signed_title">This PDF is digitally signed</string>
+    <string name="pdf_signed_message">Your changes make the signature invalid. Save a copy to keep the signed file as it is.</string>
 </resources>

@@ -911,6 +911,8 @@
     <string name="book_protected">Sách này được bảo vệ chống sao chép. Chỉ đọc được trong ứng dụng của cửa hàng đã bán sách.</string>
     <string name="book_back">Quay lại chỗ vừa đọc</string>
     <string name="legacy_banner_odp">Bản trình bày OpenDocument (.odp). Khi lưu sẽ tạo bản sao .pptx.</string>
+    <string name="pdf_signed_title">PDF này có chữ ký số</string>
+    <string name="pdf_signed_message">Thay đổi của bạn làm chữ ký mất hiệu lực. Hãy lưu một bản sao để giữ nguyên tệp đã ký.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

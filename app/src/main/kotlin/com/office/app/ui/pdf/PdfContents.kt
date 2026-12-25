@@ -46,6 +46,8 @@ internal class PdfContents(
     val lock: PdfLock?,
     /** The pages hold more than the file's own contents; what to show is in the other file. */
     val drawn: Boolean,
+    /** Someone signed the file digitally. */
+    val signed: Boolean,
 ) {
     companion object {
         /** Reads [file] and writes it to [shown] as it is to be looked at, when that differs. */
@@ -60,9 +62,10 @@ internal class PdfContents(
             val marks = runCatching { MarkReader.read(doc) }.getOrDefault(emptyList())
             val outline = runCatching { outline(doc, pages) }.getOrDefault(emptyList())
             val links = runCatching { links(doc, pages) }.getOrDefault(emptyList())
+            val signed = runCatching { doc.signatureDictionaries.isNotEmpty() }.getOrDefault(false)
             // Last, for it changes the pages.
             val drawn = (fields.isNotEmpty() || marks.any { it.inPage }) && runCatching { PdfLook.forViewing(doc, shown) }.getOrDefault(false)
-            PdfContents(fields, marks, outline, links, lock, drawn)
+            PdfContents(fields, marks, outline, links, lock, drawn, signed)
         }
 
         /** The bookmarks one below the other, with how deep they are nested. */

@@ -911,6 +911,8 @@
     <string name="book_protected">복사 방지된 책입니다. 구입한 스토어의 앱에서만 읽을 수 있습니다.</string>
     <string name="book_back">있던 곳으로 돌아가기</string>
     <string name="legacy_banner_odp">OpenDocument 프레젠테이션(.odp)입니다. 저장하면 .pptx 사본이 만들어집니다.</string>
+    <string name="pdf_signed_title">이 PDF에는 디지털 서명이 있습니다</string>
+    <string name="pdf_signed_message">변경하면 서명이 무효가 됩니다. 서명된 파일을 그대로 두려면 사본을 저장하세요.</string>
     <plurals name="pdf_results">
         <item quantity="other">일치 항목 %d개</item>
     </plurals>

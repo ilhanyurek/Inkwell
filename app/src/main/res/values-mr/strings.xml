@@ -911,6 +911,8 @@
     <string name="book_protected">हे पुस्तक कॉपी-संरक्षित आहे. ते फक्त ज्या दुकानातून घेतले त्याच्या अ‍ॅपमध्ये वाचता येते.</string>
     <string name="book_back">तुम्ही होता तिथे परत जा</string>
     <string name="legacy_banner_odp">OpenDocument सादरीकरण (.odp). सेव्ह केल्यावर .pptx प्रत तयार होते.</string>
+    <string name="pdf_signed_title">या PDF वर डिजिटल स्वाक्षरी आहे</string>
+    <string name="pdf_signed_message">तुमच्या बदलांमुळे स्वाक्षरी अवैध होईल. स्वाक्षरी केलेली फाइल आहे तशी ठेवण्यासाठी एक प्रत जतन करा.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

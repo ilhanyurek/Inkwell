@@ -76,6 +76,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -223,6 +224,7 @@ fun PdfViewerScreen(
     var showGoTo by remember { mutableStateOf(false) }
     var showExtract by remember { mutableStateOf(false) }
     var showUnsaved by remember { mutableStateOf(false) }
+    var showSigned by remember { mutableStateOf(false) }
     var closeAfterSave by remember { mutableStateOf(false) }
     var textRequest by remember { mutableStateOf<TextRequest?>(null) }
     var showStampPicker by remember { mutableStateOf(false) }
@@ -356,6 +358,7 @@ fun PdfViewerScreen(
     fun requestSave() {
         applyEdit()
         if (!container.files.canWrite(uri)) { saveAs.launch(vm.fileName); return }
+        if (vm.signed) { showSigned = true; return }
         vm.save { e -> if (e == null || e is InkNotWritten) afterSave(e) else saveElsewhere(context, failedMsg, saveAs, vm.fileName) { closeAfterSave = false } }
     }
 
@@ -754,6 +757,23 @@ fun PdfViewerScreen(
         }
     }
 
+    if (showSigned) {
+        AlertDialog(
+            onDismissRequest = { showSigned = false; closeAfterSave = false },
+            title = { Text(stringResource(R.string.pdf_signed_title)) },
+            text = { Text(stringResource(R.string.pdf_signed_message)) },
+            confirmButton = {
+                Button(shape = ButtonShape, onClick = { showSigned = false; saveAs.launch(vm.fileName) }, modifier = Modifier.testTag("signed_copy")) {
+                    Text(stringResource(R.string.action_save_copy))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSigned = false; vm.signed = false; requestSave() }, modifier = Modifier.testTag("signed_save")) {
+                    Text(stringResource(R.string.action_save))
+                }
+            },
+        )
+    }
     if (showUnsaved) {
         UnsavedChangesDialog(
             onSave = { showUnsaved = false; closeAfterSave = true; requestSave() },

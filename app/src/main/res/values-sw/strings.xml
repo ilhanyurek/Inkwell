@@ -911,6 +911,8 @@
     <string name="book_protected">Kitabu hiki kimelindwa dhidi ya kunakiliwa. Kinaweza kusomwa tu katika programu ya duka kilikotoka.</string>
     <string name="book_back">Rudi ulipokuwa</string>
     <string name="legacy_banner_odp">Wasilisho la OpenDocument (.odp). Kuhifadhi huunda nakala ya .pptx.</string>
+    <string name="pdf_signed_title">PDF hii imetiwa sahihi ya kidijitali</string>
+    <string name="pdf_signed_message">Mabadiliko yako yanafanya sahihi kuwa batili. Hifadhi nakala ili faili iliyotiwa sahihi ibaki kama ilivyo.</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>

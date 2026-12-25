@@ -911,6 +911,8 @@
     <string name="book_protected">この本はコピー保護されています。購入したストアのアプリでのみ読めます。</string>
     <string name="book_back">元の場所に戻る</string>
     <string name="legacy_banner_odp">OpenDocument プレゼンテーション（.odp）です。保存すると .pptx のコピーが作成されます。</string>
+    <string name="pdf_signed_title">この PDF は電子署名されています</string>
+    <string name="pdf_signed_message">変更すると署名が無効になります。署名済みのファイルをそのまま残すには、コピーを保存してください。</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 件一致</item>
     </plurals>

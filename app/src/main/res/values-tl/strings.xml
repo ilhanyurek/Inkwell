@@ -911,6 +911,8 @@
     <string name="book_protected">May proteksiyon laban sa pagkopya ang aklat na ito. Mababasa lang ito sa app ng tindahang pinagmulan nito.</string>
     <string name="book_back">Bumalik sa dating puwesto</string>
     <string name="legacy_banner_odp">OpenDocument na presentation (.odp). Gagawa ng kopyang .pptx kapag nag-save.</string>
+    <string name="pdf_signed_title">May digital na lagda ang PDF na ito</string>
+    <string name="pdf_signed_message">Mawawalan ng bisa ang lagda dahil sa mga pagbabago mo. Mag-save ng kopya para manatiling ganito ang nilagdaang file.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

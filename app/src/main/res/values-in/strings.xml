@@ -911,6 +911,8 @@
     <string name="book_protected">Buku ini dilindungi dari penyalinan. Buku ini hanya dapat dibaca di aplikasi toko asalnya.</string>
     <string name="book_back">Kembali ke tempat tadi</string>
     <string name="legacy_banner_odp">Presentasi OpenDocument (.odp). Menyimpan akan membuat salinan .pptx.</string>
+    <string name="pdf_signed_title">PDF ini ditandatangani secara digital</string>
+    <string name="pdf_signed_message">Perubahan Anda membuat tanda tangan tidak valid. Simpan salinan agar file yang ditandatangani tetap seperti semula.</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

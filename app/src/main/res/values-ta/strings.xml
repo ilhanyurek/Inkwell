@@ -911,6 +911,8 @@
     <string name="book_protected">இந்தப் புத்தகம் நகலெடுப்பிலிருந்து பாதுகாக்கப்பட்டுள்ளது. வாங்கிய கடையின் செயலியில் மட்டுமே படிக்க முடியும்.</string>
     <string name="book_back">நீங்கள் இருந்த இடத்துக்குத் திரும்பு</string>
     <string name="legacy_banner_odp">OpenDocument விளக்கக்காட்சி (.odp). சேமித்தால் .pptx நகல் உருவாகும்.</string>
+    <string name="pdf_signed_title">இந்த PDF டிஜிட்டல் முறையில் கையொப்பமிடப்பட்டுள்ளது</string>
+    <string name="pdf_signed_message">உங்கள் மாற்றங்களால் கையொப்பம் செல்லாததாகிவிடும். கையொப்பமிட்ட கோப்பை அப்படியே வைத்திருக்க ஒரு நகலைச் சேமிக்கவும்.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

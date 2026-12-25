@@ -911,6 +911,8 @@
     <string name="book_protected">هذا الكتاب محمي من النسخ. لا يمكن قراءته إلا في تطبيق المتجر الذي اشتُري منه.</string>
     <string name="book_back">العودة إلى حيث كنت</string>
     <string name="legacy_banner_odp">عرض تقديمي بتنسيق OpenDocument (.odp). عند الحفظ تُنشأ نسخة .pptx.</string>
+    <string name="pdf_signed_title">ملف PDF هذا موقّع رقميًا</string>
+    <string name="pdf_signed_message">تجعل تغييراتك التوقيع غير صالح. احفظ نسخة ليبقى الملف الموقّع كما هو.</string>
     <plurals name="pdf_results">
         <item quantity="zero">لا توجد نتائج (%d)</item>
         <item quantity="one">نتيجة واحدة (%d)</item>

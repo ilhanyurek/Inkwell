@@ -911,6 +911,8 @@
     <string name="book_protected">یہ کتاب نقل سے محفوظ ہے۔ اسے صرف اسی اسٹور کی ایپ میں پڑھا جا سکتا ہے جہاں سے یہ لی گئی ہے۔</string>
     <string name="book_back">جہاں آپ تھے وہاں واپس جائیں</string>
     <string name="legacy_banner_odp">OpenDocument پریزنٹیشن (.odp)۔ محفوظ کرنے پر .pptx کاپی بنتی ہے۔</string>
+    <string name="pdf_signed_title">اس PDF پر ڈیجیٹل دستخط ہیں</string>
+    <string name="pdf_signed_message">آپ کی تبدیلیوں سے دستخط ناقابلِ قبول ہو جائیں گے۔ دستخط شدہ فائل کو جوں کا توں رکھنے کے لیے ایک کاپی محفوظ کریں۔</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

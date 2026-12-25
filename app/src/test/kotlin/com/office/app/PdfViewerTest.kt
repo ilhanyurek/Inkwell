@@ -189,6 +189,34 @@ class PdfViewerTest {
     }
 
     @Test
+    fun aSignedFileIsNotOverwrittenWithoutAWord() {
+        PDDocument.load(file).use { doc ->
+            val form = doc.documentCatalog.acroForm
+            val field = com.tom_roush.pdfbox.pdmodel.interactive.form.PDSignatureField(form)
+            form.fields.add(field)
+            field.setValue(com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature().apply {
+                setFilter(com.tom_roush.pdfbox.pdmodel.interactive.digitalsignature.PDSignature.FILTER_ADOBE_PPKLITE)
+                contents = ByteArray(32) { 1 }
+            })
+            doc.save(file)
+        }
+        val before = file.readBytes()
+        open()
+        touch(0, 52f, 258f)
+        changed()
+        clickLabel(R.string.action_save)
+        wait("signed_copy")
+        assertTrue("nothing is written before the answer", before.contentEquals(file.readBytes()))
+        click("signed_save")
+        until { rule.onAllNodesWithContentDescription(app.getString(R.string.action_save)).fetchSemanticsNodes().isEmpty() }
+        assertEquals("Yes", fields()["agree"])
+        touch(0, 52f, 258f)
+        changed()
+        save()
+        assertEquals("the question comes only once", "Off", fields()["agree"])
+    }
+
+    @Test
     fun linksLeadToTheirPlace() {
         open()
         touch(0, 80f, 95f)

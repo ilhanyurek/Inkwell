@@ -911,6 +911,8 @@
     <string name="book_protected">این کتاب در برابر کپی محافظت شده است. فقط در برنامه فروشگاهی که از آن خریده شده خوانده می‌شود.</string>
     <string name="book_back">بازگشت به جایی که بودید</string>
     <string name="legacy_banner_odp">ارائه OpenDocument ‏(.odp). با ذخیره، یک نسخه .pptx ساخته می‌شود.</string>
+    <string name="pdf_signed_title">این PDF امضای دیجیتال دارد</string>
+    <string name="pdf_signed_message">تغییرات شما امضا را بی‌اعتبار می‌کند. برای اینکه فایل امضاشده همان‌طور بماند، یک کپی ذخیره کنید.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجه</item>
         <item quantity="other">%d نتیجه</item>

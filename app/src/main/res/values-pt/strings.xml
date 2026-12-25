@@ -911,6 +911,8 @@
     <string name="book_protected">Este livro é protegido contra cópia. Ele só pode ser lido no aplicativo da loja de onde veio.</string>
     <string name="book_back">Voltar para onde você estava</string>
     <string name="legacy_banner_odp">Apresentação OpenDocument (.odp). Ao salvar, é criada uma cópia .pptx.</string>
+    <string name="pdf_signed_title">Este PDF está assinado digitalmente</string>
+    <string name="pdf_signed_message">As alterações invalidam a assinatura. Salve uma cópia para manter o arquivo assinado como está.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

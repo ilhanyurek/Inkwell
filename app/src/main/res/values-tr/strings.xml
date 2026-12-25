@@ -949,4 +949,6 @@
     <string name="book_protected">Bu kitap kopya korumalı. Yalnızca satın alındığı mağazanın uygulamasında okunabilir.</string>
     <string name="book_back">Kaldığınız yere dön</string>
     <string name="legacy_banner_odp">OpenDocument sunumu (.odp). Kaydedince .pptx kopyası oluşturulur.</string>
+    <string name="pdf_signed_title">Bu PDF dijital olarak imzalanmış</string>
+    <string name="pdf_signed_message">Değişiklikleriniz imzayı geçersiz kılar. İmzalı dosyanın olduğu gibi kalması için bir kopya kaydedin.</string>
 </resources>

@@ -911,6 +911,8 @@
     <string name="book_protected">Este libro tiene protección anticopia. Solo se puede leer en la aplicación de la tienda de la que procede.</string>
     <string name="book_back">Volver a donde estabas</string>
     <string name="legacy_banner_odp">Presentación OpenDocument (.odp). Al guardar se crea una copia .pptx.</string>
+    <string name="pdf_signed_title">Este PDF está firmado digitalmente</string>
+    <string name="pdf_signed_message">Los cambios invalidan la firma. Guarde una copia para conservar el archivo firmado tal como está.</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>
