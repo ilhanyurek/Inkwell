@@ -1,6 +1,5 @@
 package com.office.app.ui.tools
 
-import kotlin.math.roundToInt
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -42,7 +41,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +54,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Share
@@ -96,8 +93,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -110,7 +105,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -123,10 +117,11 @@ import com.office.app.data.GoogleDrive
 import com.office.app.data.safeFileName
 import com.office.app.scan.OcrUnavailableException
 import com.office.app.tools.PdfOps
+import com.office.app.ui.common.PasswordCard
 import com.office.app.ui.common.formatSize
 import com.office.app.ui.common.shareUri
-import com.office.app.ui.common.PasswordCard
 import com.office.app.ui.common.toast
+import com.office.app.ui.common.toastCopied
 import com.office.app.ui.design.ButtonShape
 import com.office.app.ui.design.CardRadius
 import com.office.app.ui.design.cardBorder
@@ -138,6 +133,7 @@ import com.office.core.util.PageRanges
 import com.office.core.util.TextDiff
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import java.io.File
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1055,8 +1051,7 @@ private fun TextResult(text: String, modifier: Modifier, onSaveText: () -> Unit,
                         shape = ButtonShape,
                         onClick = {
                             // Android hands only so much from one app to another.
-                            val copied = runCatching { clipboard.setText(AnnotatedString(text)) }.isSuccess
-                            toast(context, context.getString(if (copied) R.string.copied else R.string.ocr_too_long))
+                            if (runCatching { clipboard.setText(AnnotatedString(text)) }.isSuccess) toastCopied(context) else toast(context, context.getString(R.string.ocr_too_long))
                         },
                         modifier = Modifier.weight(1f).testTag("ocr_copy"),
                     ) {

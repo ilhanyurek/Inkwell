@@ -7,10 +7,10 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +26,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -41,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.AlertDialog
@@ -84,9 +82,12 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,22 +100,21 @@ import com.office.app.AppContainer
 import com.office.app.R
 import com.office.app.data.FileInfo
 import com.office.app.export.printPdf
-import com.office.app.ui.common.BackButton
 import com.office.app.ui.common.DraftBanner
 import com.office.app.ui.common.ErrorScreen
 import com.office.app.ui.common.InfoBanner
-import com.office.app.ui.drive.DriveMenuItem
-import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.UndoRedoButtons
 import com.office.app.ui.common.UnsavedChangesDialog
 import com.office.app.ui.common.saveElsewhere
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
+import com.office.app.ui.common.toastCopied
+import com.office.app.ui.drive.DriveMenuItem
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.theme.MonoStyle
 import com.office.core.FileKind
 import com.office.core.sheet.CellRef
-import androidx.compose.ui.text.font.FontStyle
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -444,8 +444,8 @@ private fun ActionBar(vm: SheetEditorViewModel, onSort: () -> Unit, onFormat: ()
                     Sep()
                 }
                 Action(R.string.sheet_copy) {
-                    runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.copyText())) }
-                    toast(context, context.getString(R.string.copied))
+                    // Without room in Android's clipboard the cells can still be pasted here.
+                    runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.copyText())) }.onSuccess { toastCopied(context) }
                 }
                 Action(R.string.sheet_cut) { runCatching { clipboard.setPrimaryClip(ClipData.newPlainText("cells", vm.cut())) } }
                 Action(R.string.sheet_paste) {

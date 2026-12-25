@@ -24,7 +24,6 @@ import com.office.app.R
 fun LinkDialog(address: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    val copied = stringResource(R.string.copied)
     val noApp = stringResource(R.string.link_no_app)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -45,7 +44,7 @@ fun LinkDialog(address: String, onDismiss: () -> Unit) {
             ) { Text(stringResource(R.string.tool_open_result)) }
         },
         dismissButton = {
-            TextButton(onClick = { clipboard.setText(AnnotatedString(address.removePrefix("mailto:").removePrefix("tel:"))); toast(context, copied); onDismiss() }) {
+            TextButton(onClick = { clipboard.setText(AnnotatedString(address.removePrefix("mailto:").removePrefix("tel:"))); toastCopied(context); onDismiss() }) {
                 Text(stringResource(R.string.sheet_copy))
             }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }

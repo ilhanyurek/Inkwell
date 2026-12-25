@@ -239,6 +239,11 @@ fun toast(context: Context, message: String) {
     else android.os.Handler(android.os.Looper.getMainLooper()).post(show)
 }
 
+/** Says that something was copied. Android 13 and newer show that themselves. */
+fun toastCopied(context: Context) {
+    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) toast(context, context.getString(com.office.app.R.string.copied))
+}
+
 /** Divider colour used for hairlines throughout the app. */
 @Composable
 fun hairline(): Color = MaterialTheme.colorScheme.outlineVariant
