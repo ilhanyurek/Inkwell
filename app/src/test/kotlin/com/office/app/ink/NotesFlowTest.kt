@@ -160,6 +160,10 @@ class NotesFlowTest {
         back()
         wait("notes_tab")
         assertTrue("back on the list", buttonsShown())
+        // Twice in a row counts as twice, also when the screen is not drawn in between.
+        newNote()
+        scenario.onActivity { a -> repeat(2) { a.onBackPressedDispatcher.onBackPressed() } }
+        wait("notes_tab")
         // The arrow of the page is no accident.
         newNote()
         leave()

@@ -1,6 +1,7 @@
 package com.office.app.ui.ink
 
-import androidx.activity.compose.BackHandler
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,6 +16,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.office.app.R
 import com.office.app.ui.common.toast
 import com.office.app.ui.lock.findActivity
@@ -52,8 +54,21 @@ internal fun StrayTouchGuard(canvas: InkCanvasView, on: Boolean) {
 
     var asked by remember { mutableStateOf(false) }
     LaunchedEffect(asked) { if (asked) { delay(BACK_AGAIN_MS); asked = false } }
-    BackHandler(enabled = on && !asked) {
-        asked = true
-        toast(context, context.getString(R.string.pen_back_again))
+    val back = remember(context) {
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                // At once: the second time may come before the screen is drawn again.
+                isEnabled = false
+                asked = true
+                toast(context, context.getString(R.string.pen_back_again))
+            }
+        }
+    }
+    SideEffect { back.isEnabled = on && !asked }
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val owner = LocalLifecycleOwner.current
+    DisposableEffect(dispatcher, owner, back) {
+        dispatcher?.addCallback(owner, back)
+        onDispose { back.remove() }
     }
 }

@@ -2,6 +2,11 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+- While writing, pressing Back twice very quickly leaves the page also on a slow device
+
 ## [2.1.1] - 2026-12-27
 
 ### Added
