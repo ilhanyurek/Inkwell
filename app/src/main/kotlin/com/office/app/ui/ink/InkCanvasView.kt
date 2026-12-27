@@ -200,6 +200,7 @@ class InkCanvasView(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         if (w == 0 || h == 0) return
+        if (guardEdges) keepAllGesturesAway()
         if (scale == 0f || oldw == 0) {
             relayout()
             scale = fit
@@ -652,9 +653,22 @@ class InkCanvasView(
 
     private var quietAround = Float.NaN
 
+    /** Swipes from the sides of the screen belong to the page all along it, not only beside the pen. */
+    var guardEdges = false
+        set(on) {
+            if (field == on) return
+            field = on
+            quietAround = Float.NaN
+            if (on) keepAllGesturesAway() else if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = emptyList()
+        }
+
+    private fun keepAllGesturesAway() {
+        if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, width, height))
+    }
+
     /** Swiping back from the edge of the screen is off beside the pen, or writing near the edge would leave the page. */
     private fun keepGesturesAway(y: Float) {
-        if (Build.VERSION.SDK_INT < 29 || abs(y - quietAround) < 40 * density) return
+        if (Build.VERSION.SDK_INT < 29 || guardEdges || abs(y - quietAround) < 40 * density) return
         quietAround = y
         val half = (95 * density).toInt()
         systemGestureExclusionRects = listOf(Rect(0, (y.toInt() - half).coerceAtLeast(0), width, (y.toInt() + half).coerceAtMost(height)))

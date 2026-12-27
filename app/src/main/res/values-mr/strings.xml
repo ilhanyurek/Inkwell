@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument सादरीकरण (.odp). सेव्ह केल्यावर .pptx प्रत तयार होते.</string>
     <string name="pdf_signed_title">या PDF वर डिजिटल स्वाक्षरी आहे</string>
     <string name="pdf_signed_message">तुमच्या बदलांमुळे स्वाक्षरी अवैध होईल. स्वाक्षरी केलेली फाइल आहे तशी ठेवण्यासाठी एक प्रत जतन करा.</string>
+    <string name="pen_guard">चुकून होणाऱ्या स्पर्शापासून संरक्षण</string>
+    <string name="pen_guard_desc">लिहिताना नेव्हिगेशन बटणे लपवली जातात, म्हणजे तुमचा हात ती दाबणार नाही. ती दाखवण्यासाठी खालच्या कडेपासून वर स्वाइप करा, मग वापरा. मागे बटण दोनदा दाबावे लागते.</string>
+    <string name="pen_back_again">पृष्ठ सोडण्यासाठी आणखी एकदा मागे जा</string>
     <plurals name="pdf_results">
         <item quantity="one">%d जुळणी</item>
         <item quantity="other">%d जुळण्या</item>

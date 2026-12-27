@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Bản trình bày OpenDocument (.odp). Khi lưu sẽ tạo bản sao .pptx.</string>
     <string name="pdf_signed_title">PDF này có chữ ký số</string>
     <string name="pdf_signed_message">Thay đổi của bạn làm chữ ký mất hiệu lực. Hãy lưu một bản sao để giữ nguyên tệp đã ký.</string>
+    <string name="pen_guard">Chống chạm nhầm</string>
+    <string name="pen_guard_desc">Khi bạn viết, các nút điều hướng được ẩn để tay bạn không bấm phải. Vuốt lên từ cạnh dưới để hiện chúng, rồi sử dụng. Phải nhấn nút Quay lại hai lần.</string>
+    <string name="pen_back_again">Quay lại lần nữa để rời khỏi trang</string>
     <plurals name="pdf_results">
         <item quantity="other">%d kết quả</item>
     </plurals>

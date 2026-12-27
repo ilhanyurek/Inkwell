@@ -1,8 +1,10 @@
 package com.office.app.ink
 
+import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -27,8 +29,10 @@ import com.office.app.OfficeApp
 import com.office.app.R
 import com.office.app.data.Note
 import com.office.app.data.NoteStore
+import com.office.app.ui.ink.BACK_AGAIN_MS
 import com.office.app.ui.ink.InkCanvasView
 import com.office.app.ui.ink.InkPrefs
+import com.office.app.ui.ink.InkSettings
 import com.office.core.ink.InkItem
 import com.office.core.ink.PaperStyle
 import com.office.core.ink.Stroke
@@ -45,6 +49,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowToast
+import org.robolectric.util.ReflectionHelpers
 
 /** The Notes tab and the note editor in the running app. Pen and hand reach the window as they do on a tablet. */
 @RunWith(AndroidJUnit4::class)
@@ -121,6 +127,55 @@ class NotesFlowTest {
         click("note_back")
         wait("notes_tab")
         rule.waitForIdle()
+    }
+
+    private fun back() {
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+    }
+
+    /** What the app asks the system for; there are no buttons here. */
+    private fun buttonsShown(): Boolean {
+        var asked = 0
+        scenario.onActivity { asked = ReflectionHelpers.callInstanceMethod(it.window.insetsController, "getRequestedVisibleTypes") }
+        return asked and WindowInsets.Type.navigationBars() != 0
+    }
+
+    @Test
+    fun theHandOnTheNavigationButtonsDoesNotLeaveThePage() {
+        assertTrue("on the list", buttonsShown())
+        newNote()
+        assertFalse("while writing", buttonsShown())
+        val whole = listOf(Rect(0, 0, view.width, view.height))
+        assertEquals("the sides belong to the page", whole, view.systemGestureExclusionRects)
+        // One touch of Back only tells how to leave.
+        back()
+        assertTrue(there("note_screen"))
+        assertEquals(str(R.string.pen_back_again), ShadowToast.getTextOfLatestToast())
+        // A second one much later is another accident.
+        rule.mainClock.advanceTimeBy(BACK_AGAIN_MS + 500)
+        rule.waitForIdle()
+        back()
+        assertTrue(there("note_screen"))
+        back()
+        wait("notes_tab")
+        assertTrue("back on the list", buttonsShown())
+        // The arrow of the page is no accident.
+        newNote()
+        leave()
+        // Reading needs no protection, and neither does who does not want it.
+        newNote()
+        click("note_reading")
+        assertTrue("while reading", buttonsShown())
+        click("note_reading")
+        assertFalse(buttonsShown())
+        app.container.ink.update { copy(guardEdges = false) }
+        rule.waitForIdle()
+        assertTrue("switched off", buttonsShown())
+        assertEquals(emptyList<Rect>(), view.systemGestureExclusionRects)
+        back()
+        wait("notes_tab")
+        assertFalse("it is remembered", InkSettings(app).prefs.guardEdges)
     }
 
     @Test

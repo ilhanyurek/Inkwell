@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Présentation OpenDocument (.odp). L\'enregistrement crée une copie .pptx.</string>
     <string name="pdf_signed_title">Ce PDF est signé numériquement</string>
     <string name="pdf_signed_message">Vos modifications rendent la signature non valide. Enregistrez une copie pour garder le fichier signé tel quel.</string>
+    <string name="pen_guard">Protection contre les touches accidentelles</string>
+    <string name="pen_guard_desc">Pendant que vous écrivez, les boutons de navigation sont masqués pour que votre main ne les touche pas. Balayez vers le haut depuis le bord inférieur pour les afficher, puis utilisez-les. Il faut appuyer deux fois sur Retour.</string>
+    <string name="pen_back_again">Revenez en arrière encore une fois pour quitter la page</string>
     <plurals name="pdf_results">
         <item quantity="one">%d résultat</item>
         <item quantity="other">%d résultats</item>

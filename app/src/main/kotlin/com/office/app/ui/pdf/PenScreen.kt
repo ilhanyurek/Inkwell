@@ -42,6 +42,7 @@ import com.office.app.ui.ink.InkTools
 import com.office.app.ui.ink.InkTopBar
 import com.office.app.ui.ink.InkUndoRedo
 import com.office.app.ui.ink.PenAndTouch
+import com.office.app.ui.ink.StrayTouchGuard
 import com.office.core.ink.Paper
 
 /** The tools for writing on a PDF. Text has a tool of its own among the annotations. */
@@ -66,6 +67,7 @@ internal fun PenScreen(
 ) {
     val editor = pen.editor
     var penOpen by remember { mutableStateOf(false) }
+    StrayTouchGuard(view, on = editor.settings.prefs.guardEdges)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceDim).testTag("pdf_pen_screen")) {
         InkTopBar(view) {
             IconButton(onClick = onDone, modifier = Modifier.padding(start = 4.dp).size(44.dp).testTag("pdf_pen_done")) {

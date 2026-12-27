@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument 演示文稿（.odp）。保存时会创建 .pptx 副本。</string>
     <string name="pdf_signed_title">此 PDF 带有数字签名</string>
     <string name="pdf_signed_message">您的更改会使签名失效。请保存副本，以保留原来的已签名文件。</string>
+    <string name="pen_guard">防误触</string>
+    <string name="pen_guard_desc">书写时会隐藏导航按钮，以免手碰到。从底部边缘向上滑动即可显示按钮，然后再使用。返回需要按两次。</string>
+    <string name="pen_back_again">再返回一次即可离开此页面</string>
     <plurals name="pdf_results">
         <item quantity="other">%d 个匹配项</item>
     </plurals>

@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument na presentation (.odp). Gagawa ng kopyang .pptx kapag nag-save.</string>
     <string name="pdf_signed_title">May digital na lagda ang PDF na ito</string>
     <string name="pdf_signed_message">Mawawalan ng bisa ang lagda dahil sa mga pagbabago mo. Mag-save ng kopya para manatiling ganito ang nilagdaang file.</string>
+    <string name="pen_guard">Proteksyon sa hindi sinasadyang pagpindot</string>
+    <string name="pen_guard_desc">Habang nagsusulat ka, nakatago ang mga navigation button para hindi mapindot ng kamay mo. Mag-swipe pataas mula sa ibabang gilid para lumabas ang mga ito, saka gamitin. Kailangang pindutin nang dalawang beses ang Bumalik.</string>
+    <string name="pen_back_again">Bumalik nang isa pang beses para umalis sa pahina</string>
     <plurals name="pdf_results">
         <item quantity="one">%d tugma</item>
         <item quantity="other">%d tugma</item>

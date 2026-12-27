@@ -42,7 +42,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.office.app.AppContainer
 import com.office.app.R
-import com.office.app.ui.drive.saveToDrive
 import com.office.app.data.GoogleDrive
 import com.office.app.data.LockedPdfException
 import com.office.app.export.printPdf
@@ -51,6 +50,7 @@ import com.office.app.ui.common.LoadingScreen
 import com.office.app.ui.common.shareUri
 import com.office.app.ui.common.toast
 import com.office.app.ui.design.BackChevron
+import com.office.app.ui.drive.saveToDrive
 import com.office.app.ui.ink.BesideCutout
 import com.office.app.ui.ink.InkBarButton
 import com.office.app.ui.ink.InkCanvasView
@@ -65,11 +65,12 @@ import com.office.app.ui.ink.InkTools
 import com.office.app.ui.ink.InkTopBar
 import com.office.app.ui.ink.InkUndoRedo
 import com.office.app.ui.ink.PenAndTouch
+import com.office.app.ui.ink.StrayTouchGuard
 import com.office.app.ui.ink.sheetColor
 import com.office.app.ui.pdf.MarkIcons
+import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** A handwritten note: its pages, with the writing tools above them. */
 @Composable
@@ -100,6 +101,7 @@ private fun NoteEditor(container: AppContainer, vm: NoteViewModel, editor: InkEd
         }
     }
     view.readOnly = vm.reading
+    StrayTouchGuard(view, on = settings.prefs.guardEdges && !vm.reading)
 
     var renaming by remember { mutableStateOf(false) }
     var pagesOpen by remember { mutableStateOf(false) }

@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument விளக்கக்காட்சி (.odp). சேமித்தால் .pptx நகல் உருவாகும்.</string>
     <string name="pdf_signed_title">இந்த PDF டிஜிட்டல் முறையில் கையொப்பமிடப்பட்டுள்ளது</string>
     <string name="pdf_signed_message">உங்கள் மாற்றங்களால் கையொப்பம் செல்லாததாகிவிடும். கையொப்பமிட்ட கோப்பை அப்படியே வைத்திருக்க ஒரு நகலைச் சேமிக்கவும்.</string>
+    <string name="pen_guard">தவறுதலான தொடுதலிலிருந்து பாதுகாப்பு</string>
+    <string name="pen_guard_desc">நீங்கள் எழுதும்போது உங்கள் கை அழுத்தாதபடி வழிசெலுத்தல் பொத்தான்கள் மறைக்கப்படும். அவற்றைக் காட்ட கீழ் விளிம்பிலிருந்து மேலே ஸ்வைப் செய்து, பிறகு பயன்படுத்தவும். பின்செல் பொத்தானை இருமுறை அழுத்த வேண்டும்.</string>
+    <string name="pen_back_again">பக்கத்தை விட்டு வெளியேற மீண்டும் ஒருமுறை பின்செல்லவும்</string>
     <plurals name="pdf_results">
         <item quantity="one">%d பொருத்தம்</item>
         <item quantity="other">%d பொருத்தங்கள்</item>

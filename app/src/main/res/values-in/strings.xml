@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Presentasi OpenDocument (.odp). Menyimpan akan membuat salinan .pptx.</string>
     <string name="pdf_signed_title">PDF ini ditandatangani secara digital</string>
     <string name="pdf_signed_message">Perubahan Anda membuat tanda tangan tidak valid. Simpan salinan agar file yang ditandatangani tetap seperti semula.</string>
+    <string name="pen_guard">Perlindungan dari sentuhan tak sengaja</string>
+    <string name="pen_guard_desc">Saat Anda menulis, tombol navigasi disembunyikan agar tidak tertekan tangan. Usap ke atas dari tepi bawah untuk menampilkannya, lalu gunakan. Tombol Kembali harus ditekan dua kali.</string>
+    <string name="pen_back_again">Kembali sekali lagi untuk meninggalkan halaman</string>
     <plurals name="pdf_results">
         <item quantity="other">%d hasil</item>
     </plurals>

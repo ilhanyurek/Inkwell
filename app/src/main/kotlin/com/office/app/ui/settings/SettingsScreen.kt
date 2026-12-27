@@ -474,8 +474,18 @@ private fun PenSection(ink: InkSettings) {
         stringResource(R.string.pen_palm_note),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 28.dp),
+        modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp),
     )
+    CardGroup {
+        SwitchRow(
+            title = stringResource(R.string.pen_guard),
+            subtitle = stringResource(R.string.pen_guard_desc),
+            subtitleMaxLines = 9,
+            checked = ink.prefs.guardEdges,
+            onChange = { ink.update { copy(guardEdges = it) } },
+            modifier = Modifier.testTag("setting_pen_guard"),
+        )
+    }
     SectionHeader(stringResource(R.string.pen_finger))
     CardGroup {
         FingerUse.entries.forEachIndexed { i, use ->

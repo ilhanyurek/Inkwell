@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument প্রেজেন্টেশন (.odp)। সেভ করলে একটি .pptx কপি তৈরি হয়।</string>
     <string name="pdf_signed_title">এই PDF-টিতে ডিজিটাল স্বাক্ষর আছে</string>
     <string name="pdf_signed_message">আপনার পরিবর্তনে স্বাক্ষরটি অবৈধ হয়ে যাবে। স্বাক্ষরিত ফাইলটি যেমন আছে তেমন রাখতে একটি কপি সংরক্ষণ করুন।</string>
+    <string name="pen_guard">ভুল স্পর্শ থেকে সুরক্ষা</string>
+    <string name="pen_guard_desc">লেখার সময় নেভিগেশন বোতামগুলো লুকানো থাকে, যাতে আপনার হাতে চাপ না পড়ে। দেখাতে নিচের প্রান্ত থেকে উপরে সোয়াইপ করুন, তারপর ব্যবহার করুন। ফিরে যেতে দুবার চাপতে হবে।</string>
+    <string name="pen_back_again">পৃষ্ঠা ছাড়তে আরেকবার ফিরে যান</string>
     <plurals name="pdf_results">
         <item quantity="one">%dটি মিল</item>
         <item quantity="other">%dটি মিল</item>

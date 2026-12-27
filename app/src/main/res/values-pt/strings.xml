@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Apresentação OpenDocument (.odp). Ao salvar, é criada uma cópia .pptx.</string>
     <string name="pdf_signed_title">Este PDF está assinado digitalmente</string>
     <string name="pdf_signed_message">As alterações invalidam a assinatura. Salve uma cópia para manter o arquivo assinado como está.</string>
+    <string name="pen_guard">Proteção contra toques acidentais</string>
+    <string name="pen_guard_desc">Enquanto você escreve, os botões de navegação ficam ocultos para que sua mão não os pressione. Deslize de baixo para cima a partir da borda inferior para mostrá-los e depois use-os. É preciso pressionar Voltar duas vezes.</string>
+    <string name="pen_back_again">Volte mais uma vez para sair da página</string>
     <plurals name="pdf_results">
         <item quantity="one">%d resultado</item>
         <item quantity="other">%d resultados</item>

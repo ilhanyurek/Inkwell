@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument प्रेज़ेंटेशन (.odp)। सेव करने पर .pptx कॉपी बनती है।</string>
     <string name="pdf_signed_title">इस PDF पर डिजिटल हस्ताक्षर है</string>
     <string name="pdf_signed_message">आपके बदलावों से हस्ताक्षर अमान्य हो जाएगा। हस्ताक्षरित फ़ाइल को वैसा ही रखने के लिए एक कॉपी सहेजें।</string>
+    <string name="pen_guard">अनजाने स्पर्श से सुरक्षा</string>
+    <string name="pen_guard_desc">लिखते समय नेविगेशन बटन छिपे रहते हैं ताकि आपका हाथ उन्हें न दबाए। उन्हें दिखाने के लिए निचले किनारे से ऊपर स्वाइप करें, फिर इस्तेमाल करें। वापस बटन दो बार दबाना होगा।</string>
+    <string name="pen_back_again">पेज छोड़ने के लिए एक बार और वापस जाएँ</string>
     <plurals name="pdf_results">
         <item quantity="one">%d नतीजा</item>
         <item quantity="other">%d नतीजे</item>

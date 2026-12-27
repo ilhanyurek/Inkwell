@@ -97,11 +97,13 @@ jobs:
           script: |
             adb logcat -c || true
             adb shell settings put global hide_error_dialogs 1 || true
+            adb shell settings put secure immersive_mode_confirmations confirmed || true
             adb shell 'i=0; while [ $i -lt 30 ] && [ "$(cut -d. -f1 /proc/loadavg)" -ge 3 ]; do sleep 3; i=$((i+1)); done; cat /proc/loadavg' || true
             ./gradlew :app:connectedFossDebugAndroidTest || touch ui-tests-failed
             test ! -f ui-tests-failed || adb logcat -d | grep -E "ANR in|not responding|FATAL EXCEPTION|was not directed at" | tail -30 || true
             test ! -f ui-tests-failed || adb logcat -d -s TestRunner:I ActivityTaskManager:I LifecycleMonitor:I WindowManager:W AndroidRuntime:E | grep -B50 -A3 "TestRunner: failed:" | tail -150 || true
             ./scripts/smoke_release.sh || touch ui-tests-failed
+            ./scripts/stray_touches.sh || touch ui-tests-failed
             ./scripts/monkey.sh || touch ui-tests-failed
             adb logcat -d > logcat.txt || true
             test ! -f ui-tests-failed

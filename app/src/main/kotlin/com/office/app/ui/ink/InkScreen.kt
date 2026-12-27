@@ -176,6 +176,7 @@ internal fun PenAndTouch(settings: InkSettings, onDismiss: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 16.dp).testTag("pen_sheet"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.pen_settings), style = MaterialTheme.typography.headlineSmall)
             Text(stringResource(R.string.pen_palm_note), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SwitchLine(stringResource(R.string.pen_guard), stringResource(R.string.pen_guard_desc), prefs.guardEdges, "pen_guard") { settings.update { copy(guardEdges = it) } }
             Heading(R.string.pen_finger)
             for (use in FingerUse.entries) {
                 ChoiceLine(stringResource(use.title), stringResource(use.detail), prefs.fingerDraws == use.draws, "pen_finger_${use.name.lowercase()}") { settings.update { copy(fingerDraws = use.draws) } }

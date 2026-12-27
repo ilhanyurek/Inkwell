@@ -952,4 +952,7 @@
     <string name="legacy_banner_odp">OpenDocument presentation (.odp). Saving creates a .pptx copy.</string>
     <string name="pdf_signed_title">This PDF is digitally signed</string>
     <string name="pdf_signed_message">Your changes make the signature invalid. Save a copy to keep the signed file as it is.</string>
+    <string name="pen_guard">Protection from accidental touches</string>
+    <string name="pen_guard_desc">While you write, the navigation buttons are hidden so that your hand cannot press them. Swipe up from the bottom edge to show them, then use them. Back has to be pressed twice.</string>
+    <string name="pen_back_again">Go back once more to leave the page</string>
 </resources>

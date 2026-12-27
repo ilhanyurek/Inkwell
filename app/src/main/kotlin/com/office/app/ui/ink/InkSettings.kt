@@ -83,6 +83,8 @@ data class InkPrefs(
     val button: PenButton = PenButton.ERASER,
     /** A click of the button opens a menu at the tip of the pen. */
     val quickMenu: Boolean = true,
+    /** While the pens are out, a touch at the edge of the screen does not leave the page: see [StrayTouchGuard]. */
+    val guardEdges: Boolean = true,
     val textSize: Float = 16f,
     val textColor: Int = 0x1A1D23,
     val textBold: Boolean = false,
@@ -210,7 +212,7 @@ class InkSettings(context: Context) {
         put("shape", p.shape.name); put("fill", p.shapeFill); put("shapeStyle", style(p.shapeStyle)); put("straight", p.straightHighlighter)
         put("smoothing", p.smoothing.toDouble()); put("hold", p.holdForShape)
         p.fingerDraws?.let { put("finger", it) }
-        put("penSeen", p.penSeen); put("button", p.button.name); put("quick", p.quickMenu)
+        put("penSeen", p.penSeen); put("button", p.button.name); put("quick", p.quickMenu); put("guard", p.guardEdges)
         put("textSize", p.textSize.toDouble()); put("textColor", p.textColor); put("textBold", p.textBold)
         put("own", JSONArray(p.ownColors))
         put("paper", p.paper.style.name); put("paperColor", p.paper.color); put("spacing", p.paper.spacing.toDouble())
@@ -244,6 +246,7 @@ class InkSettings(context: Context) {
             penSeen = o.optBoolean("penSeen"),
             button = named("button", PenButton.entries, d.button),
             quickMenu = o.optBoolean("quick", d.quickMenu),
+            guardEdges = o.optBoolean("guard", d.guardEdges),
             textSize = o.optDouble("textSize", d.textSize.toDouble()).toFloat(),
             textColor = o.optInt("textColor", d.textColor),
             textBold = o.optBoolean("textBold"),

@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument پریزنٹیشن (.odp)۔ محفوظ کرنے پر .pptx کاپی بنتی ہے۔</string>
     <string name="pdf_signed_title">اس PDF پر ڈیجیٹل دستخط ہیں</string>
     <string name="pdf_signed_message">آپ کی تبدیلیوں سے دستخط ناقابلِ قبول ہو جائیں گے۔ دستخط شدہ فائل کو جوں کا توں رکھنے کے لیے ایک کاپی محفوظ کریں۔</string>
+    <string name="pen_guard">غلطی سے چھونے سے حفاظت</string>
+    <string name="pen_guard_desc">لکھتے وقت نیویگیشن بٹن چھپے رہتے ہیں تاکہ آپ کا ہاتھ انہیں نہ دبائے۔ انہیں دکھانے کے لیے نچلے کنارے سے اوپر سوائپ کریں، پھر استعمال کریں۔ واپس کا بٹن دو بار دبانا ہوگا۔</string>
+    <string name="pen_back_again">صفحہ چھوڑنے کے لیے ایک بار اور واپس جائیں</string>
     <plurals name="pdf_results">
         <item quantity="one">%d نتیجہ</item>
         <item quantity="other">%d نتائج</item>

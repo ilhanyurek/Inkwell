@@ -2,6 +2,11 @@
 
 All notable changes to Inkwell are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.1.1] - 2026-12-27
+
+### Added
+- Protection from accidental touches: while you write in a note or on a PDF, the navigation buttons are hidden, so that the hand resting on the screen cannot leave or switch the app. Swiping up from the bottom edge only shows them, and it takes a second touch to use one. Swipes from the sides of the page do nothing, and Back has to be pressed twice. It can be turned off under Settings, Pen and touch
+
 ## [2.1] - 2026-12-25
 
 ### Added

@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">OpenDocument ప్రెజెంటేషన్ (.odp). సేవ్ చేస్తే .pptx కాపీ తయారవుతుంది.</string>
     <string name="pdf_signed_title">ఈ PDFపై డిజిటల్ సంతకం ఉంది</string>
     <string name="pdf_signed_message">మీ మార్పుల వల్ల సంతకం చెల్లదు. సంతకం చేసిన ఫైల్‌ను అలాగే ఉంచడానికి ఒక కాపీని సేవ్ చేయండి.</string>
+    <string name="pen_guard">పొరపాటు తాకిడి నుండి రక్షణ</string>
+    <string name="pen_guard_desc">మీరు రాసేటప్పుడు మీ చేయి నొక్కకుండా నావిగేషన్ బటన్లు దాచబడతాయి. వాటిని చూపడానికి దిగువ అంచు నుండి పైకి స్వైప్ చేసి, తర్వాత వాడండి. వెనుకకు బటన్‌ను రెండుసార్లు నొక్కాలి.</string>
+    <string name="pen_back_again">పేజీని వదిలి వెళ్లడానికి మరోసారి వెనుకకు వెళ్లండి</string>
     <plurals name="pdf_results">
         <item quantity="one">%d సరిపోలిక</item>
         <item quantity="other">%d సరిపోలికలు</item>

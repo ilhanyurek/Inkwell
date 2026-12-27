@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Presentación OpenDocument (.odp). Al guardar se crea una copia .pptx.</string>
     <string name="pdf_signed_title">Este PDF está firmado digitalmente</string>
     <string name="pdf_signed_message">Los cambios invalidan la firma. Guarde una copia para conservar el archivo firmado tal como está.</string>
+    <string name="pen_guard">Protección contra toques accidentales</string>
+    <string name="pen_guard_desc">Mientras escribe, los botones de navegación se ocultan para que su mano no los pulse. Deslice hacia arriba desde el borde inferior para mostrarlos y luego úselos. Hay que pulsar Atrás dos veces.</string>
+    <string name="pen_back_again">Vuelva atrás otra vez para salir de la página</string>
     <plurals name="pdf_results">
         <item quantity="one">%d coincidencia</item>
         <item quantity="other">%d coincidencias</item>

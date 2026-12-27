@@ -913,6 +913,9 @@
     <string name="legacy_banner_odp">Wasilisho la OpenDocument (.odp). Kuhifadhi huunda nakala ya .pptx.</string>
     <string name="pdf_signed_title">PDF hii imetiwa sahihi ya kidijitali</string>
     <string name="pdf_signed_message">Mabadiliko yako yanafanya sahihi kuwa batili. Hifadhi nakala ili faili iliyotiwa sahihi ibaki kama ilivyo.</string>
+    <string name="pen_guard">Kinga dhidi ya kugusa kwa bahati mbaya</string>
+    <string name="pen_guard_desc">Unapoandika, vitufe vya kusogeza hufichwa ili mkono wako usivibonyeze. Telezesha juu kutoka ukingo wa chini ili kuvionyesha, kisha uvitumie. Kitufe cha Nyuma lazima kibonyezwe mara mbili.</string>
+    <string name="pen_back_again">Rudi nyuma mara moja zaidi ili kuondoka kwenye ukurasa</string>
     <plurals name="pdf_results">
         <item quantity="one">Kinacholingana %d</item>
         <item quantity="other">Vinavyolingana %d</item>
